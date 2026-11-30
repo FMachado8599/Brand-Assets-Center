@@ -34,6 +34,11 @@ export type AppModule = {
   icon: LucideIcon;
   /** Aparece en la navegación pero todavía no tiene página. */
   soon?: boolean;
+  /**
+   * Todavía en preparación: solo lo ven los admins de la app, en la sidebar y con la etiqueta "pronto".
+   * No sale en Inicio ni en el buscador, y la página no deja pasar al resto.
+   */
+  soloAdmins?: boolean;
   /** Las librerías (emojis, GIFs, íconos) van juntas en su propio grupo de la sidebar. */
   group?: "librerias";
   /** En qué sección de la sidebar va (Inicio no tiene: va arriba de todo). */
@@ -64,7 +69,7 @@ export const MODULES: AppModule[] = [
   { href: "/conversor", label: "Conversor", description: "Convertí y comprimí archivos", icon: RefreshCw, seccion: "archivos" },
   { href: "/redaccion", label: "Redacción", description: "Textos con formato, emojis y hashtags", icon: PenLine, seccion: "crear" },
   { href: "/clientes", label: "Clientes", description: "Logo, colores, tipografías y todo lo de cada uno", icon: Briefcase, seccion: "trabajo" },
-  { href: "/influencers", label: "Influencers", description: "Quién trabajó con cada cliente y cómo rindió", icon: HeartHandshake, seccion: "trabajo" },
+  { href: "/influencers", label: "Influencers", description: "Quién trabajó con cada cliente y cómo rindió", icon: HeartHandshake, seccion: "trabajo", soloAdmins: true },
   { href: "/correo", label: "Correo", description: "Tu casilla @camaratbwa.com: leé, respondé y mandá", icon: Mail, seccion: "trabajo" },
   { href: "/board", label: "Status", description: "Qué está haciendo cada uno: tus tareas y las del equipo", icon: SquareKanban, seccion: "trabajo" },
   { href: "/calendario", label: "Calendario", description: "Entregas, reuniones, cumpleaños y feriados del estudio", icon: CalendarDays, seccion: "trabajo" },
@@ -117,7 +122,7 @@ export const PERFIL: AppModule = {
 
 /** Lo que muestra Inicio: las herramientas y, en el lugar de la primera librería, la tarjeta de Librerías. */
 export const TOOLS: AppModule[] = MODULES.flatMap((m) => {
-  if (m.href === "/" || m.soon) return [];
+  if (m.href === "/" || m.soon || m.soloAdmins) return [];
   if (m.group !== "librerias") return [m];
   return m === LIBRARIES[0] ? [LIBRARY_HUB] : [];
 });

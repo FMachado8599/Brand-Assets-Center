@@ -15,6 +15,7 @@ import { useBrandKits } from "@/hooks/useBrandKits";
 import { useBrandMaterials } from "@/hooks/useBrandMaterials";
 import { invalidarMaterialMarca } from "@/hooks/useMaterialMarca";
 import { forgetClient, getClient, refreshClients, rememberClient, useClients } from "@/hooks/useClients";
+import { useEsAdmin } from "@/hooks/useEsAdmin";
 import { useFavoriteClients } from "@/hooks/useFavoriteClients";
 import { useRedacciones } from "@/hooks/useRedacciones";
 import { brandsRepo, clientErrorMessage, type BrandPatch } from "@/lib/repos/brands";
@@ -57,6 +58,8 @@ export function ClientProfile({ id }: { id: string }) {
   const redacciones = useRedacciones();
   const kits = useBrandKits();
   const favorites = useFavoriteClients();
+  // Influencers todavía está en preparación: su sección la ven solo los admins.
+  const admin = useEsAdmin();
   const materials = useBrandMaterials(id);
   const brand = clients.find((c) => c.id === id) ?? null;
   const leaving = useRef(false);
@@ -256,7 +259,7 @@ export function ClientProfile({ id }: { id: string }) {
           <PaletteSection brand={brand} saveSoon={saveSoon} />
           <VozMarcaSection brand={brand} saveSoon={saveSoon} missing={hasVozMarca === false} />
           <FontsSection brand={brand} fonts={fonts} save={save} onUploaded={reload} />
-          <InfluencersSection brand={brand} />
+          {admin && <InfluencersSection brand={brand} />}
           <MaterialSection brand={brand} materials={materials} />
           <div className="grid gap-4 lg:grid-cols-2">
             <CardsSection brand={brand} cards={own.cards} products={products} />

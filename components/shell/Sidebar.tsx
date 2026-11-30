@@ -125,7 +125,7 @@ export function Sidebar({
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2 font-display text-[1.35rem] leading-tight">
             {m.label}
-            {m.soon && (
+            {(m.soon || m.soloAdmins) && (
               <span className="rounded-full bg-cream/10 px-1.5 py-px font-ui text-[10px] font-medium text-cream/50">
                 pronto
               </span>
@@ -214,7 +214,9 @@ export function Sidebar({
             {MODULES.filter((m) => !m.seccion).map(item)}
             {/* Por sección: Trabajo, Crear, Archivos, Librerías y Recreo. El título de Librerías lleva a
                 /library, que abre la última que usaste. */}
-            {NAV.filter((s) => s.modulos.length).map((s) => [
+            {NAV.map((s) => ({ ...s, modulos: s.modulos.filter((m) => admin || !m.soloAdmins) }))
+              .filter((s) => s.modulos.length)
+              .map((s) => [
               s.id === "librerias" ? (
                 <Link
                   key={`s-${s.id}`}
