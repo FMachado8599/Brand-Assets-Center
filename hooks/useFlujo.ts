@@ -3,6 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { toast } from "@/components/ui/toaster";
 import { faltaMigracionFlujo, flujoErrorMessage, flujoRepo, type TareaFlujo } from "@/lib/board/flujo";
+import { escuchar, juntar } from "@/lib/realtime";
 
 type State = { tareas: TareaFlujo[]; loaded: boolean; error: string | null; sinMigracion: boolean };
 
@@ -50,6 +51,12 @@ export async function cambiarTarea(id: number, local: Partial<TareaFlujo>, guard
   }
 }
 
+/**
+ * Lo que cambia en Basecamp (por los webhooks) o en el Board de otro llega al instante: la base avisa
+ * por el canal "board" y se vuelve a leer todo, juntando las ráfagas (la sincronización mueve cientos).
+ */
+const releer = juntar(() => refreshFlujo(), 1500);
+
 const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => listeners.delete(l);
@@ -59,6 +66,7 @@ export function useFlujo() {
   const snap = useSyncExternalStore(subscribe, () => state, () => SERVER);
   useEffect(() => {
     if (!started) refreshFlujo({ reconciliar: true });
+    return escuchar("board", { eventos: ["cambio"], cb: releer, alVolver: releer });
   }, []);
   return { ...snap, refresh: refreshFlujo };
 }

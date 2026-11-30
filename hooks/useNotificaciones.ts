@@ -2,12 +2,16 @@
 
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { toast } from "@/components/ui/toaster";
+import { escuchar, juntar } from "@/lib/realtime";
 import { hasSupabase, supabase } from "@/lib/supabase";
 import { agrupar, contador, MOTIVO_LABEL, type Grupo, type Notificacion } from "@/lib/notificaciones/prioridad";
 
 /** Cuántos días para atrás se muestran (la base las guarda 45). */
 const DIAS = 21;
-/** Cada cuánto se vuelve a mirar con la pestaña a la vista (los avisos de Basecamp llegan al instante a la base). */
+/**
+ * Cada cuánto se vuelve a mirar con la pestaña a la vista. Las nuevas llegan al instante por el canal
+ * "notif:<persona>" (supabase/migracion-tiempo-real.sql); esto queda de respaldo por si se corta.
+ */
 const CADA_MS = 60_000;
 
 type State = {
@@ -82,6 +86,21 @@ function avisarUrgentes(lista: Notificacion[], yaHabiaCargado: boolean) {
   }
 }
 
+/** Quién es uno en el equipo (para el canal propio): se pide una vez por sesión. */
+let miId: Promise<string | null> | null = null;
+const miEquipoId = () =>
+  (miId ??= (async () => {
+    const { data, error } = await supabase.rpc("mi_equipo_id");
+    if (error) {
+      miId = null;
+      return null;
+    }
+    return (data as string | null) ?? null;
+  })());
+
+/** Una notificación nueva (o leída en otra pestaña): se relee una vez aunque lleguen varias juntas. */
+const releer = juntar(() => refreshNotificaciones(), 400);
+
 /** Marca como leídas al toque (sin esperar a la base) y lo guarda. */
 export async function marcarLeidas(ids: number[]) {
   const pendientes = new Set(ids.filter((id) => state.lista.some((n) => n.id === id && !n.leida)));
@@ -112,7 +131,15 @@ export function useNotificaciones({ activo = true } = {}) {
     const timer = window.setInterval(tick, CADA_MS);
     window.addEventListener("focus", tick);
     document.addEventListener("visibilitychange", tick);
+    let dejar = () => {};
+    let cancelado = false;
+    miEquipoId().then((id) => {
+      if (!id || cancelado) return;
+      dejar = escuchar(`notif:${id}`, { eventos: ["nueva", "leida"], cb: releer, alVolver: releer });
+    });
     return () => {
+      cancelado = true;
+      dejar();
       window.clearInterval(timer);
       window.removeEventListener("focus", tick);
       document.removeEventListener("visibilitychange", tick);
