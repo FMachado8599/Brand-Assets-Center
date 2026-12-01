@@ -132,7 +132,7 @@ export function FontsSection({
                         <Hint key={f.id} label={`Copiar “${f.full_name}”`}>
                           <button
                             type="button"
-                            onClick={() => copyWithToast(f.full_name)}
+                            onClick={() => copyWithToast(f.full_name, undefined, { tipo: "tipografia", item: brand.name })}
                             className="h-7 rounded-full bg-secondary/80 px-2.5 text-xs transition-colors hover:bg-primary hover:text-primary-foreground"
                             style={{ fontFamily: `'${f.full_name}'`, fontWeight: f.weight, fontStyle: f.italic ? "italic" : "normal" }}
                           >

@@ -9,7 +9,8 @@ import { useDebounced } from "@/hooks/useDebounced";
 import { usePagedSearch } from "@/hooks/usePagedSearch";
 import { useStoredState } from "@/hooks/useStoredState";
 import type { Gif, GifFormat, GifKind } from "@/lib/library/gifs";
-import { copyGif, copyText, downloadGif, fetchGifs } from "@/lib/library/gifs.client";
+import { copyGif, copyText, downloadGif, fetchGifs, gifName } from "@/lib/library/gifs.client";
+import { registrarUso } from "@/lib/uso/registrar";
 import { Loading, MissingKey, MoreButton, SearchError } from "../LibraryParts";
 import { Masonry } from "../Masonry";
 import { GifDialog } from "./GifDialog";
@@ -38,6 +39,7 @@ export function GifsShell({ configured }: { configured: boolean }) {
   const copy = async (gif: Gif) => {
     try {
       await copyGif(gif);
+      registrarUso({ accion: "copia", tipo: sticker ? "sticker" : "gif", formato: "gif", item: gifName(gif) });
       toast(`${sticker ? "Sticker" : "GIF"} copiado: pegalo en Slack, Gmail, Docs o Slides`);
     } catch {
       toast("El navegador no dejó copiar: probá con descargarlo", "error");
@@ -46,12 +48,16 @@ export function GifsShell({ configured }: { configured: boolean }) {
   const copyLink = async (gif: Gif) => {
     try {
       await copyText(gif.page);
+      registrarUso({ accion: "copia", tipo: sticker ? "sticker" : "gif", formato: "link", item: gifName(gif) });
       toast("Link de GIPHY copiado");
     } catch {
       toast("El navegador no dejó copiar el link", "error");
     }
   };
-  const download = (gif: Gif, format: GifFormat = "gif") => downloadGif(gif, format);
+  const download = (gif: Gif, format: GifFormat = "gif") => {
+    downloadGif(gif, format);
+    registrarUso({ accion: "descarga", tipo: sticker ? "sticker" : "gif", formato: format, item: gifName(gif) });
+  };
 
   return (
     <div className="min-h-screen">

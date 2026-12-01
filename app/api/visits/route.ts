@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
+import { desdeOficina } from "@/lib/downloads/oficina.server";
 import { createSupabaseServer, hasSupabaseEnv } from "@/lib/supabase-server";
+import { NAVEGACIONES, type Navegacion } from "@/lib/uso/catalogo";
+import { anotarVisita, rutaDe } from "@/lib/uso/uso.server";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +16,10 @@ export const dynamic = "force-dynamic";
  *
  * No se guarda la IP. Los resúmenes están en las vistas visitas_por_dia y
  * visitas_por_usuario (ver supabase/migracion-usuarios.sql).
+ *
+ * Además, con sesión, la visita a una herramienta va al registro de uso (Ajustes → Uso): ahí no cuentan
+ * las recargas. `navegacion` dice cómo se llegó (entrada, app, historial o recarga) y `desde`, de qué
+ * página de la app venía.
  */
 const BOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|headless|lighthouse|vercel-screenshot/i;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -54,6 +61,12 @@ export async function POST(req: Request) {
       country: req.headers.get("x-vercel-ip-country"),
     });
     if (error) console.error("[visitas] no se pudo registrar:", error.message);
+
+    const navegacion = NAVEGACIONES.includes(body?.navegacion) ? (body.navegacion as Navegacion) : null;
+    // Sin navegación (una pestaña con la versión anterior de la app) no se sabe si fue una recarga: no se anota.
+    if (user && navegacion && navegacion !== "recarga") {
+      await anotarVisita(supabase, { ruta: path, desde: rutaDe(body?.desde), desdeOficina: () => desdeOficina(req) });
+    }
   } catch (e) {
     // Una visita sin registrar no puede romper la página.
     console.error("[visitas]", e instanceof Error ? e.message : e);

@@ -19,6 +19,7 @@ import { LOGO_ACCEPT, logoProblem } from "@/lib/clients/logo";
 import { inLibrary, logoPaths } from "@/lib/clients/logos";
 import { socialKey, socialLabel, socialName, type BrandSocial } from "@/lib/clients/socials";
 import { hasSupabase } from "@/lib/supabase";
+import { registrarUso } from "@/lib/uso/registrar";
 import type { Brand, LogoBg } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ClientMark, logoBackground } from "./ClientMark";
@@ -334,6 +335,7 @@ function ProfileHeader({
   const downloadLogo = async () => {
     if (!brand.logo_url) return;
     const ext = brand.logo_url.split("?")[0].split(".").pop() ?? "png";
+    registrarUso({ accion: "descarga", tipo: "logo", formato: ext.toLowerCase(), item: brand.name });
     try {
       const blob = await (await fetch(brand.logo_url)).blob();
       const url = URL.createObjectURL(blob);

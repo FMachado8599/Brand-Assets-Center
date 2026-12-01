@@ -10,6 +10,7 @@ import { useStoredState } from "@/hooks/useStoredState";
 import { formatMs } from "@/lib/gif/parse";
 import { DEFAULT_GIF_SETTINGS, type GifSettings } from "@/lib/gif/types";
 import type { Frame } from "@/lib/gif/types";
+import { registrarUso } from "@/lib/uso/registrar";
 import { cn } from "@/lib/utils";
 import { isFileDrag, useFrameDrag } from "./drag";
 import { GifSettingsPanel, NamingGuide } from "./GifPanels";
@@ -80,6 +81,7 @@ export function GifShell() {
     setExporting(0);
     try {
       await project.downloadZip(groups, setExporting);
+      registrarUso({ accion: "descarga", tipo: "banner", formato: "zip", cantidad: groups.length });
       toast(`Exportados ${groups.length} GIF en un ZIP`);
     } catch (e) {
       toast(e instanceof Error ? e.message : "No se pudo exportar", "error");
@@ -245,7 +247,12 @@ export function GifShell() {
                     rendered={project.renderOf(group)}
                     rendering={project.rendering.has(group.key)}
                     onEdit={() => setEditing(group.key)}
-                    onDownload={() => safely(() => project.downloadGroup(group))}
+                    onDownload={() =>
+                      safely(async () => {
+                        await project.downloadGroup(group);
+                        registrarUso({ accion: "descarga", tipo: "banner", formato: "gif" });
+                      })
+                    }
                     onMeasure={() => safely(() => project.render(group))}
                     canDrop={draggingLoose}
                     onDropFrame={() => {

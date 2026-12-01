@@ -7,6 +7,7 @@ import { BarAction, BarButton, BarDivider, BarPopover, BarSegmented, ContextBar 
 import { isBusy, useConverterQueue, type QueueSettings } from "@/hooks/useConverterQueue";
 import { useStoredState } from "@/hooks/useStoredState";
 import { outputName, type FormatTarget, type Operation, type Targets } from "@/lib/converter/catalog";
+import { registrarUso } from "@/lib/uso/registrar";
 import { cn } from "@/lib/utils";
 import { ConverterSettings } from "./ConverterSettings";
 import { FileRow } from "./FileRow";
@@ -74,6 +75,7 @@ export function ConverterShell({ configured }: { configured: boolean }) {
       a.target = "_blank";
       a.rel = "noreferrer";
       a.click();
+      registrarUso({ accion: "descarga", tipo: "archivo", formato: i.output });
       await new Promise((r) => setTimeout(r, 400));
     }
   };

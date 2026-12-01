@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { Brand, Card as CardType, Category, FontFace, Product } from "@/lib/types";
 import { parseBlocks, toRichHtml, toRtf, toSvg, toPlainText, facesUsed } from "@/lib/cards/export";
 import { copyRich, copyPlain, downloadRtf, downloadSvg } from "@/lib/cards/clipboard";
+import { registrarUso } from "@/lib/uso/registrar";
 import { toast } from "@/components/ui/toaster";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -46,6 +47,8 @@ export function CardTile({ card, brand, category, product, fonts, onEdit, onDele
   }, [card.content_html, fonts]);
 
   const build = () => parseBlocks(card.content_html, fonts);
+  // Para el registro de uso: de qué marca y cuál (nunca el texto).
+  const item = [brand?.name, card.title].filter(Boolean).join(" · ") || null;
 
   const handleCopy = async () => {
     const blocks = build();
@@ -54,6 +57,7 @@ export function CardTile({ card, brand, category, product, fonts, onEdit, onDele
       toast("No se pudo copiar. Probá con Descargar .rtf", "error");
       return;
     }
+    registrarUso({ accion: "copia", tipo: "tarjeta", formato: "formato", item });
     setCopied(true);
     toast("Copiado con formato");
     setTimeout(() => setCopied(false), 1600);
@@ -88,7 +92,7 @@ export function CardTile({ card, brand, category, product, fonts, onEdit, onDele
             <DropdownMenuItem
               onSelect={async () => {
                 const blocks = build();
-                await copyPlain(toPlainText(blocks));
+                if (await copyPlain(toPlainText(blocks))) registrarUso({ accion: "copia", tipo: "tarjeta", formato: "texto", item });
                 toast("Copiado como texto simple");
               }}
             >
@@ -98,6 +102,7 @@ export function CardTile({ card, brand, category, product, fonts, onEdit, onDele
             <DropdownMenuItem
               onSelect={() => {
                 downloadSvg(toSvg(build()), card.title);
+                registrarUso({ accion: "descarga", tipo: "tarjeta", formato: "svg", item });
                 toast(".svg descargado · abrilo con Illustrator");
               }}
             >
@@ -106,6 +111,7 @@ export function CardTile({ card, brand, category, product, fonts, onEdit, onDele
             <DropdownMenuItem
               onSelect={() => {
                 downloadRtf(toRtf(build()), card.title);
+                registrarUso({ accion: "descarga", tipo: "tarjeta", formato: "rtf", item });
                 toast(".rtf descargado · Archivo → Colocar");
               }}
             >

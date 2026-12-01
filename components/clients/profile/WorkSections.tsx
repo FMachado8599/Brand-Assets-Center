@@ -235,7 +235,15 @@ export function KitSection({ brand, kit }: { brand: Brand; kit: BrandKit }) {
       hint="Los tuyos para este cliente: se guardan desde los paneles de Redacción. Un click copia."
       action={
         kit.hashtags.length > 1 && (
-          <SmallAction onClick={() => copyWithToast(kit.hashtags.map((t) => `#${t}`).join(" "), `${kit.hashtags.length} hashtags copiados`)}>
+          <SmallAction
+            onClick={() =>
+              copyWithToast(kit.hashtags.map((t) => `#${t}`).join(" "), `${kit.hashtags.length} hashtags copiados`, {
+                tipo: "hashtags",
+                cantidad: kit.hashtags.length,
+                item: brand.name,
+              })
+            }
+          >
             <Copy /> Copiar hashtags
           </SmallAction>
         )
@@ -257,7 +265,7 @@ export function KitSection({ brand, kit }: { brand: Brand; kit: BrandKit }) {
                 <Hint key={e.i} label={e.n}>
                   <button
                     type="button"
-                    onClick={() => copyWithToast(e.c, `${e.c} copiado`)}
+                    onClick={() => copyWithToast(e.c, `${e.c} copiado`, { tipo: "emoji", formato: "texto", item: e.n })}
                     aria-label={`Copiar ${e.n}`}
                     className="grid h-10 w-10 place-items-center rounded-xl transition-colors hover:bg-secondary"
                   >
@@ -274,7 +282,7 @@ export function KitSection({ brand, kit }: { brand: Brand; kit: BrandKit }) {
                 <button
                   key={tag}
                   type="button"
-                  onClick={() => copyWithToast(`#${tag}`)}
+                  onClick={() => copyWithToast(`#${tag}`, undefined, { tipo: "hashtags", item: brand.name })}
                   className="h-7 rounded-full bg-secondary/80 px-2.5 text-xs font-medium text-[hsl(30_90%_36%)] transition-colors dark:text-[hsl(32_95%_62%)] hover:bg-primary hover:text-primary-foreground"
                 >
                   #{tag}

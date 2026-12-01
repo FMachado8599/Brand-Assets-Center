@@ -1,4 +1,5 @@
 import {
+  Activity,
   ArrowDownToLine,
   Briefcase,
   Disc3,
@@ -24,6 +25,8 @@ import {
 } from "lucide-react";
 
 export type AppModule = {
+  /** Para el registro de uso (supabase/migracion-uso.sql): no cambiarlo, o el historial queda partido. */
+  id: string;
   href: string;
   label: string;
   description: string;
@@ -51,22 +54,22 @@ export const SECCIONES: { id: Seccion; label: string; descripcion: string }[] = 
  * van donde estaba Emojis: en Inicio ese lugar es la tarjeta de Librerías (TOOLS).
  */
 export const MODULES: AppModule[] = [
-  { href: "/", label: "Inicio", description: "Todas las herramientas", icon: House },
-  { href: "/tarjetas", label: "Tarjetas", description: "Textos con tipografía, para pegar", icon: StickyNote, seccion: "crear" },
-  { href: "/library/emojis", label: "Emojis", description: "Emojis de Apple en PNG", icon: Smile, group: "librerias", seccion: "librerias" },
-  { href: "/library/gifs", label: "GIFs", description: "GIFs y stickers de GIPHY, para bajar o pegar", icon: ImagePlay, group: "librerias", seccion: "librerias" },
-  { href: "/library/iconos", label: "Íconos", description: "Íconos de Magnific en SVG y PNG", icon: Shapes, group: "librerias", seccion: "librerias" },
-  { href: "/gif", label: "GIF", description: "Banners animados desde frames", icon: Film, seccion: "crear" },
-  { href: "/conversor", label: "Conversor", description: "Convertí y comprimí archivos", icon: RefreshCw, seccion: "archivos" },
-  { href: "/redaccion", label: "Redacción", description: "Textos con formato, emojis y hashtags", icon: PenLine, seccion: "crear" },
-  { href: "/clientes", label: "Clientes", description: "Logo, colores, tipografías y todo lo de cada uno", icon: Briefcase, seccion: "trabajo" },
-  { href: "/board", label: "Status", description: "Qué está haciendo cada uno: tus tareas y las del equipo", icon: SquareKanban, seccion: "trabajo" },
-  { href: "/presentaciones", label: "Presentaciones", description: "El material de cada tarea, listo para el cliente: planis, ads, programática…", icon: Presentation, seccion: "trabajo" },
-  { href: "/descargas", label: "Descargas", description: "Videos y posteos de Instagram y Pinterest", icon: ArrowDownToLine, seccion: "archivos" },
-  { href: "/ads", label: "Ads", description: "Tu anuncio como sale en Reels, con lo que tapa", icon: Megaphone, seccion: "crear" },
-  { href: "/retoque", label: "Retoque", description: "Quitale el fondo a una imagen con Magnific", icon: WandSparkles, seccion: "archivos" },
-  { href: "/rest", label: "Rest", description: "Un recreo: juegos cortos con ranking del estudio", icon: Gamepad2, seccion: "recreo" },
-  { href: "/spotify", label: "Spotify", description: "El Jam del estudio: qué suena y sumá canciones", icon: Disc3, seccion: "recreo" },
+  { id: "inicio", href: "/", label: "Inicio", description: "Todas las herramientas", icon: House },
+  { id: "tarjetas", href: "/tarjetas", label: "Tarjetas", description: "Textos con tipografía, para pegar", icon: StickyNote, seccion: "crear" },
+  { id: "emojis", href: "/library/emojis", label: "Emojis", description: "Emojis de Apple en PNG", icon: Smile, group: "librerias", seccion: "librerias" },
+  { id: "gifs", href: "/library/gifs", label: "GIFs", description: "GIFs y stickers de GIPHY, para bajar o pegar", icon: ImagePlay, group: "librerias", seccion: "librerias" },
+  { id: "iconos", href: "/library/iconos", label: "Íconos", description: "Íconos de Magnific en SVG y PNG", icon: Shapes, group: "librerias", seccion: "librerias" },
+  { id: "gif", href: "/gif", label: "GIF", description: "Banners animados desde frames", icon: Film, seccion: "crear" },
+  { id: "conversor", href: "/conversor", label: "Conversor", description: "Convertí y comprimí archivos", icon: RefreshCw, seccion: "archivos" },
+  { id: "redaccion", href: "/redaccion", label: "Redacción", description: "Textos con formato, emojis y hashtags", icon: PenLine, seccion: "crear" },
+  { id: "clientes", href: "/clientes", label: "Clientes", description: "Logo, colores, tipografías y todo lo de cada uno", icon: Briefcase, seccion: "trabajo" },
+  { id: "status", href: "/board", label: "Status", description: "Qué está haciendo cada uno: tus tareas y las del equipo", icon: SquareKanban, seccion: "trabajo" },
+  { id: "presentaciones", href: "/presentaciones", label: "Presentaciones", description: "El material de cada tarea, listo para el cliente: planis, ads, programática…", icon: Presentation, seccion: "trabajo" },
+  { id: "descargas", href: "/descargas", label: "Descargas", description: "Videos y posteos de Instagram y Pinterest", icon: ArrowDownToLine, seccion: "archivos" },
+  { id: "ads", href: "/ads", label: "Ads", description: "Tu anuncio como sale en Reels, con lo que tapa", icon: Megaphone, seccion: "crear" },
+  { id: "retoque", href: "/retoque", label: "Retoque", description: "Quitale el fondo a una imagen con Magnific", icon: WandSparkles, seccion: "archivos" },
+  { id: "rest", href: "/rest", label: "Rest", description: "Un recreo: juegos cortos con ranking del estudio", icon: Gamepad2, seccion: "recreo" },
+  { id: "spotify", href: "/spotify", label: "Spotify", description: "El Jam del estudio: qué suena y sumá canciones", icon: Disc3, seccion: "recreo" },
 ];
 
 /** La sidebar: cada sección con sus módulos, en el orden de SECCIONES (y adentro, el de ORDEN_NAV). */
@@ -82,6 +85,7 @@ export const LIBRARIES = MODULES.filter((m) => m.group === "librerias");
 
 /** La puerta de las librerías: /library abre la última que usaste y, en Inicio, es una sola tarjeta. */
 export const LIBRARY_HUB: AppModule = {
+  id: "librerias",
   href: "/library",
   label: "Librerías",
   description: "Emojis, GIFs e íconos para copiar o bajar",
@@ -94,13 +98,15 @@ export const LIBRARY_HUB: AppModule = {
  */
 export const AJUSTES_LABEL = "Ajustes";
 export const AJUSTES: AppModule[] = [
-  { href: "/board/organizacion", label: "Organización", description: "Organigrama, puestos, hubs y marcas de cada uno", icon: Network },
-  { href: "/board/basecamp", label: "Basecamp", description: "La cuenta del estudio y la sincronización", icon: Plug },
-  { href: "/board/accesos", label: "Accesos", description: "Quién puede entrar: dominios, mails y contraseñas", icon: ShieldCheck },
+  { id: "organizacion", href: "/board/organizacion", label: "Organización", description: "Organigrama, puestos, hubs y marcas de cada uno", icon: Network },
+  { id: "basecamp", href: "/board/basecamp", label: "Basecamp", description: "La cuenta del estudio y la sincronización", icon: Plug },
+  { id: "accesos", href: "/board/accesos", label: "Accesos", description: "Quién puede entrar: dominios, mails y contraseñas", icon: ShieldCheck },
+  { id: "uso", href: "/board/uso", label: "Uso", description: "Quién usa cada herramienta, cuándo y qué copia o baja", icon: Activity },
 ];
 
 /** Tu perfil (/perfil): no es una herramienta de la sidebar, se abre desde la cuenta. */
 export const PERFIL: AppModule = {
+  id: "perfil",
   href: "/perfil",
   label: "Perfil",
   description: "Tu foto, tu estado y lo tuyo en el estudio",
@@ -127,4 +133,23 @@ export function activeModule(pathname: string): AppModule {
     MODULES.find((m) => !m.soon && (m.href === "/" ? pathname === "/" : pathname.startsWith(m.href))) ??
     (pathname.startsWith(LIBRARY_HUB.href) ? LIBRARY_HUB : pathname.startsWith(PERFIL.href) ? PERFIL : MODULES[0])
   );
+}
+
+/** Todo lo que tiene id: las herramientas, los ajustes, la puerta de las librerías y tu perfil. */
+const CON_ID: AppModule[] = [...AJUSTES, ...MODULES.filter((m) => !m.soon), LIBRARY_HUB, PERFIL];
+
+/**
+ * De qué herramienta es una página, para el registro de uso: "/library/emojis" → "emojis",
+ * "/clientes/123" → "clientes". null si no es de ninguna (Ingresar, Privacidad…). La plani que se le
+ * comparte al cliente (/p/…) cuenta como Presentaciones.
+ */
+export function herramientaDe(pathname: string): string | null {
+  if (pathname.startsWith("/p/")) return "presentaciones";
+  const m = CON_ID.find((x) => (x.href === "/" ? pathname === "/" : pathname === x.href || pathname.startsWith(`${x.href}/`)));
+  return m?.id ?? null;
+}
+
+/** El módulo de un id del registro de uso (su nombre y su ícono). */
+export function moduloPorId(id: string): AppModule | null {
+  return CON_ID.find((m) => m.id === id) ?? null;
 }

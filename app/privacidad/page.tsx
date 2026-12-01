@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: "Qué datos guarda Herramientas, para qué los usa y cómo pedir que se borren.",
 };
 
-const UPDATED = "13 de noviembre de 2026";
+const UPDATED = "1 de diciembre de 2026";
 
 const contact = CONTACT_EMAIL ? (
   <>
@@ -60,8 +60,16 @@ const SECTIONS: { title: string; body: ReactNode }[] = [
           <strong>Descargas.</strong> Cuando bajás algo en Descargas queda anotado con tu cuenta: cuándo, de qué
           plataforma y posteo (el link, el título y la cuenta que lo publicó), qué bajaste (video, foto, portada o
           audio), a dónde lo guardaste y si fue desde la red de la oficina. Para saber eso comparamos tu IP con la de la
-          oficina en el momento; tu IP no se guarda. Lo ve solo quien administra Descargas, para las estadísticas del
-          estudio. En YouTube, tu nombre también se ve en la PC de la oficina que baja los videos, mientras lo baja.
+          oficina en el momento; tu IP no se guarda. Lo ven quien administra Descargas y los admins de la app, para las
+          estadísticas del estudio. En YouTube, tu nombre también se ve en la PC de la oficina que baja los videos,
+          mientras lo baja.
+        </li>
+        <li>
+          <strong>Uso de las herramientas.</strong> Con tu cuenta queda anotado cuándo entrás a cada herramienta (las
+          recargas no cuentan), cuándo copiás algo al portapapeles y cuándo bajás algo: en qué herramienta, qué tipo de
+          cosa (un emoji, un ícono, un texto, un logo…), cuántas y si fue desde la red de la oficina. A veces también el
+          nombre de lo que era (el emoji, el ícono, el cliente). <strong>Lo que copiás no se guarda</strong>: ni el texto
+          ni la imagen. Lo ven solo los admins de la app, para saber quién usa cada herramienta y cuándo.
         </li>
         <li>
           <strong>En tu navegador.</strong> Una copia de tus preferencias y redacciones, para que todo cargue al
@@ -86,7 +94,7 @@ const SECTIONS: { title: string; body: ReactNode }[] = [
       <ul>
         <li>
           <strong>Supabase:</strong> la base de datos y el inicio de sesión. Ahí se guardan tu cuenta, tus preferencias,
-          tus redacciones, las visitas y el registro de descargas. Las imágenes de Retoque pasan por ahí solo mientras
+          tus redacciones, las visitas y los registros de uso y de descargas. Las imágenes de Retoque pasan por ahí solo mientras
           se procesan: se borran apenas termina.
         </li>
         <li>
@@ -129,12 +137,13 @@ const SECTIONS: { title: string; body: ReactNode }[] = [
     body: (
       <>
         <p>
-          Lo de tu cuenta, mientras la cuenta exista. Las visitas y el registro de descargas, para las estadísticas
-          internas del estudio.
+          Lo de tu cuenta, mientras la cuenta exista. Las visitas y los registros de uso y de descargas, para las
+          estadísticas internas del estudio.
         </p>
         <p>
           Si pedís que borremos tu cuenta, se borran también tus preferencias y tus redacciones. Las tarjetas que creaste
-          siguen en el tablero compartido, y tus visitas y descargas quedan en las estadísticas, pero sin tu nombre.
+          siguen en el tablero compartido, y tus visitas, descargas y lo que usaste quedan en las estadísticas, pero sin
+          tu nombre.
         </p>
       </>
     ),

@@ -5,6 +5,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ChevronLeft, ChevronRight, Download, Loader2, X } from "lucide-react";
 import { toast } from "@/components/ui/toaster";
 import { descargar } from "@/lib/plani/descargas";
+import { registrarUso } from "@/lib/uso/registrar";
 import type { Medio } from "@/lib/plani/types";
 import { esVideo, useMedioUrl } from "./bits";
 
@@ -35,7 +36,9 @@ export function Lightbox({
     if (!m || bajando !== null) return;
     setBajando(0);
     try {
-      await descargar([{ nombre: m.nombre, url: medioUrl(m), tamano: m.tamano }], m.nombre, setBajando);
+      if (await descargar([{ nombre: m.nombre, url: medioUrl(m), tamano: m.tamano }], m.nombre, setBajando)) {
+        registrarUso({ accion: "descarga", tipo: "archivo" });
+      }
     } catch (e) {
       toast((e as Error).message, "error");
     } finally {

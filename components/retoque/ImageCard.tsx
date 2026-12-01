@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
 import { formatBytes } from "@/lib/converter/catalog";
 import { asPng, outputName } from "@/lib/retoque/prepare.client";
+import { registrarUso } from "@/lib/uso/registrar";
 import { isBusy, type RetoqueItem, type RetoqueStatus } from "@/hooks/useRetoqueQueue";
 import { cn } from "@/lib/utils";
 import { backdropStyle, type Backdrop } from "./backdrops";
@@ -44,6 +45,7 @@ export function ImageCard({
     try {
       // La promesa va directo al ClipboardItem: Safari exige armarlo en el mismo click.
       await navigator.clipboard.write([new ClipboardItem({ "image/png": asPng(item.result) })]);
+      registrarUso({ accion: "copia", tipo: "imagen", formato: "png" });
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
