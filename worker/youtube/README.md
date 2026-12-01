@@ -20,7 +20,7 @@ YouTube no deja bajar videos en buena calidad desde servidores en la nube como V
    
    Si ya están instalados en el sistema (en el PATH), no hace falta copiar yt-dlp ni ffmpeg. En Linux o Mac van los del sistema (y `CLOUDFLARED=/ruta/a/cloudflared`).
 4. Armar la app: doble click en `app\compilar.cmd`. Deja `ServicioYouTube.exe` en esta carpeta (usa el compilador de C# que ya trae Windows, no hay que instalar nada).
-5. Abrirla una vez: doble click en `ServicioYouTube.exe`. Crea `.env` con una clave nueva (`YOUTUBE_WORKER_SECRET`) y queda anotada para arrancar con Windows.
+5. Abrirla una vez: doble click en `ServicioYouTube.exe`. Crea `.env` con una clave nueva (`YOUTUBE_WORKER_SECRET`) y queda anotada para arrancar con Windows. Si Windows la bloquea con el Control inteligente de aplicaciones, ver *Si algo falla*.
 6. En Vercel:
    - **Storage → Create → Blob** y conectarlo al proyecto (si ya existe, usar ese). Vercel agrega solo `BLOB_READ_WRITE_TOKEN`.
    - **Settings → Environment Variables**: `YOUTUBE_WORKER_SECRET` con la misma clave del `.env` de acá. Después, *Redeploy*.
@@ -69,6 +69,7 @@ Mantiene corriendo `server.mjs` sin ventana de consola y queda junto al reloj. E
 
 ## Si algo falla
 
+- **Windows bloqueó `ServicioYouTube.exe` ("El Control Inteligente de Aplicaciones bloqueó una aplicación…")**: es el *Control inteligente de aplicaciones* de Windows 11. Bloquea todo programa que no esté firmado por un editor reconocido ni sea conocido por Microsoft, y el `.exe` lo arma `compilar.cmd` en esa misma PC: no tiene firma y cada vez que se compila es un archivo nuevo, así que lo va a bloquear siempre (también al arrancar con Windows). No es un virus. Arreglo: *Seguridad de Windows → Control de aplicaciones y navegador → Configuración de Control inteligente de aplicaciones → Desactivado*, y abrir el `.exe` de nuevo. El antivirus de Windows sigue prendido. En versiones viejas de Windows 11, desactivarlo es definitivo (solo vuelve reinstalando Windows). Mientras tanto, `iniciar.cmd` levanta el servicio en una consola. La otra salida, dejarlo prendido, es firmar el `.exe` con un certificado de firma de código de una entidad reconocida (es pago), y aun así podría bloquear yt-dlp o ffmpeg, que tampoco vienen firmados.
 - **"YouTube pidió confirmar que no es un bot"**: pasa si se piden muchos videos seguidos desde la misma conexión. Suele pasar solo en un rato. Si se vuelve constante, se le pueden pasar a yt-dlp las cookies de un navegador con una cuenta de Google iniciada (`YTDLP_ARGS=--cookies-from-browser chrome`). Conviene una cuenta que no sea personal: YouTube puede limitar cuentas que bajan mucho.
 - **Algo que antes andaba deja de andar**: casi siempre es yt-dlp desactualizado. **Reiniciar** en la app lo actualiza; también `bin\yt-dlp.exe -U`.
 - **La app dice que la PC no responde**: el servicio está cerrado, la PC apagada o el túnel caído. Mirá el color del ícono junto al reloj; la ventana muestra la dirección pública: probar `https://<esa dirección>/health`.
