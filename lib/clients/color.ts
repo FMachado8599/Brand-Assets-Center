@@ -44,6 +44,17 @@ export function cleanPalette(value: unknown): BrandColor[] {
     .filter((c): c is BrandColor => !!c.hex);
 }
 
+/**
+ * El color de un cliente en las listas. Con los colores de la marca cargados es siempre uno de
+ * ellos: el de la estrella o, si el guardado no está en la paleta, el primero. Sin paleta, el que
+ * se eligió a mano (o el que se le dio al crearlo).
+ */
+export function brandColorOf(color: string, palette: BrandColor[]) {
+  if (!palette.length) return color;
+  const current = normalizeHex(color ?? "");
+  return current && palette.some((c) => c.hex === current) ? current : palette[0].hex;
+}
+
 /** Iniciales para cuando no hay logo: "Banco Nación" → "BN", "Changan" → "CH". */
 export function initials(name: string) {
   const words = name.trim().split(/\s+/).filter(Boolean);

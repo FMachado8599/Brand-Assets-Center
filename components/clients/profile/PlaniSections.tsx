@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, CalendarClock, Plus } from "lucide-react";
 import { BasecampMark, EtapaChip, Personas } from "@/components/plani/BasecampTarea";
@@ -13,6 +13,7 @@ import { tipoDeTitulo } from "@/lib/plani/tipos";
 import { FORMATO_ORDEN, MESES } from "@/lib/plani/config";
 import { aDate } from "@/lib/plani/fechas";
 import { planiRepo } from "@/lib/plani/repo";
+import { hasSupabase } from "@/lib/supabase";
 import type { PlaniResumen } from "@/lib/plani/types";
 import type { Brand } from "@/lib/types";
 import { TipoChip } from "@/components/plani/TipoChip";
@@ -174,15 +175,19 @@ export function BasecampSection({
   );
 }
 
-/** Las dos secciones juntas, con el diálogo de nueva plani compartido. */
-export function TrabajoDelMes({ brand }: { brand: Brand }) {
+/**
+ * Lo que comparten Presentaciones y Basecamp: las planis del cliente (Basecamp no ofrece crear las
+ * que ya tienen) y el diálogo de nueva plani. Son dos secciones aparte: cada uno las pone donde quiere.
+ */
+export function useTrabajoDelMes(brandId: string) {
   const [nueva, setNueva] = useState<NuevaPlaniInicial | null>(null);
   const [planis, setPlanis] = useState<PlaniResumen[] | null>(null);
   const [falta, setFalta] = useState(false);
 
   useEffect(() => {
+    if (!hasSupabase) return;
     let vivo = true;
-    planiRepo.porCliente(brand.id).then(({ data, error }) => {
+    planiRepo.porCliente(brandId).then(({ data, error }) => {
       if (!vivo) return;
       setFalta(Boolean(error));
       setPlanis(data ?? []);
@@ -190,17 +195,14 @@ export function TrabajoDelMes({ brand }: { brand: Brand }) {
     return () => {
       vivo = false;
     };
-  }, [brand.id]);
+  }, [brandId]);
 
-  const vinculadas = new Set((planis ?? []).map((p) => p.bc_tarea_id).filter((x): x is number => x != null).map(Number));
-
-  return (
-    <>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <PlanisSection brand={brand} planis={planis} falta={falta} onNueva={setNueva} />
-        <BasecampSection brand={brand} vinculadas={vinculadas} onNueva={setNueva} />
-      </div>
-      <NuevaPlaniDialog open={nueva !== null} onOpenChange={(o) => !o && setNueva(null)} inicial={nueva ?? undefined} />
-    </>
+  const vinculadas = useMemo(
+    () => new Set((planis ?? []).map((p) => p.bc_tarea_id).filter((x): x is number => x != null).map(Number)),
+    [planis]
   );
+
+  const dialog = <NuevaPlaniDialog open={nueva !== null} onOpenChange={(o) => !o && setNueva(null)} inicial={nueva ?? undefined} />;
+
+  return { planis, falta, vinculadas, onNueva: setNueva, dialog };
 }

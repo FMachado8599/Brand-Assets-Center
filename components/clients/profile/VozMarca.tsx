@@ -30,7 +30,7 @@ export function VozMarcaSection({ brand, saveSoon, missing }: { brand: Brand; sa
       ) : (
         <div className="grid gap-5">
           <Tono value={voz.tono ?? ""} onChange={(tono) => set({ tono })} />
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid gap-5 ficha-sm:grid-cols-2">
             <TagList
               label="Vocabulario propio"
               placeholder="ej: socios, no clientes"

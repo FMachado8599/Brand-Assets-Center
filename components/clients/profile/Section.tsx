@@ -1,11 +1,17 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import Link from "next/link";
 import { DatabaseZap } from "lucide-react";
 import { copyPlain } from "@/lib/cards/clipboard";
 import { toast } from "@/components/ui/toaster";
 import { cn } from "@/lib/utils";
+
+/**
+ * Lo que un bloque sabe de su lugar en la ficha (FichaCanvas): si su fila tiene un alto fijo.
+ * Con alto fijo el título queda quieto y lo de adentro scrollea.
+ */
+export const SectionFrame = createContext({ fixed: false });
 
 /** Un bloque de la ficha: papel, título en serif y, a la derecha, su acción. */
 export function Section({
@@ -23,23 +29,25 @@ export function Section({
   className?: string;
   id?: string;
 }) {
+  const { fixed } = useContext(SectionFrame);
   return (
     <section
       id={id}
       aria-label={title}
       className={cn(
-        "scroll-mt-24 rounded-[1.75rem] border border-foreground/[0.06] bg-card/95 p-5 shadow-[0_1px_2px_hsl(40_30%_20%/0.04),0_18px_40px_-28px_hsl(40_45%_20%/0.3)] sm:p-6",
+        // Ocupa todo el alto de su lugar: lado a lado, los bloques de una fila terminan parejos.
+        "flex h-full min-w-0 flex-col scroll-mt-24 rounded-[1.75rem] border border-foreground/[0.06] bg-card/95 p-5 shadow-[0_1px_2px_hsl(40_30%_20%/0.04),0_18px_40px_-28px_hsl(40_45%_20%/0.3)] sm:p-6",
         className
       )}
     >
-      <header className="mb-4 flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
+      <header className="mb-4 flex shrink-0 flex-wrap items-end justify-between gap-x-3 gap-y-2">
         <div className="min-w-0">
           <h2 className="font-display text-[1.85rem] leading-none">{title}</h2>
           {hint && <p className="mt-1.5 text-xs text-muted-foreground">{hint}</p>}
         </div>
         {action && <div className="flex shrink-0 items-center gap-1.5">{action}</div>}
       </header>
-      {children}
+      <div className={cn("min-h-0 flex-1", fixed && "-mx-2 overflow-y-auto px-2 pb-1")}>{children}</div>
     </section>
   );
 }

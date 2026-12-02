@@ -87,7 +87,7 @@ export function FontsSection({
       )}
 
       {families.length ? (
-        <ul className="grid gap-3 lg:grid-cols-2">
+        <ul className="grid gap-3 ficha-md:grid-cols-2">
           {families.map((family) => {
             const faces = facesOf(family);
             const regular = faces.length ? regularOf(faces) : null;
