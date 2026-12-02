@@ -16,7 +16,7 @@ import { Hint } from "@/components/ui/tooltip";
 import { formatBytes } from "@/lib/converter/catalog";
 import type { Link } from "@/lib/downloads/links";
 import { coverChoice, planTargets, saveHint } from "@/lib/downloads/targets";
-import { registrarUso } from "@/lib/uso/registrar";
+import { anotarUso } from "@/lib/uso/registrar";
 import type { CoverMode, MediaFile, MediaInfo, SaveSettings, YoutubeQuality } from "@/lib/downloads/types";
 import { cn } from "@/lib/utils";
 import { COVER_OPTIONS, ModeIcons, optionOf } from "./modes";
@@ -123,7 +123,7 @@ export function DownloadRow({
   const copyCaption = async () => {
     try {
       await navigator.clipboard.writeText(info!.caption!);
-      registrarUso({ accion: "copia", tipo: "texto", formato: "caption", item: info!.title || null });
+      anotarUso({ accion: "copia", tipo: "texto", formato: "caption", item: info!.title || null });
       toast("Texto copiado");
     } catch {
       toast("El navegador no dejó copiar el texto.", "error");

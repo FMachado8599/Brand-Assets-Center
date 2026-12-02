@@ -6,11 +6,15 @@ import { PanelLeft } from "lucide-react";
 import { TooltipProvider, Hint } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/toaster";
 import { NewClientHost } from "@/components/clients/NewClientHost";
+import { Buscador } from "@/components/inicio/Buscador";
+import { Flotantes } from "@/components/inicio/Flotantes";
+import { MarcaActivaProvider } from "@/components/inicio/MarcaActiva";
 import { JamBurbuja } from "@/components/spotify/jam/JamBurbuja";
+import { refrescarNoLeidos } from "@/lib/correo/noLeidos";
 import { activeModule, AJUSTES, LAST_MODULE_KEY, PERFIL, type AppModule } from "@/lib/modules";
 import { aplicarModoNoche } from "@/lib/tema";
 import { AccountPill } from "./AccountPill";
-import { AccountProvider } from "./AccountProvider";
+import { AccountProvider, useAccount } from "./AccountProvider";
 import { NotificacionesPill, useNotificacionesVisibles } from "./Notificaciones";
 import { BarTargetProvider, ContextBarHost } from "./ContextBar";
 import { ModoNocheProvider } from "./ModoNoche";
@@ -61,6 +65,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
     <TooltipProvider delayDuration={1000} skipDelayDuration={300}>
       <AccountProvider>
         <ModoNocheProvider>
+          <MarcaActivaProvider>
           <BarTargetProvider value={target}>
             {/* right-scroll-bar-position: al abrir la sidebar se bloquea el scroll y desaparece la barra de
                 desplazamiento; con esta clase (de react-remove-scroll) la barra superior no salta de costado. */}
@@ -81,9 +86,12 @@ export function AppFrame({ children }: { children: ReactNode }) {
             {children}
             <NewClientHost />
             <JamBurbuja />
+            <Flotantes />
+            <Buscador />
             <Toaster />
             <VisitTracker />
           </BarTargetProvider>
+          </MarcaActivaProvider>
         </ModoNocheProvider>
       </AccountProvider>
     </TooltipProvider>
@@ -103,10 +111,14 @@ function CuentaYAvisos() {
 
 function NavPill({ module, onClick }: { module: AppModule; onClick?: () => void }) {
   const Icon = module.icon;
+  const yo = useAccount()?.user?.id ?? null;
   const pill = (
     <button
       type="button"
       onClick={onClick}
+      // Al acercarse al botón ya se pregunta cuántos mails sin leer hay: al abrir la sidebar el número ya está.
+      onPointerEnter={onClick ? () => refrescarNoLeidos(yo) : undefined}
+      onFocus={onClick ? () => refrescarNoLeidos(yo) : undefined}
       tabIndex={onClick ? undefined : -1}
       aria-label={onClick ? `Módulos · estás en ${module.label}` : undefined}
       className="floating-ink pointer-events-auto flex h-[50px] shrink-0 items-center gap-2 rounded-full p-1.5 transition-transform hover:scale-[1.02] active:scale-[0.98] md:pr-3"

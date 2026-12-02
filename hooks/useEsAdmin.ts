@@ -24,20 +24,29 @@ function preguntar(userId: string) {
   return p;
 }
 
-export function useEsAdmin() {
+/** Lo mismo, pero null mientras no se sabe (para no mostrar un "solo admins" por un instante). */
+export function useEsAdminCargado(): boolean | null {
   const account = useAccount();
   const userId = account?.user?.id ?? null;
-  const [admin, setAdmin] = useState(false);
+  // Fuera del provider no hay cuenta: no es admin.
+  const listo = account ? account.ready : true;
+  const [admin, setAdmin] = useState<boolean | null>(null);
   useEffect(() => {
     if (!userId) {
-      setAdmin(false);
+      // Sin sesión: hasta saber si hay una, se espera.
+      setAdmin(listo ? false : null);
       return;
     }
     let vivo = true;
+    setAdmin(null);
     preguntar(userId).then((v) => vivo && setAdmin(v));
     return () => {
       vivo = false;
     };
-  }, [userId]);
+  }, [userId, listo]);
   return admin;
+}
+
+export function useEsAdmin() {
+  return useEsAdminCargado() === true;
 }

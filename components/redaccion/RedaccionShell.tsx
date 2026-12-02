@@ -31,12 +31,16 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { toast } from "@/components/ui/toaster";
 import { useBrandKits, useBrands } from "@/hooks/useBrandKits";
-import { useRedacciones } from "@/hooks/useRedacciones";
+import { useMaterialMarca } from "@/hooks/useMaterialMarca";
 import { usePrediccion } from "@/hooks/usePrediccion";
+import { useRedacciones } from "@/hooks/useRedacciones";
+import { useAlArrancarConMarca } from "@/components/inicio/MarcaActiva";
+import { registrarUso } from "@/lib/inicio/uso";
 import { slim, useSharedEmojis } from "@/hooks/useSharedEmojis";
 import { copyPlain, copyRich } from "@/lib/cards/clipboard";
 import { charFor, type CategorySummary, type EmojiEntry } from "@/lib/emojis/types";
-import { registrarUso } from "@/lib/uso/registrar";
+import { pedirPalabras, type PedidoPalabras } from "@/lib/redaccion/ia.client";
+import { anotarUso } from "@/lib/uso/registrar";
 import {
   DEFAULT_TITLE,
   downloadText,
@@ -169,6 +173,34 @@ export function RedaccionShell({ categories }: { categories: CategorySummary[] }
   const brandName = (id: string | null) => brands.find((b) => b.id === id)?.name ?? null;
 
   /**
+   * Lo que se aprende del cliente: sus otros textos entrenan el texto predictivo (que además lee los
+   * guardados en la cuenta) y los más recientes le sirven de ejemplo a la IA para proponer palabras en su estilo.
+   */
+  const otrosDelCliente = useMemo(
+    () => store.items.filter((r) => r.brandId === brandId && r.id !== currentId && r.body.trim()).map((r) => r.body),
+    [store.items, brandId, currentId]
+  );
+  // Lo que se subió a la ficha del cliente (PDFs, presentaciones, notas de sus archivos): entrena al
+  // texto predictivo y, de cada texto, la IA recibe los pasajes que vienen al caso.
+  const material = useMaterialMarca(brandId);
+  const predecir = usePrediccion(brandId, otrosDelCliente, material.textos);
+  const client = brandId ? brands.find((b) => b.id === brandId) ?? null : null;
+  const buscarMaterial = material.buscar;
+  const sugerirPalabras = useCallback(
+    (pedido: PedidoPalabras, signal: AbortSignal) =>
+      pedirPalabras(
+        pedido,
+        {
+          cliente: client ? { nombre: client.name, notas: client.notes } : undefined,
+          ejemplos: client ? otrosDelCliente.filter((t) => t.trim().length >= 40) : [],
+          material: client ? buscarMaterial(pedido.antes) : [],
+        },
+        signal
+      ),
+    [client, otrosDelCliente, buscarMaterial]
+  );
+
+  /**
    * El cliente que muestran los paneles. Sigue al del texto, pero se puede
    * cambiar para ver o cargar los emojis y hashtags de otro sin tocar el texto.
    */
@@ -233,6 +265,19 @@ export function RedaccionShell({ categories }: { categories: CategorySummary[] }
       setListsOpen(false);
     },
     [current, brandId, dropIfEmpty, show]
+  );
+
+  // Con el modo marca prendido (y sin un link que diga qué abrir), arranca con esa marca: si la que
+  // quedó abierta es de otra, empieza una nueva para la marca.
+  useAlArrancarConMarca(
+    (m) => {
+      if (current?.brandId === m.id) return;
+      dropIfEmpty(current);
+      writeLocal(CLIENT_KEY, m.id);
+      setDraftBrand(m.id);
+      show(null);
+    },
+    { saltear: Boolean(fromUrl.current?.open || fromUrl.current?.client), listo: restored && store.loaded }
   );
 
   const setBrand = (id: string | null) => {
@@ -306,13 +351,14 @@ export function RedaccionShell({ categories }: { categories: CategorySummary[] }
         return;
       }
       // El texto no se anota: solo que se copió y de qué cliente era.
-      registrarUso({
+      anotarUso({
         accion: "copia",
         tipo: kind === "hashtags" ? "hashtags" : "texto",
         formato: FORMATO_USO[kind],
         item: brands.find((b) => b.id === brandId)?.name ?? null,
       });
       toast(`${COPIED[kind]} · ${textStats(value).chars} caracteres`);
+      registrarUso("redaccion", { detalle: kind, brandId });
       if (kind === "all") {
         setCopied(true);
         setTimeout(() => setCopied(false), 1600);
@@ -328,7 +374,7 @@ export function RedaccionShell({ categories }: { categories: CategorySummary[] }
     if (!text.trim()) toast("Todavía no hay nada para descargar", "error");
     else {
       downloadText(text.trim(), current?.title ?? DEFAULT_TITLE);
-      registrarUso({ accion: "descarga", tipo: "texto", formato: "txt", item: brands.find((b) => b.id === brandId)?.name ?? null });
+      anotarUso({ accion: "descarga", tipo: "texto", formato: "txt", item: brands.find((b) => b.id === brandId)?.name ?? null });
     }
   };
 
@@ -384,13 +430,6 @@ export function RedaccionShell({ categories }: { categories: CategorySummary[] }
   );
 
   const inText = useMemo(() => extractHashtags(text), [text]);
-
-  /** Texto predictivo con el vocabulario del cliente del texto: sus planis y las otras redacciones suyas. */
-  const otrosDelCliente = useMemo(
-    () => store.items.filter((r) => r.brandId === brandId && r.id !== currentId).map((r) => r.body),
-    [store.items, brandId, currentId]
-  );
-  const predecir = usePrediccion(brandId, otrosDelCliente);
 
   /** Hashtags de tus otras redacciones, de la más nueva a la más vieja. */
   const recentTags = useMemo(() => {
@@ -600,6 +639,7 @@ export function RedaccionShell({ categories }: { categories: CategorySummary[] }
                   hashtagPool={hashtagPool}
                   onEmojiUsed={emojis.remember}
                   predecir={predecir}
+                  sugerirPalabras={sugerirPalabras}
                   placeholder="Escribí acá…  ( : + nombre para emojis · # para hashtags )"
                   className="flex-1"
                 />

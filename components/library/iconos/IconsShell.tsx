@@ -4,13 +4,14 @@ import { useCallback, useState } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { LibrarySwitcher } from "@/components/library/LibrarySwitcher";
 import { BarPopover, BarSearch, ContextBar, PanelTitle } from "@/components/shell/ContextBar";
+import { registrarUso } from "@/lib/inicio/uso";
 import { toast } from "@/components/ui/toaster";
 import { useDebounced } from "@/hooks/useDebounced";
 import { usePagedSearch } from "@/hooks/usePagedSearch";
 import { useStoredState } from "@/hooks/useStoredState";
 import { PNG_SIZES, SHAPES, type Icon, type PngSize, type Shape } from "@/lib/library/iconos";
 import { copyPng, copySvg, downloadIcon, fetchIcons } from "@/lib/library/iconos.client";
-import { registrarUso } from "@/lib/uso/registrar";
+import { anotarUso } from "@/lib/uso/registrar";
 import { cn } from "@/lib/utils";
 import { Loading, MissingKey, MoreButton, SearchError } from "../LibraryParts";
 import { IconDialog, type IconAction } from "./IconDialog";
@@ -48,7 +49,8 @@ export function IconsShell({ configured }: { configured: boolean }) {
         await copyPng(icon, size);
         toast(`PNG de ${size} px copiado`);
       }
-      registrarUso({ accion: action.kind === "download" ? "descarga" : "copia", tipo: "icono", formato: action.format, item: icon.name });
+      registrarUso("icono", { detalle: action.format });
+      anotarUso({ accion: action.kind === "download" ? "descarga" : "copia", tipo: "icono", formato: action.format, item: icon.name });
     } catch (e) {
       toast(e instanceof Error ? e.message : "No se pudo", "error");
     } finally {

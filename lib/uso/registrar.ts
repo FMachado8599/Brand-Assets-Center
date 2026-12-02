@@ -13,7 +13,7 @@ const cola: Pendiente[] = [];
 let timer: ReturnType<typeof setTimeout> | null = null;
 let escuchando = false;
 
-export function registrarUso(evento: EventoUso) {
+export function anotarUso(evento: EventoUso) {
   if (typeof window === "undefined") return;
   cola.push({ ...evento, ruta: window.location.pathname });
   if (!escuchando) {

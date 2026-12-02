@@ -13,7 +13,7 @@ import type { Formato, Medio, Pieza, PiezaPatch, Plataforma, Proporcion, Sticker
 import { cn } from "@/lib/utils";
 import { copyTexto, largoCopy, limiteCopy } from "@/lib/plani/copy";
 import { descargar, nombreArchivo } from "@/lib/plani/descargas";
-import { registrarUso } from "@/lib/uso/registrar";
+import { anotarUso } from "@/lib/uso/registrar";
 import type { Brand } from "@/lib/types";
 import { FormatIcon, medioUrl, pesoLegible } from "../bits";
 import { PlatformIcon } from "../PlatformIcon";
@@ -329,7 +329,7 @@ export function PanelCM({ pieza, titulo, update }: PanelProps & { titulo?: strin
   const copiar = async () => {
     const ok = await copyPlain(copy);
     if (!ok) return toast("No se pudo copiar", "error");
-    registrarUso({ accion: "copia", tipo: "texto", formato: "copy" });
+    anotarUso({ accion: "copia", tipo: "texto", formato: "copy" });
     setCopiado(true);
     setTimeout(() => setCopiado(false), 1600);
   };
@@ -343,7 +343,7 @@ export function PanelCM({ pieza, titulo, update }: PanelProps & { titulo?: strin
         nombre(lista[0]).replace(/\.[^.]+$/, "").replace(/ \d+$/, ""),
         (progreso) => setBajando({ id, progreso })
       );
-      if (ok) registrarUso({ accion: "descarga", tipo: "archivo", formato: lista.length > 1 ? "zip" : undefined, cantidad: lista.length });
+      if (ok) anotarUso({ accion: "descarga", tipo: "archivo", formato: lista.length > 1 ? "zip" : undefined, cantidad: lista.length });
     } catch (e) {
       toast((e as Error).message, "error");
     } finally {

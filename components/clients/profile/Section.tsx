@@ -5,7 +5,7 @@ import Link from "next/link";
 import { DatabaseZap } from "lucide-react";
 import { copyPlain } from "@/lib/cards/clipboard";
 import type { EventoUso } from "@/lib/uso/catalogo";
-import { registrarUso } from "@/lib/uso/registrar";
+import { anotarUso } from "@/lib/uso/registrar";
 import { toast } from "@/components/ui/toaster";
 import { cn } from "@/lib/utils";
 
@@ -87,7 +87,7 @@ export function Empty({ children }: { children: ReactNode }) {
 export async function copyWithToast(value: string, done = `Copiado: ${value}`, uso?: Omit<EventoUso, "accion">) {
   const ok = await copyPlain(value);
   toast(ok ? done : "No se pudo copiar", ok ? "ok" : "error");
-  if (ok && uso) registrarUso({ accion: "copia", ...uso });
+  if (ok && uso) anotarUso({ accion: "copia", ...uso });
 }
 
 /** La base todavía no tiene la ficha: se ve todo, pero logo, colores, tipografías y notas no se pueden guardar. */

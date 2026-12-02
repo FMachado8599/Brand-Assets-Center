@@ -3,32 +3,41 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Download, PenLine, Star, StickyNote, Trash2, Upload, X } from "lucide-react";
+import { ArrowLeft, Download, Megaphone, PenLine, Sparkles, Star, StickyNote, Trash2, Upload, X } from "lucide-react";
 import { MissingConfig } from "@/components/board/MissingConfig";
+import { InfluencersSection } from "@/components/influencers/InfluencersSection";
 import { useData } from "@/components/data/DataProvider";
 import { BarButton, BarDivider, BarMigas, ContextBar } from "@/components/shell/ContextBar";
 import { useConfirm } from "@/components/ui/confirm";
 import { toast } from "@/components/ui/toaster";
 import { Hint } from "@/components/ui/tooltip";
 import { useBrandKits } from "@/hooks/useBrandKits";
+import { useBrandMaterials } from "@/hooks/useBrandMaterials";
+import { invalidarMaterialMarca } from "@/hooks/useMaterialMarca";
 import { forgetClient, getClient, refreshClients, rememberClient, useClients } from "@/hooks/useClients";
+import { useEsAdmin } from "@/hooks/useEsAdmin";
 import { useFavoriteClients } from "@/hooks/useFavoriteClients";
 import { useRedacciones } from "@/hooks/useRedacciones";
 import { brandsRepo, clientErrorMessage, type BrandPatch } from "@/lib/repos/brands";
+import { materialsRepo } from "@/lib/repos/materials";
 import { LOGO_ACCEPT, logoProblem } from "@/lib/clients/logo";
 import { inLibrary, logoPaths } from "@/lib/clients/logos";
 import { socialKey, socialLabel, socialName, type BrandSocial } from "@/lib/clients/socials";
 import { hasSupabase } from "@/lib/supabase";
-import { registrarUso } from "@/lib/uso/registrar";
+import { anotarUso } from "@/lib/uso/registrar";
 import type { Brand, LogoBg } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { AvisarEquipo } from "./AvisarEquipo";
 import { ClientMark, logoBackground } from "./ClientMark";
 import { ColorChoice } from "./ColorChoice";
 import { LogoDrop } from "./LogoDrop";
+import { FechasSection } from "./profile/FechasSection";
 import { FontsSection } from "./profile/FontsSection";
 import { LogosSection } from "./profile/LogosSection";
+import { MaterialSection } from "./profile/MaterialSection";
 import { PaletteSection } from "./profile/PaletteSection";
 import { VozMarcaSection } from "./profile/VozMarca";
+import { CorreoSection } from "./profile/CorreoSection";
 import { MigrationNotice } from "./profile/Section";
 import { TrabajoDelMes } from "./profile/PlaniSections";
 import { fetchProfilePhoto, LogoFromSocials, SocialsField } from "./profile/Socials";
@@ -50,8 +59,12 @@ export function ClientProfile({ id }: { id: string }) {
   const redacciones = useRedacciones();
   const kits = useBrandKits();
   const favorites = useFavoriteClients();
+  // Influencers todavía está en preparación: su sección la ven solo los admins.
+  const admin = useEsAdmin();
+  const materials = useBrandMaterials(id);
   const brand = clients.find((c) => c.id === id) ?? null;
   const leaving = useRef(false);
+  const [avisar, setAvisar] = useState(false);
 
   useEffect(() => {
     if (brand) document.title = `${brand.name} · Clientes · Herramientas`;
@@ -140,9 +153,13 @@ export function ClientProfile({ id }: { id: string }) {
       destructive: true,
     });
     if (!sure) return;
+    // Los archivos del material hay que anotarlos antes: al borrar el cliente la base borra también sus filas.
+    const materialFiles = await materialsRepo.filePaths(id);
     const { error } = await brandsRepo.remove(id);
     if (error) return toast(clientErrorMessage(error), "error");
     brandsRepo.removeLogoFiles([...logoPaths(brand)]);
+    if (materialFiles.length) materialsRepo.removeFiles(materialFiles);
+    invalidarMaterialMarca(id);
     leaving.current = true;
     pending.current = {};
     router.push("/clientes");
@@ -181,6 +198,7 @@ export function ClientProfile({ id }: { id: string }) {
           <BarDivider />
           <BarButton label="Nueva tarjeta" icon={StickyNote} onClick={() => router.push(`/tarjetas?nueva=${id}`)} />
           <BarButton label="Nueva redacción" icon={PenLine} onClick={() => router.push(`/redaccion?cliente=${id}`)} />
+          <BarButton label="Avisar al equipo por Slack" icon={Megaphone} onClick={() => setAvisar(true)} />
         </>
       )}
     </ContextBar>
@@ -215,6 +233,7 @@ export function ClientProfile({ id }: { id: string }) {
   return (
     <>
       {bar}
+      <AvisarEquipo brand={brand} open={avisar} onClose={() => setAvisar(false)} />
       <main className="mx-auto max-w-6xl px-4 pb-20 pt-[5.5rem] sm:px-6">
         {hasProfile === false && <MigrationNotice className="mb-6" />}
 
@@ -229,15 +248,20 @@ export function ClientProfile({ id }: { id: string }) {
             ["#productos", own.products.length, "producto", "productos"],
             ["#tipografias", brand.font_families?.length ?? 0, "tipografía", "tipografías"],
             ["#redacciones", own.redacciones.length, "redacción tuya", "redacciones tuyas"],
+            ...(materials.missing ? [] : ([["#material", materials.items.length, "archivo de marca", "archivos de marca"]] as [string, number, string, string][])),
           ]}
         />
 
         <div className="mt-8 grid gap-4">
           <LogosSection brand={brand} save={save} missing={hasLogos === false} />
           <TrabajoDelMes brand={brand} />
+          <FechasSection brand={brand} />
+          <CorreoSection brand={brand} />
           <PaletteSection brand={brand} saveSoon={saveSoon} />
           <VozMarcaSection brand={brand} saveSoon={saveSoon} missing={hasVozMarca === false} />
           <FontsSection brand={brand} fonts={fonts} save={save} onUploaded={reload} />
+          {admin && <InfluencersSection brand={brand} />}
+          <MaterialSection brand={brand} materials={materials} />
           <div className="grid gap-4 lg:grid-cols-2">
             <CardsSection brand={brand} cards={own.cards} products={products} />
             <RedaccionesSection brand={brand} items={own.redacciones} />
@@ -335,7 +359,7 @@ function ProfileHeader({
   const downloadLogo = async () => {
     if (!brand.logo_url) return;
     const ext = brand.logo_url.split("?")[0].split(".").pop() ?? "png";
-    registrarUso({ accion: "descarga", tipo: "logo", formato: ext.toLowerCase(), item: brand.name });
+    anotarUso({ accion: "descarga", tipo: "logo", formato: ext.toLowerCase(), item: brand.name });
     try {
       const blob = await (await fetch(brand.logo_url)).blob();
       const url = URL.createObjectURL(blob);
@@ -507,7 +531,12 @@ function Notes({ value, onChange }: { value: string; onChange: (notes: string) =
 
   return (
     <label className="mt-6 block">
-      <span className="eyebrow">Notas</span>
+      <span className="flex flex-wrap items-baseline gap-x-3">
+        <span className="eyebrow">Notas</span>
+        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+          <Sparkles className="h-3 w-3" aria-hidden /> La IA de Redacción las lee al escribir
+        </span>
+      </span>
       <textarea
         ref={area}
         value={draft}
