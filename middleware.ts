@@ -10,6 +10,7 @@ import { studioSession } from "@/lib/access";
  */
 // /api/sugerencias es pública a propósito: "no puedo entrar" también hay que poder avisarlo (tiene su propio límite).
 // /api/basecamp/webhook también: la llama Basecamp, sin sesión (se valida con la llave de la URL).
+// Y /api/spotify/extension/aviso: la llama la extensión del Spotify del DJ, sin sesión (se valida con su llave).
 // Y el link para que un admin de Basecamp autorice la conexión sin entrar a la app: el link, la vuelta
 // de Basecamp y la pantalla final (se validan con la llave del link; la vuelta sin link exige ser admin).
 // Inicio también es público, pero pasa por acá: con sesión del estudio muestra el panel (app/page.tsx),
@@ -17,6 +18,7 @@ import { studioSession } from "@/lib/access";
 // Entrar con mail y contraseña: la pantalla, crear la contraseña con un link y sus APIs (cada una frena
 // la fuerza bruta y responde lo mismo tenga o no cuenta el mail).
 const PUBLIC = new Set(["/privacidad", "/auth/callback", "/api/visits", "/api/sugerencias", "/api/basecamp/webhook",
+  "/api/spotify/extension/aviso",
   "/api/integraciones/basecamp/autorizar", "/api/auth/callback/basecamp", "/basecamp/autorizado",
   "/ingresar", "/contrasena", "/api/auth/contrasena/ingresar", "/api/auth/contrasena/pedir", "/api/auth/contrasena/crear",
   "/api/auth/contrasena/registrarse", "/api/auth/contrasena/estado"]);

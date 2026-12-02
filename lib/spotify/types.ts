@@ -15,8 +15,13 @@ export type CancionSpotify = {
 export type EstadoJam = {
   /** null: nadie armó el Jam todavía. */
   dj: { usuario: string; nombre: string; spotify: string } | null;
-  /** Para unirse desde Spotify; null si el DJ todavía no lo pegó. */
+  /** Para unirse desde Spotify; null si todavía no llegó (ni de la extensión ni pegado a mano). */
   link: string | null;
+  /**
+   * La extensión del Spotify de escritorio del DJ, que manda el link sola. null: no la descargó.
+   * `visto`: su último aviso (null: descargada, todavía no avisó).
+   */
+  extension: { visto: string | null } | null;
   /** null: en la cuenta del DJ no suena nada en ningún dispositivo. */
   dispositivo: { nombre: string; tipo: string } | null;
   sonando: boolean;

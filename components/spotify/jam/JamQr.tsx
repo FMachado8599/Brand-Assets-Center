@@ -87,7 +87,7 @@ export function JamQr({
         </>
       ) : (
         <p className={cn("rounded-2xl bg-black/30 p-4 text-sm", apagado)}>
-          El DJ todavía no pegó el link del Jam (en /spotify, desde Spotify → Jam → Invitar → Copiar link).
+          Todavía no llegó el link del Jam: lo manda la extensión del DJ al arrancar el Jam, o el DJ lo pega en /spotify.
         </p>
       )}
     </section>

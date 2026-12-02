@@ -157,7 +157,7 @@ export function JamBurbuja() {
                   <ExternalLink className="h-4 w-4" aria-hidden />
                 </a>
               ) : (
-                <span aria-disabled className={cn(pildoraVerde, "flex-1")} title="El DJ todavía no pegó el link del Jam">
+                <span aria-disabled className={cn(pildoraVerde, "flex-1")} title="Todavía no llegó el link del Jam">
                   Unirse al Jam
                 </span>
               )}

@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { estadoJam, guardarLink, terminarJam } from "@/lib/spotify/jam";
+import { estadoJam, guardarLink, linkValido, terminarJam } from "@/lib/spotify/jam";
 import { respuestaDeError } from "@/lib/spotify/respuesta";
 import { createSupabaseServer, faltaSupabase, hasSupabaseEnv } from "@/lib/supabase-server";
 
@@ -15,15 +15,12 @@ export async function GET() {
   }
 }
 
-// Los links que da Spotify al invitar a un Jam.
-const LINK = /^https:\/\/(open\.spotify\.com|spotify\.link|spotify\.app\.link)\/\S+$/;
-
 /** El DJ pega (o saca, con "") el link del Jam. */
 export async function PATCH(request: NextRequest) {
   if (!hasSupabaseEnv) return faltaSupabase();
   const { link } = ((await request.json().catch(() => ({}))) ?? {}) as { link?: unknown };
   const limpio = typeof link === "string" ? link.trim() : "";
-  if (limpio && (!LINK.test(limpio) || limpio.length > 300)) {
+  if (limpio && !linkValido(limpio)) {
     return NextResponse.json({ error: "Ese no parece un link de Spotify (Jam → Invitar → Copiar link)" }, { status: 400 });
   }
   try {

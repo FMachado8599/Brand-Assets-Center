@@ -690,7 +690,7 @@ En Supabase → SQL Editor, corré `supabase/migracion-juegos.sql`, después de 
 
 ## Spotify: el Jam del estudio
 
-Una sola música para todo el estudio, con el **Jam** de Spotify. Una persona, el **DJ**, arma un Jam en su Spotify (Premium) y conecta su cuenta en `/spotify`. Desde ahí cualquiera con sesión en la app ve qué suena y **suma canciones a la cola**, sin conectar su propia cuenta. Para escuchar, cada uno se une al Jam desde Spotify, con el botón o el QR. Spotify se encarga de que suene igual para todos; la app nunca toca ni retransmite el audio.
+Una sola música para todo el estudio, con el **Jam** de Spotify. Una persona, el **DJ**, arma un Jam en su Spotify (Premium) y conecta su cuenta en `/spotify`. El link para unirse lo manda solo una extensión en su Spotify de escritorio (o lo pega a mano). Desde ahí cualquiera con sesión en la app ve qué suena y **suma canciones a la cola**, sin conectar su propia cuenta. Para escuchar, cada uno se une al Jam desde Spotify, con el botón o el QR. Spotify se encarga de que suene igual para todos; la app nunca toca ni retransmite el audio.
 
 **Dónde se ve**
 
@@ -700,7 +700,7 @@ Una sola música para todo el estudio, con el **Jam** de Spotify. Una persona, e
   - **Cola**, que se despliega hacia arriba con el buscador arriba de todo. Las que ya suenan o están en la cola aparecen como "Ya está" y no se suman de nuevo. Se compara por URI o por nombre y artistas, porque la misma canción puede tener otra URI en un single.
 - No tiene play, pausa ni saltear: eso lo maneja el DJ desde su Spotify. `Esc` cierra de a una cosa.
 - En el celular, la cola y el QR se turnan para entrar en la pantalla.
-- **`/spotify`** (en la sidebar) muestra lo mismo pero entero, más lo del DJ: conectarse, pegar el link del Jam, volver a conectar y terminar el Jam. Tiene también el interruptor para mostrar u ocultar la burbuja, que se recuerda en la cuenta de cada uno. En `/spotify` la burbuja no aparece.
+- **`/spotify`** (en la sidebar) muestra lo mismo pero entero, más lo del DJ: conectarse, descargar la extensión del link automático (y ver si anda), pegar el link a mano, volver a conectar y terminar el Jam. Tiene también el interruptor para mostrar u ocultar la burbuja, que se recuerda en la cuenta de cada uno. En `/spotify` la burbuja no aparece.
 
 ### Activarlo (una sola vez)
 
@@ -708,13 +708,23 @@ Una sola música para todo el estudio, con el **Jam** de Spotify. Una persona, e
 2. Redirect URIs, exactas: `http://127.0.0.1:3000/api/spotify/callback` en local y la del entorno donde se use (ej: `https://brand-assets-center.vercel.app/api/spotify/callback`). Después de agregarlas, apretar **Save** al pie. Si no quedó guardada, Spotify no dice "URI inválida": vuelve con un `server_error` sin más datos. Spotify **no acepta `localhost`**: en local hay que abrir la app en `http://127.0.0.1:3000` e iniciar sesión ahí.
 3. En **User Management**, sumar la cuenta de Spotify de cada persona que vaya a ser **DJ**. Son 5 como mucho, pero solo las que conectan: el resto del estudio usa el Jam sin cuenta.
 4. Cargar `SPOTIFY_CLIENT_ID` y `SPOTIFY_CLIENT_SECRET` (solo servidor) e `INTEGRACIONES_SECRET` (32 caracteres o más; es la misma clave de las integraciones de Board). `SPOTIFY_REDIRECT_URI` es opcional; si no está, se usa `<origen>/api/spotify/callback`.
-5. En Supabase → SQL Editor, correr `supabase/migracion-spotify.sql`, después de `migracion-acceso.sql`.
+5. En Supabase → SQL Editor, correr `supabase/migracion-spotify.sql`, después de `migracion-acceso.sql`. Se puede correr de nuevo: así se suma lo del link automático a una base que ya tenía el Jam.
 
-**Para armar el Jam**: el DJ abre Spotify, pone algo y arranca un Jam. Después, en `/spotify`, aprieta "Conectar Spotify y ser el DJ" y pega el link (Spotify → Jam → Invitar → Copiar link). Si otra persona se conecta, pasa a ser el DJ y el link anterior se borra.
+**Para armar el Jam**: la primera vez, el DJ aprieta "Conectar Spotify y ser el DJ" en `/spotify` e instala la extensión (abajo). Después, cada día, abre Spotify en la compu, pone algo y arranca un Jam: el link aparece solo en la web. Sin la extensión, lo pega en `/spotify` (Spotify → Jam → Invitar → Copiar link). Si otra persona se conecta, pasa a ser el DJ: el link anterior se borra y la extensión del DJ anterior deja de servir.
 
-### Límites de Spotify (revisados el 10/11/2026)
+### El link automático (extensión de escritorio)
 
-- **No hay API de Jam**: la app no puede crear el Jam ni su link, por eso el DJ lo pega. Lo que se suma va a la cola de lo que suena en la cuenta del DJ, que es la del Jam.
+La API de Spotify no da el link del Jam. Lo da una extensión de [Spicetify](https://spicetify.app) que corre adentro del Spotify de escritorio del DJ: cada 15 segundos le pregunta a la app si hay un Jam suyo y manda el link a la web (`https://open.spotify.com/socialsession/…`). Cuando el Jam termina (dos lecturas seguidas sin Jam), lo saca. Spotify muestra un aviso cuando lo manda, y otro si algo falla.
+
+- **Instalarla** (una vez, en la compu donde suena la música): en `/spotify` → El DJ → Link automático, "Descargar la extensión". Con Spicetify instalado, copiar `jam-del-estudio.js` a la carpeta `Extensions` (`spicetify config-dir`), correr `spicetify config extensions jam-del-estudio.js` y `spicetify apply`. En `/spotify` se ve cuándo avisó por última vez (avisa cada 10 minutos aunque nada cambie).
+- **La llave**: el archivo trae adentro la dirección de la web y una llave que solo sirve para cambiar el link del Jam. En la base queda su hash. Descargarla de nuevo cambia la llave (la anterior deja de andar), y también deja de andar si cambia el DJ. Hay que descargarla desde la misma dirección donde se usa la web (producción, no un preview).
+- **Otra cuenta**: si en esa compu Spotify está abierto con otra cuenta, la web no deja que pise el link del DJ.
+- **Cuando Spotify se actualiza** puede borrar Spicetify: `spicetify backup apply` lo vuelve a poner.
+- **Riesgo**: usa la API interna de Spotify para el Jam (`spclient.wg.spotify.com/social-connect/v2/sessions/current`), no la pública. No está documentada y Spotify la puede cambiar sin aviso, y modificar la app con Spicetify no está permitido por sus términos. Si deja de andar, la extensión no borra nada: el link se pega a mano hasta arreglarla. Para revisarla, con `spicetify enable-devtools`, en la consola de Spotify `await JamDelEstudio.sesion()` muestra lo que contesta Spotify.
+
+### Límites de Spotify (revisados el 2/12/2026)
+
+- **No hay API de Jam**: la app no puede crear el Jam ni leer su link con la API pública. El link llega por la extensión (API interna, ver arriba) o pegado a mano. Lo que se suma va a la cola de lo que suena en la cuenta del DJ, que es la del Jam.
 - El DJ necesita **Premium**, porque sumar a la cola es solo para Premium. Los invitados al Jam, no.
 - La búsqueda trae **10 resultados** como mucho (Development Mode).
 - La conexión del DJ **vence a los 6 meses** de autorizar. Después la app avisa que tiene que volver a conectar.
@@ -724,10 +734,13 @@ Una sola música para todo el estudio, con el **Jam** de Spotify. Una persona, e
 
 - `lib/spotify/auth.ts`: OAuth (Authorization Code con client secret).
 - `lib/spotify/oauth.ts`: el `state` de OAuth.
-- `lib/spotify/jam.ts`: el DJ en la tabla `spotify_jam`, con los tokens cifrados (leer la tabla no alcanza para usar la cuenta). También renueva el token y guarda en caché lo que suena.
+- `lib/spotify/jam.ts`: el DJ en la tabla `spotify_jam`, con los tokens cifrados (leer la tabla no alcanza para usar la cuenta). También renueva el token, guarda en caché lo que suena y maneja la llave de la extensión.
+- `lib/spotify/extension.ts`: la extensión de Spicetify (el archivo que descarga el DJ, con la dirección y la llave adentro).
 - `lib/spotify/catalogo.ts`: pasa las canciones de la API a la app y decide si una ya está en la cola. Lo usan el servidor y la burbuja.
 - `app/api/spotify/` tiene las rutas:
   - `jam`: el estado (GET), el link (PATCH) y terminar (DELETE). El link y terminar son solo para el DJ.
+  - `extension`: el DJ descarga la extensión con una llave nueva (POST).
+  - `extension/aviso`: lo que manda la extensión (POST, sin sesión: pública en `middleware.ts`, con CORS). La base valida la llave en `spotify_jam_link_automatico`.
   - `cola`: sumar una canción.
   - `buscar`, `conectar` y `callback`.
 - La pantalla está en `components/spotify/jam/` (estética propia: negro y verde de Spotify, vidrio, brillos y botones en relieve, en `estilo.ts`) y `components/spotify/SpotifyJam.tsx`. La burbuja se monta en `AppFrame`.

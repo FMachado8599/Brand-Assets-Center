@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { decrypt, encrypt } from "@/lib/integraciones/crypto";
 import { renovarToken, SPOTIFY_API, SpotifyError } from "./auth";
@@ -7,7 +8,8 @@ import type { CancionSpotify, EstadoJam } from "./types";
 /**
  * El Jam del estudio (supabase/migracion-spotify.sql): una sola fila con el DJ y su conexión.
  * Todo pasa con la sesión de quien hace el pedido (RLS: solo el estudio); los tokens viajan
- * cifrados hasta acá y se descifran recién en el servidor.
+ * cifrados hasta acá y se descifran recién en el servidor. La excepción es la extensión del DJ
+ * (lib/spotify/extension.ts), que no tiene sesión: manda el link con su llave.
  */
 
 type Fila = {
@@ -19,7 +21,14 @@ type Fila = {
   refresh_token: string;
   expira: string;
   jam_link: string | null;
+  /** Sin la parte de la migración del link automático, no vienen. */
+  extension_hash?: string | null;
+  extension_visto?: string | null;
 };
+
+/** Los links que da Spotify al invitar a un Jam (y el que arma la extensión, open.spotify.com/socialsession/…). */
+export const LINK_JAM = /^https:\/\/(open\.spotify\.com|spotify\.link|spotify\.app\.link)\/\S+$/;
+export const linkValido = (link: string) => LINK_JAM.test(link) && link.length <= 300;
 
 /** Se renueva un minuto antes de que venza. */
 const MARGEN_MS = 60_000;
@@ -32,6 +41,10 @@ const CACHE_MS = 5_000;
 function errorDeBase(error: { code?: string; message: string }) {
   if (error.code === "42P01" || error.code === "PGRST205" || /spotify_jam/.test(error.message)) {
     return new SpotifyError("Falta crear el Jam en la base: corré supabase/migracion-spotify.sql", 503);
+  }
+  // Una columna o la función del link automático que todavía no existen.
+  if (error.code === "42703" || error.code === "PGRST204" || error.code === "PGRST202") {
+    return new SpotifyError("Falta actualizar el Jam en la base: corré de nuevo supabase/migracion-spotify.sql", 503);
   }
   return new SpotifyError(`No se pudo leer el Jam (${error.message})`, 502);
 }
@@ -61,6 +74,7 @@ export async function guardarDJ(
   if (!tokens.refresh_token) throw new SpotifyError("Spotify no entregó un refresh token", 502);
   const yo = await quienPide(db);
   const antes = await leerFila(db);
+  const mismoDJ = antes?.dj_user === yo.id;
   const { error } = await db.from("spotify_jam").upsert({
     id: 1,
     dj_user: yo.id,
@@ -70,7 +84,9 @@ export async function guardarDJ(
     access_token: encrypt(tokens.access_token),
     refresh_token: encrypt(tokens.refresh_token),
     expira: new Date(Date.now() + tokens.expires_in * 1000).toISOString(),
-    jam_link: antes?.dj_user === yo.id ? antes.jam_link : null,
+    jam_link: mismoDJ ? antes.jam_link : null,
+    // La extensión del DJ anterior deja de servir (solo si la base ya tiene las columnas).
+    ...(antes && "extension_hash" in antes && !mismoDJ ? { extension_hash: null, extension_visto: null } : {}),
     conectado: new Date().toISOString(),
     actualizado: new Date().toISOString(),
   });
@@ -90,6 +106,44 @@ export async function guardarLink(db: SupabaseClient, link: string | null) {
   const { error } = await db.from("spotify_jam").update({ jam_link: link, actualizado: new Date().toISOString() }).eq("id", 1);
   if (error) throw errorDeBase(error);
   olvidarCache();
+}
+
+const hashDeLlave = (llave: string) => createHash("sha256").update(llave, "utf8").digest("hex");
+
+/**
+ * Una llave nueva para la extensión del DJ (va adentro del archivo que descarga). La anterior deja
+ * de servir. En la base queda solo el hash.
+ */
+export async function nuevaLlaveDeExtension(db: SupabaseClient) {
+  await soloElDJ(db);
+  const llave = randomBytes(32).toString("base64url");
+  const { error } = await db
+    .from("spotify_jam")
+    .update({ extension_hash: hashDeLlave(llave), extension_visto: null })
+    .eq("id", 1);
+  if (error) throw errorDeBase(error);
+  olvidarCache();
+  return llave;
+}
+
+/**
+ * Lo que manda la extensión, sin sesión: el link del Jam que suena en el Spotify del DJ, o null si
+ * no hay Jam. `db` es el cliente anónimo: la base valida la llave (spotify_jam_link_automatico).
+ */
+export async function avisoDeExtension(db: SupabaseClient, aviso: { llave: string; spotify: string | null; link: string | null }) {
+  const { data, error } = await db.rpc("spotify_jam_link_automatico", {
+    p_llave: aviso.llave,
+    p_spotify: aviso.spotify,
+    p_link: aviso.link,
+  });
+  if (error) {
+    if (/Llave de la extensión/.test(error.message)) throw new SpotifyError(error.message, 401);
+    if (/no es el del DJ/.test(error.message)) throw new SpotifyError(error.message, 409);
+    if (/link de Spotify/.test(error.message)) throw new SpotifyError(error.message, 400);
+    throw errorDeBase(error);
+  }
+  olvidarCache();
+  return data as "cambiado" | "igual";
 }
 
 export async function terminarJam(db: SupabaseClient) {
@@ -173,10 +227,11 @@ const SIN_SONIDO: Sonando = { dispositivo: null, sonando: false, actual: null, p
 
 async function leerEstado(db: SupabaseClient): Promise<Omit<EstadoJam, "leidoHace">> {
   const fila = await leerFila(db);
-  if (!fila) return { dj: null, link: null, aviso: null, ...SIN_SONIDO };
+  if (!fila) return { dj: null, link: null, extension: null, aviso: null, ...SIN_SONIDO };
   const base = {
     dj: { usuario: fila.dj_user, nombre: fila.dj_nombre ?? "Alguien del estudio", spotify: fila.spotify_nombre ?? fila.spotify_id },
     link: fila.jam_link,
+    extension: fila.extension_hash ? { visto: fila.extension_visto ?? null } : null,
   };
   try {
     return { ...base, aviso: null, ...(await leerSonando(await tokenDelDJ(db, fila))) };
