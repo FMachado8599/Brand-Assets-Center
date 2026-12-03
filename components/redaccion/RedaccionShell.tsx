@@ -40,6 +40,7 @@ import { slim, useSharedEmojis } from "@/hooks/useSharedEmojis";
 import { copyPlain, copyRich } from "@/lib/cards/clipboard";
 import { charFor, type CategorySummary, type EmojiEntry } from "@/lib/emojis/types";
 import { pedirPalabras, type PedidoPalabras } from "@/lib/redaccion/ia.client";
+import { anotarUso } from "@/lib/uso/registrar";
 import {
   DEFAULT_TITLE,
   downloadText,
@@ -86,6 +87,16 @@ function writeLocal(key: string, value: string | null) {
  *  - sin-hashtags y hashtags: para cuando los hashtags van en el primer comentario.
  */
 type CopyKind = "all" | "plain" | "whatsapp" | "unicode" | "sin-hashtags" | "hashtags";
+
+/** Cómo se copió, para el registro de uso (Ajustes → Uso). */
+const FORMATO_USO: Record<CopyKind, string> = {
+  all: "formato",
+  plain: "texto",
+  whatsapp: "whatsapp",
+  unicode: "unicode",
+  "sin-hashtags": "sinhashtags",
+  hashtags: "texto",
+};
 
 const COPIED: Record<CopyKind, string> = {
   all: "Texto copiado",
@@ -339,6 +350,13 @@ export function RedaccionShell({ categories }: { categories: CategorySummary[] }
         toast("No se pudo copiar", "error");
         return;
       }
+      // El texto no se anota: solo que se copió y de qué cliente era.
+      anotarUso({
+        accion: "copia",
+        tipo: kind === "hashtags" ? "hashtags" : "texto",
+        formato: FORMATO_USO[kind],
+        item: brands.find((b) => b.id === brandId)?.name ?? null,
+      });
       toast(`${COPIED[kind]} · ${textStats(value).chars} caracteres`);
       registrarUso("redaccion", { detalle: kind, brandId });
       if (kind === "all") {
@@ -346,7 +364,7 @@ export function RedaccionShell({ categories }: { categories: CategorySummary[] }
         setTimeout(() => setCopied(false), 1600);
       }
     },
-    [current, text, brandId]
+    [current, text, brands, brandId]
   );
 
   const [canShare, setCanShare] = useState(false);
@@ -354,7 +372,10 @@ export function RedaccionShell({ categories }: { categories: CategorySummary[] }
   const download = () => {
     setExportOpen(false);
     if (!text.trim()) toast("Todavía no hay nada para descargar", "error");
-    else downloadText(text.trim(), current?.title ?? DEFAULT_TITLE);
+    else {
+      downloadText(text.trim(), current?.title ?? DEFAULT_TITLE);
+      anotarUso({ accion: "descarga", tipo: "texto", formato: "txt", item: brands.find((b) => b.id === brandId)?.name ?? null });
+    }
   };
 
   const share = async () => {

@@ -31,7 +31,7 @@ import { useMarcaActivaId } from "./MarcaActiva";
 export const ABRIR_BUSCADOR = "app:abrir-buscador";
 export const abrirBuscador = (texto = "") => window.dispatchEvent(new CustomEvent<string>(ABRIR_BUSCADOR, { detail: texto }));
 
-const WRAPPED: AppModule = { href: "/wrapped", label: "Wrapped 2026", description: "Tu año en Herramientas", icon: Wand2 };
+const WRAPPED: AppModule = { id: "wrapped", href: "/wrapped", label: "Wrapped 2026", description: "Tu año en Herramientas", icon: Wand2 };
 const HERRAMIENTAS: AppModule[] = [...MODULES.filter((m) => !m.soon && !m.soloAdmins), LIBRARY_HUB, PERFIL, WRAPPED];
 
 export function Buscador() {

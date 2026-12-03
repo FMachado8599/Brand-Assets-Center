@@ -10,6 +10,7 @@ import { LOGO_ACCEPT, logoProblem } from "@/lib/clients/logo";
 import { inLibrary, orphanedPaths, previewOf } from "@/lib/clients/logos";
 import { socialKey, socialLabel, socialName, type BrandSocial } from "@/lib/clients/socials";
 import { brandsRepo, clientErrorMessage, type BrandPatch } from "@/lib/repos/brands";
+import { anotarUso } from "@/lib/uso/registrar";
 import type { Brand, BrandLogo, LogoBg } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { logoBackground } from "../ClientMark";
@@ -109,6 +110,7 @@ export function HeaderLogo({
   const download = async () => {
     if (!brand.logo_url) return;
     const ext = brand.logo_url.split("?")[0].split(".").pop() ?? "png";
+    anotarUso({ accion: "descarga", tipo: "logo", formato: ext.toLowerCase(), item: brand.name });
     try {
       const blob = await (await fetch(brand.logo_url)).blob();
       const url = URL.createObjectURL(blob);

@@ -8,6 +8,7 @@ import { isBusy, useConverterQueue, type QueueSettings } from "@/hooks/useConver
 import { useStoredState } from "@/hooks/useStoredState";
 import { tomarArchivos } from "@/lib/inicio/entrega";
 import { outputName, type FormatTarget, type Operation, type Targets } from "@/lib/converter/catalog";
+import { anotarUso } from "@/lib/uso/registrar";
 import { cn } from "@/lib/utils";
 import { ConverterSettings } from "./ConverterSettings";
 import { FileRow } from "./FileRow";
@@ -89,6 +90,7 @@ export function ConverterShell({ configured }: { configured: boolean }) {
       a.target = "_blank";
       a.rel = "noreferrer";
       a.click();
+      anotarUso({ accion: "descarga", tipo: "archivo", formato: i.output });
       await new Promise((r) => setTimeout(r, 400));
     }
   };

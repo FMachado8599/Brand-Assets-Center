@@ -19,6 +19,7 @@ import { usePagedEmojis, type EmojiSource } from "@/hooks/usePagedEmojis";
 import { useStoredState } from "@/hooks/useStoredState";
 import { canCopyImages, copyEmojiImage, copyEmojiText, downloadEmoji, downloadZip } from "@/lib/emojis/clipboard";
 import { charFor, fileName, imageUrl, variantId, type CategorySummary, type EmojiEntry } from "@/lib/emojis/types";
+import { anotarUso } from "@/lib/uso/registrar";
 import { cn } from "@/lib/utils";
 import { CategoryGrid } from "./CategoryGrid";
 import { EmojiGrid, LoadMore, type TileActions } from "./EmojiGrid";
@@ -132,6 +133,7 @@ export function EmojiShell({ categories }: { categories: CategorySummary[] }) {
     async (emoji: EmojiEntry) => {
       try {
         await downloadEmoji(variantId(emoji, tone), size, fileName(emoji, tone));
+        anotarUso({ accion: "descarga", tipo: "emoji", formato: "png", item: emoji.n });
         remember(emoji);
         registrarUso("emoji", { detalle: charFor(emoji, tone) });
       } catch {
@@ -147,12 +149,15 @@ export function EmojiShell({ categories }: { categories: CategorySummary[] }) {
       try {
         if (settings.click === "char") {
           await copyEmojiText(charFor(emoji, tone));
+          anotarUso({ accion: "copia", tipo: "emoji", formato: "texto", item: emoji.n });
           toast(`Copiado ${charFor(emoji, tone)} como texto`);
         } else if (copyImages) {
           await copyEmojiImage(id, size);
+          anotarUso({ accion: "copia", tipo: "emoji", formato: "png", item: emoji.n });
           toast(`Copiado: ${emoji.n} · ${size === 1000 ? "original" : `${size} px`}`);
         } else {
           await downloadEmoji(id, size, fileName(emoji, tone));
+          anotarUso({ accion: "descarga", tipo: "emoji", formato: "png", item: emoji.n });
           toast("Este navegador no copia imágenes: lo descargamos");
         }
         remember(emoji);
@@ -161,6 +166,7 @@ export function EmojiShell({ categories }: { categories: CategorySummary[] }) {
         // Si el portapapeles se niega (permisos, foco), que al menos se baje el archivo.
         try {
           await downloadEmoji(id, size, fileName(emoji, tone));
+          anotarUso({ accion: "descarga", tipo: "emoji", formato: "png", item: emoji.n });
           toast("No se pudo copiar: lo descargamos", "error");
           remember(emoji);
         } catch {
@@ -189,6 +195,7 @@ export function EmojiShell({ categories }: { categories: CategorySummary[] }) {
     setZipping(0);
     try {
       await downloadZip(items, size, setZipping);
+      anotarUso({ accion: "descarga", tipo: "emoji", formato: "zip", cantidad: items.length });
       toast(`Descargados ${items.length} emojis en un ZIP`);
       setSelection([]);
     } catch {
@@ -200,6 +207,7 @@ export function EmojiShell({ categories }: { categories: CategorySummary[] }) {
 
   const copySelectionAsText = async () => {
     await copyEmojiText(selection.map((e) => charFor(e, tone)).join(""));
+    anotarUso({ accion: "copia", tipo: "emoji", formato: "texto", cantidad: selection.length });
     toast(`Copiados ${selection.length} emojis como texto`);
     for (const e of selection) registrarUso("emoji", { detalle: charFor(e, tone) });
   };

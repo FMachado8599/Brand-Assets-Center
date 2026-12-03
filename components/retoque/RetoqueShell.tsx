@@ -9,6 +9,7 @@ import { isBusy, useRetoqueQueue, type RetoqueItem } from "@/hooks/useRetoqueQue
 import { useStoredState } from "@/hooks/useStoredState";
 import { tomarArchivos } from "@/lib/inicio/entrega";
 import { outputName } from "@/lib/retoque/prepare.client";
+import { anotarUso } from "@/lib/uso/registrar";
 import { cn } from "@/lib/utils";
 import { BACKDROPS, type Backdrop } from "./backdrops";
 import { ImageCard } from "./ImageCard";
@@ -89,7 +90,11 @@ export function RetoqueShell({ configured }: { configured: boolean }) {
     return () => window.removeEventListener("paste", onPaste);
   }, [add]);
 
-  const downloadOne = (item: RetoqueItem) => item.result && saveBlob(item.result, outputName(item.file.name));
+  const downloadOne = (item: RetoqueItem) => {
+    if (!item.result) return;
+    saveBlob(item.result, outputName(item.file.name));
+    anotarUso({ accion: "descarga", tipo: "imagen", formato: "png" });
+  };
 
   const downloadAll = async () => {
     if (done.length === 1) return downloadOne(done[0]);
@@ -98,6 +103,7 @@ export function RetoqueShell({ configured }: { configured: boolean }) {
     const names = uniqueNames(done);
     done.forEach((item, n) => zip.file(names[n], item.result!));
     saveBlob(await zip.generateAsync({ type: "blob" }), "Sin fondo.zip");
+    anotarUso({ accion: "descarga", tipo: "imagen", formato: "zip", cantidad: done.length });
   };
 
   return (

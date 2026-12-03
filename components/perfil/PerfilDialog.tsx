@@ -15,6 +15,7 @@ import { copyPlain } from "@/lib/cards/clipboard";
 import { cuandoCumple, cumpleDe, cumpleHoy, textoCumple } from "@/lib/cumple";
 import { conAlfa, fueraDeOficina, hoyISO, nombreDe } from "@/lib/perfil";
 import type { Brand } from "@/lib/types";
+import { anotarUso } from "@/lib/uso/registrar";
 import { abrirPerfil, cerrarPerfil, usePerfilAbierto } from "./abrir";
 import { EnElEstudio } from "./EnElEstudio";
 import { EstadoLinea, FotoPerfil, Portada, PuestoPills, RedesLinks } from "./piezas";
@@ -97,6 +98,7 @@ function PerfilCompanero({ persona: p, data, brands, onEditar }: { persona: Pers
   const copiar = async () => {
     if (!p.email) return;
     const ok = await copyPlain(p.email);
+    if (ok) anotarUso({ accion: "copia", tipo: "mail" });
     toast(ok ? `Copiado: ${p.email}` : "No se pudo copiar", ok ? "ok" : "error");
   };
   const icono =

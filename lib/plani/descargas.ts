@@ -154,10 +154,10 @@ export type ArchivoZip = {
 
 /**
  * Uno: se guarda tal cual. Varios: un .zip con sus carpetas. Pide primero dónde guardarlo (si el
- * navegador deja) y recién después empieza a bajar.
+ * navegador deja) y recién después empieza a bajar. true si se guardó (false si se canceló).
  */
-export async function descargar(archivos: ArchivoZip[], nombreZip: string, onProgress?: (p: number) => void) {
-  if (!archivos.length) return;
+export async function descargar(archivos: ArchivoZip[], nombreZip: string, onProgress?: (p: number) => void): Promise<boolean> {
+  if (!archivos.length) return false;
   const total = archivos.reduce((s, a) => s + (a.tamano || 0), 0);
   let bajado = 0;
   const avance = (n: number) => {
@@ -190,8 +190,9 @@ export async function descargar(archivos: ArchivoZip[], nombreZip: string, onPro
       await guardarStream(zip.body!, nombre, total, destino);
     }
     onProgress?.(1);
+    return true;
   } catch (e) {
-    if (esCancelacion(e)) return;
+    if (esCancelacion(e)) return false;
     throw e;
   }
 }

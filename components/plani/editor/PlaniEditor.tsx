@@ -50,6 +50,7 @@ import { ETAPA_LABEL, type Etapa } from "@/lib/board/flujo";
 import { CIERRE, ESTADOS, estadoInfo, FORMATOS, FORMATO_ORDEN, MESES, ROL_DE_ESTADO, ROL_DE_SECTOR, ROLES } from "@/lib/plani/config";
 import { copyTexto } from "@/lib/plani/copy";
 import { descargar, nombreArchivo } from "@/lib/plani/descargas";
+import { anotarUso } from "@/lib/uso/registrar";
 import { enElMes, etiquetaArchivo, etiquetaDia, hoyISO, primerDiaLibre } from "@/lib/plani/fechas";
 import { nombreScript, scriptIllustrator } from "@/lib/plani/illustrator";
 import { planiRepo } from "@/lib/plani/repo";
@@ -234,6 +235,7 @@ function Editor({ id }: { id: string }) {
     a.href = URL.createObjectURL(blob);
     a.download = nombreScript(plani, brand.name);
     a.click();
+    anotarUso({ accion: "descarga", tipo: "script", formato: "jsx", item: brand.name });
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     toast("En Illustrator: Archivo → Secuencias de comandos → Otra secuencia de comandos… y elegí el .jsx");
   };
@@ -255,7 +257,9 @@ function Editor({ id }: { id: string }) {
     if (!archivos.length) return toast("Todavía no hay material subido", "error");
     setBajando(0);
     try {
-      await descargar(archivos, `${brand.name} - ${MESES[plani.mes - 1]} ${plani.anio}`, setBajando);
+      if (await descargar(archivos, `${brand.name} - ${MESES[plani.mes - 1]} ${plani.anio}`, setBajando)) {
+        anotarUso({ accion: "descarga", tipo: "archivo", formato: archivos.length > 1 ? "zip" : undefined, cantidad: archivos.length, item: brand.name });
+      }
     } catch (e) {
       toast((e as Error).message, "error");
     } finally {
@@ -287,6 +291,7 @@ function Editor({ id }: { id: string }) {
   const copiarLink = async () => {
     try {
       await navigator.clipboard.writeText(linkCliente);
+      anotarUso({ accion: "copia", tipo: "link", item: brand?.name ?? null });
       toast("Link copiado");
     } catch {
       toast("No se pudo copiar", "error");

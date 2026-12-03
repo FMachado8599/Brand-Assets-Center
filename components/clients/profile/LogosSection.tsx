@@ -27,6 +27,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { toast } from "@/components/ui/toaster";
 import { Hint } from "@/components/ui/tooltip";
 import { getClient } from "@/hooks/useClients";
+import { anotarUso } from "@/lib/uso/registrar";
 import { inspectLogoImage } from "@/lib/clients/logo";
 import {
   addGroup,
@@ -244,6 +245,7 @@ export function LogosSection({
     try {
       const { blob, failed } = await zipLogoFiles(entries);
       saveBlob(blob, filename);
+      if (entries.length > failed) anotarUso({ accion: "descarga", tipo: "logo", formato: "zip", cantidad: entries.length - failed, item: brand.name });
       if (failed) toast(`${plural(failed, "archivo no se pudo", "archivos no se pudieron")} bajar`, "error");
     } catch {
       toast("No se pudo armar el .zip", "error");
@@ -312,7 +314,10 @@ export function LogosSection({
       });
       if (sure) setLogos((list) => list.filter((l) => l.id !== logo.id), "Logo eliminado");
     },
-    download: (logo, file) => downloadLogoFile(file.url, downloadNameOf(brand.name, logo, file)),
+    download: (logo, file) => {
+      anotarUso({ accion: "descarga", tipo: "logo", formato: file.format, item: brand.name });
+      return downloadLogoFile(file.url, downloadNameOf(brand.name, logo, file));
+    },
     downloadAll: (logo) =>
       downloadZip(
         logo.files.map((file) => ({ path: downloadNameOf(brand.name, logo, file), url: file.url })),

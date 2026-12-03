@@ -227,6 +227,32 @@ select * from visitas_por_dia;      -- visitas, invitados y usuarios distintos p
 select * from visitas_por_usuario;  -- quién entra y cuándo fue la última vez
 ```
 
+`visits` cuenta todo, también las recargas. Para saber quién usa cada herramienta está el registro de uso (abajo), donde las recargas no cuentan.
+
+### Uso: quién usa qué
+
+Con sesión, queda anotado en `uso_eventos` lo que cada uno hace en cada herramienta: quién, cuándo, en qué herramienta, qué hizo, qué tipo de cosa, cuántas y si fue desde la oficina. Tres acciones:
+
+- **Visita**: abrir una página de una herramienta, llegando desde otra página (de la app o de afuera). **Las recargas no cuentan.** También se anota de qué herramienta venía (o "afuera"). Lo manda `VisitTracker` a `/api/visits`, que ya anotaba las visitas: la primera página de la pestaña dice si fue una entrada, una recarga o atrás/adelante del navegador (Navigation Timing), y las siguientes son navegación dentro de la app.
+- **Copia**: algo copiado al portapapeles (un emoji, un GIF, un ícono, una tarjeta, un texto de Redacción, un color o una tipografía de un cliente, el copy de una pieza, el texto de un posteo en Descargas, un link…).
+- **Descarga**: algo bajado (emojis, GIFs, íconos, tarjetas en .svg o .rtf, el .txt de Redacción, lo convertido en el Conversor, las imágenes de Retoque, los mockups de Ads, los GIF animados, los logos de Clientes, el material y el script de Illustrator de Presentaciones). Un ZIP es una acción con su cantidad (un ZIP de 10 emojis cuenta 10). Lo de **Descargas** no se anota de nuevo: sale de `descargas_registro`, con su historia.
+
+**Cómo se anota:** cada herramienta llama a `anotarUso()` (`lib/uso/registrar.ts`) cuando la acción salió bien. Junta lo de un par de segundos y lo manda de una a `POST /api/uso` (también al cerrar o cambiar de pestaña); si falla, no avisa. La herramienta la saca el servidor de la página donde pasó (`herramientaDe()` en `lib/modules.ts`: cada módulo tiene un `id` que no hay que cambiar, o el historial queda partido). Quién es lo pone la base con la sesión, y si fue desde la oficina se decide como en Descargas (se compara la IP en el momento, no se guarda). **Lo que se copia no se guarda**: solo que se copió y, a veces, el nombre de lo que era (el emoji, el ícono, el cliente), para "lo más usado". Los tipos posibles están en `lib/uso/catalogo.ts`: una cosa nueva que se copia o se baja se suma ahí.
+
+**No confundir con `uso_herramientas`** (`registrarUso()` de `lib/inicio/uso.ts`, ver Inicio): ese es el de cada uno, para "Tus números del mes", el emoji del estudio y el Wrapped, y cada persona ve solo lo suyo. `uso_eventos` es el del estudio, para Ajustes → Uso, y lo ven los admins. Por ahora conviven y algunas herramientas anotan en los dos.
+
+**La página** **Ajustes → Uso** (`/board/uso`), solo para admins de la app: el período (7, 30 o 90 días, o todo, por semana), los totales, personas, visitas, copias o descargas por día (con vista de tabla), cuántas personas usan cada herramienta, cuándo se usa (día de la semana y hora), lo que se hizo en cada herramienta en frases ("copió 10 emojis · bajó 2 videos de Instagram"), por persona (con lo que más usa, cuánto desde la oficina y la última vez), lo más usado y la actividad reciente (con o sin visitas). Tocar una herramienta o una persona filtra todo. **Exportar CSV** baja lo filtrado, por día, persona, herramienta y tipo.
+
+**En el SQL Editor:**
+
+```sql
+select * from uso_por_persona where persona ilike 'naomi%';  -- qué hizo cada uno, en cada herramienta
+select * from uso_por_dia;                                  -- personas, visitas, copias y descargas por día
+select * from uso where creado > now() - interval '1 day';  -- todo junto (uso_eventos + descargas_registro)
+```
+
+**Activarlo:** correr `supabase/migracion-uso.sql` (guardada en el SQL Editor como *Feature \| Uso*; en el historial: `feature_uso`), después de `migracion-usuarios.sql`, `migracion-acceso.sql`, `migracion-equipo.sql` y `migracion-descargas-registro.sql`. Se puede repetir: no mueve datos. Sin la migración no se anota nada (la app no se entera) y la página avisa que falta.
+
 ## Inicio
 
 Sin sesión, `/` es la presentación (editorial, negro y crema). Con sesión del estudio es **tu panel**, de arriba hacia abajo (`components/site/Dashboard.tsx` y `components/inicio/`):
@@ -825,7 +851,7 @@ Una sola música para todo el estudio, con el **Jam** de Spotify. Una persona, e
 - **Mi tablero** (`/board`): tus tareas (o las de otra persona, o las de todo el estudio) en columnas por etapa, o en **tabla**.
 - **Equipo** (`/board/equipo`): una fila por persona con sus tareas, para repartir arrastrando, o en **tabla**: una tabla por persona, que se abre o se cierra tocando su nombre (con *Abrir todas* / *Cerrar todas*), y adentro lo más prioritario primero. Lo que se elige (filas o tabla) se recuerda.
 
-**Ajustes** es la configuración del estudio, solo para admins: **Organización** (`/board/organizacion`), **Basecamp** (`/board/basecamp`) y **Accesos** (`/board/accesos`). En la sidebar van abajo de todo, en amarillo; arriba de cada uno, la barra pasa de uno a otro. Las direcciones siguen siendo las de antes, así no se rompe ningún link (ni la vuelta de Basecamp).
+**Ajustes** es la configuración del estudio, solo para admins: **Organización** (`/board/organizacion`), **Basecamp** (`/board/basecamp`), **Accesos** (`/board/accesos`) y **Uso** (`/board/uso`, ver "Uso: quién usa qué"). En la sidebar van abajo de todo, en amarillo; arriba de cada uno, la barra pasa de uno a otro. Las direcciones siguen siendo las de antes, así no se rompe ningún link (ni la vuelta de Basecamp).
 
 ### Marcas principales y secundarias
 
