@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { PLATFORM_NAMES, PlatformIcon } from "@/components/downloads/PlatformIcon";
-import type { Platform } from "@/lib/downloads/types";
+import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /** El color de las barras: ocre de la marca, validado contra la tarjeta (luminosidad, saturación y 3:1). */
 export const BAR_COLOR = "#b07a00";
+
+/** El detalle de una columna (en el tooltip y en la tabla): "Instagram 4", "12 visitas"… */
+export type Parte = { key: string; label: string; value: number; icon?: ReactNode };
 
 export type Bucket = {
   key: string;
@@ -14,11 +15,14 @@ export type Bucket = {
   label: string;
   /** "20 oct" (eje). */
   short: string;
+  /** El alto de la columna. */
   total: number;
-  porPlataforma: Record<Platform, number>;
+  /** Siempre las mismas, en el mismo orden (son las columnas de la tabla). */
+  partes: Parte[];
 };
 
-const PLATFORMS: Platform[] = ["youtube", "instagram", "pinterest"];
+/** "1 descarga", "12 descargas". */
+export type Unidad = (n: number) => string;
 
 /** 0, 5, 10… con 3 o 4 líneas: pasos redondos (1, 2 o 5 por potencia de 10). */
 function ticksFor(max: number) {
@@ -31,15 +35,13 @@ function ticksFor(max: number) {
   return ticks;
 }
 
-const count = (n: number) => `${n.toLocaleString("es-AR")} ${n === 1 ? "descarga" : "descargas"}`;
-
-function describe(b: Bucket) {
-  const parts = PLATFORMS.filter((p) => b.porPlataforma[p]).map((p) => `${PLATFORM_NAMES[p]} ${b.porPlataforma[p]}`);
-  return `${b.label}: ${count(b.total)}${parts.length ? ` (${parts.join(", ")})` : ""}`;
+function describe(b: Bucket, unidad: Unidad) {
+  const parts = b.partes.filter((p) => p.value).map((p) => `${p.label} ${p.value}`);
+  return `${b.label}: ${unidad(b.total)}${parts.length ? ` (${parts.join(", ")})` : ""}`;
 }
 
 /** Columnas por día (o por semana): una sola serie, así que no lleva leyenda. Cada columna tiene su tooltip. */
-export function DailyChart({ buckets }: { buckets: Bucket[] }) {
+export function DailyChart({ buckets, unidad }: { buckets: Bucket[]; unidad: Unidad }) {
   const [active, setActive] = useState<number | null>(null);
   const ticks = ticksFor(Math.max(0, ...buckets.map((b) => b.total)));
   const top = ticks[ticks.length - 1];
@@ -64,7 +66,7 @@ export function DailyChart({ buckets }: { buckets: Bucket[] }) {
             <button
               key={b.key}
               type="button"
-              aria-label={describe(b)}
+              aria-label={describe(b, unidad)}
               onPointerEnter={() => setActive(i)}
               onPointerLeave={() => setActive((a) => (a === i ? null : a))}
               onFocus={() => setActive(i)}
@@ -89,17 +91,19 @@ export function DailyChart({ buckets }: { buckets: Bucket[] }) {
             // Justo arriba de la columna.
             style={{ left: `${position * 100}%`, bottom: `calc(${(current.total / top) * 100}% + 8px)` }}
           >
-            <p className="text-sm font-semibold">{count(current.total)}</p>
+            <p className="text-sm font-semibold">{unidad(current.total)}</p>
             <p className="text-muted-foreground">{current.label}</p>
-            {current.total > 0 && (
+            {current.partes.some((p) => p.value) && (
               <ul className="mt-1.5 space-y-0.5">
-                {PLATFORMS.filter((p) => current.porPlataforma[p]).map((p) => (
-                  <li key={p} className="flex items-center gap-1.5">
-                    <PlatformIcon platform={p} className="h-3 w-3 text-muted-foreground" />
-                    <span className="font-medium tabular-nums">{current.porPlataforma[p]}</span>
-                    <span className="text-muted-foreground">{PLATFORM_NAMES[p]}</span>
-                  </li>
-                ))}
+                {current.partes
+                  .filter((p) => p.value)
+                  .map((p) => (
+                    <li key={p.key} className="flex items-center gap-1.5">
+                      {p.icon && <span className="inline-flex text-muted-foreground [&_svg]:h-3 [&_svg]:w-3">{p.icon}</span>}
+                      <span className="font-medium tabular-nums">{p.value.toLocaleString("es-AR")}</span>
+                      <span className="text-muted-foreground">{p.label}</span>
+                    </li>
+                  ))}
               </ul>
             )}
           </div>
@@ -121,17 +125,18 @@ export function DailyChart({ buckets }: { buckets: Bucket[] }) {
 }
 
 /** La misma información en una tabla (la vista accesible del gráfico). Lo más nuevo arriba. */
-export function DailyTable({ buckets }: { buckets: Bucket[] }) {
+export function DailyTable({ buckets, totalLabel = "Total" }: { buckets: Bucket[]; totalLabel?: string }) {
+  const columnas = buckets[0]?.partes ?? [];
   return (
     <div className="max-h-72 overflow-auto rounded-xl border">
       <table className="w-full text-sm">
         <thead className="sticky top-0 bg-secondary text-xs text-muted-foreground">
           <tr>
             <th className="px-3 py-2 text-left font-medium">Fecha</th>
-            <th className="px-3 py-2 text-right font-medium">Total</th>
-            {PLATFORMS.map((p) => (
-              <th key={p} className="px-3 py-2 text-right font-medium">
-                {PLATFORM_NAMES[p]}
+            <th className="px-3 py-2 text-right font-medium">{totalLabel}</th>
+            {columnas.map((p) => (
+              <th key={p.key} className="px-3 py-2 text-right font-medium">
+                {p.label}
               </th>
             ))}
           </tr>
@@ -141,9 +146,9 @@ export function DailyTable({ buckets }: { buckets: Bucket[] }) {
             <tr key={b.key}>
               <td className="px-3 py-1.5 first-letter:uppercase">{b.label}</td>
               <td className="px-3 py-1.5 text-right font-medium tabular-nums">{b.total}</td>
-              {PLATFORMS.map((p) => (
-                <td key={p} className="px-3 py-1.5 text-right tabular-nums text-muted-foreground">
-                  {b.porPlataforma[p] || "–"}
+              {b.partes.map((p) => (
+                <td key={p.key} className="px-3 py-1.5 text-right tabular-nums text-muted-foreground">
+                  {p.value || "–"}
                 </td>
               ))}
             </tr>

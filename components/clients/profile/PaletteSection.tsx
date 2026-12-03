@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Copy, Pipette, Plus, Star, Trash2, X } from "lucide-react";
 import { Hint } from "@/components/ui/tooltip";
-import { hexToRgb, inkOn, isVeryLight, normalizeHex, rgbText } from "@/lib/clients/color";
+import { brandColorOf, hexToRgb, inkOn, isVeryLight, normalizeHex, rgbText } from "@/lib/clients/color";
 import { logoColors } from "@/lib/clients/logo";
 import { previewOf } from "@/lib/clients/logos";
 import type { BrandPatch } from "@/lib/repos/brands";
@@ -40,7 +40,8 @@ export function PaletteSection({ brand, saveSoon }: { brand: Brand; saveSoon: (p
 
   const suggestions = fromLogo.filter((hex) => !palette.some((c) => near(c.hex, hex)));
 
-  const setPalette = (next: BrandColor[]) => saveSoon({ palette: next });
+  // El color de las listas sigue a la paleta: si el de la estrella se va (o es el primero que se carga), pasa a ser el primero.
+  const setPalette = (next: BrandColor[]) => saveSoon({ palette: next, color: brandColorOf(brand.color, next) });
   const add = (colors: BrandColor[]) => {
     const fresh = colors.filter((c) => !palette.some((p) => p.hex === c.hex));
     if (fresh.length) setPalette([...palette, ...fresh]);
@@ -49,7 +50,8 @@ export function PaletteSection({ brand, saveSoon }: { brand: Brand; saveSoon: (p
   const copyAll = () =>
     copyWithToast(
       palette.map((c) => (c.name ? `${c.name} ${c.hex}` : c.hex)).join("\n"),
-      `${palette.length} ${palette.length === 1 ? "color copiado" : "colores copiados"}`
+      `${palette.length} ${palette.length === 1 ? "color copiado" : "colores copiados"}`,
+      { tipo: "color", formato: "hex", cantidad: palette.length, item: brand.name }
     );
 
   return (
@@ -104,7 +106,7 @@ export function PaletteSection({ brand, saveSoon }: { brand: Brand; saveSoon: (p
       )}
 
       {palette.length ? (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        <ul className="grid grid-cols-2 gap-3 ficha-sm:grid-cols-3 ficha-md:grid-cols-4 ficha-lg:grid-cols-5">
           {palette.map((c, i) => {
             const main = c.hex === normalizeHex(brand.color);
             return (
@@ -112,6 +114,7 @@ export function PaletteSection({ brand, saveSoon }: { brand: Brand; saveSoon: (p
                 // Por posición: al cambiarle el color no se vuelve a montar (y no se cierra el selector).
                 key={i}
                 color={c}
+                cliente={brand.name}
                 main={main}
                 onRename={(name) => setPalette(palette.map((p, j) => (j === i ? { ...p, name } : p)))}
                 // Si era el color del cliente, el cliente cambia con él.
@@ -142,6 +145,7 @@ export function PaletteSection({ brand, saveSoon }: { brand: Brand; saveSoon: (p
 
 function Swatch({
   color,
+  cliente,
   main,
   onRename,
   onRecolor,
@@ -149,6 +153,8 @@ function Swatch({
   onMain,
 }: {
   color: BrandColor;
+  /** El nombre del cliente, para el registro de uso. */
+  cliente: string;
   main: boolean;
   onRename: (name: string) => void;
   onRecolor: (hex: string) => void;
@@ -173,7 +179,7 @@ function Swatch({
       >
         <button
           type="button"
-          onClick={() => copyWithToast(color.hex)}
+          onClick={() => copyWithToast(color.hex, undefined, { tipo: "color", formato: "hex", item: cliente })}
           aria-label={`Copiar ${color.hex}`}
           className="absolute inset-0 rounded-2xl"
         />
@@ -227,10 +233,18 @@ function Swatch({
         className="-mx-1 h-7 rounded-lg bg-transparent px-1 text-sm font-semibold outline-none transition-colors placeholder:font-normal placeholder:text-muted-foreground hover:bg-secondary/60 focus:bg-secondary/70"
       />
       <div className="-mt-1.5 flex flex-wrap gap-x-2 text-xs tabular-nums text-muted-foreground">
-        <button type="button" onClick={() => copyWithToast(color.hex)} className="font-mono hover:text-foreground">
+        <button
+          type="button"
+          onClick={() => copyWithToast(color.hex, undefined, { tipo: "color", formato: "hex", item: cliente })}
+          className="font-mono hover:text-foreground"
+        >
           {color.hex}
         </button>
-        <button type="button" onClick={() => copyWithToast(rgbText(color.hex))} className="hover:text-foreground">
+        <button
+          type="button"
+          onClick={() => copyWithToast(rgbText(color.hex), undefined, { tipo: "color", formato: "rgb", item: cliente })}
+          className="hover:text-foreground"
+        >
           {hexToRgb(color.hex).join(" ")}
         </button>
       </div>

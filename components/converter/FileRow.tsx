@@ -4,6 +4,7 @@ import { AlertCircle, CheckCircle2, Download, File, FileArchive, FileAudio, File
 import { Button } from "@/components/ui/button";
 import { formatBytes, outputName, type Operation } from "@/lib/converter/catalog";
 import { isBusy, type QueueItem } from "@/hooks/useConverterQueue";
+import { anotarUso } from "@/lib/uso/registrar";
 import { FormatPicker } from "./FormatPicker";
 
 const ICONS: Record<string, typeof File> = {
@@ -83,7 +84,13 @@ export function FileRow({
 
         {item.status === "done" && item.url && (
           <Button size="sm" asChild>
-            <a href={item.url} download={outputName(item.file.name, item.output!)} target="_blank" rel="noreferrer">
+            <a
+              href={item.url}
+              download={outputName(item.file.name, item.output!)}
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => anotarUso({ accion: "descarga", tipo: "archivo", formato: item.output })}
+            >
               <Download /> Descargar
             </a>
           </Button>

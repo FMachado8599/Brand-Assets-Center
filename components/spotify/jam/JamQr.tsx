@@ -3,6 +3,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Check, Copy } from "lucide-react";
 import { codigoQR } from "@/lib/qr";
+import { anotarUso } from "@/lib/uso/registrar";
 import { cn } from "@/lib/utils";
 import { apagado, relieve, resplandor, vidrio } from "./estilo";
 
@@ -43,6 +44,7 @@ export function JamQr({
     if (!link) return;
     try {
       await navigator.clipboard.writeText(link);
+      anotarUso({ accion: "copia", tipo: "link" });
       setCopiado(true);
       setTimeout(() => setCopiado(false), 1800);
     } catch {

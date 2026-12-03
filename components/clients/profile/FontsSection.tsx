@@ -87,7 +87,7 @@ export function FontsSection({
       )}
 
       {families.length ? (
-        <ul className="grid gap-3 lg:grid-cols-2">
+        <ul className="grid gap-3 ficha-md:grid-cols-2">
           {families.map((family) => {
             const faces = facesOf(family);
             const regular = faces.length ? regularOf(faces) : null;
@@ -132,7 +132,7 @@ export function FontsSection({
                         <Hint key={f.id} label={`Copiar “${f.full_name}”`}>
                           <button
                             type="button"
-                            onClick={() => copyWithToast(f.full_name)}
+                            onClick={() => copyWithToast(f.full_name, undefined, { tipo: "tipografia", item: brand.name })}
                             className="h-7 rounded-full bg-secondary/80 px-2.5 text-xs transition-colors hover:bg-primary hover:text-primary-foreground"
                             style={{ fontFamily: `'${f.full_name}'`, fontWeight: f.weight, fontStyle: f.italic ? "italic" : "normal" }}
                           >
