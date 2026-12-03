@@ -3,29 +3,38 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, LayoutDashboard, PenLine, Star, StickyNote, Trash2 } from "lucide-react";
+import { ArrowLeft, LayoutDashboard, Megaphone, PenLine, Star, StickyNote, Trash2 } from "lucide-react";
 import { MissingConfig } from "@/components/board/MissingConfig";
+import { InfluencersSection } from "@/components/influencers/InfluencersSection";
 import { useData } from "@/components/data/DataProvider";
 import { BarButton, BarDivider, BarMigas, ContextBar } from "@/components/shell/ContextBar";
 import { useConfirm } from "@/components/ui/confirm";
 import { toast } from "@/components/ui/toaster";
 import { useBrandKits } from "@/hooks/useBrandKits";
+import { useBrandMaterials } from "@/hooks/useBrandMaterials";
+import { invalidarMaterialMarca } from "@/hooks/useMaterialMarca";
 import { forgetClient, getClient, refreshClients, rememberClient, useClients } from "@/hooks/useClients";
+import { useEsAdmin } from "@/hooks/useEsAdmin";
 import { useFavoriteClients } from "@/hooks/useFavoriteClients";
 import { useRedacciones } from "@/hooks/useRedacciones";
 import { useStoredState } from "@/hooks/useStoredState";
 import { brandsRepo, clientErrorMessage, type BrandPatch } from "@/lib/repos/brands";
 import { DEFAULT_LAYOUT, normalizeLayout, sameLayout, type FichaLayout, type SectionId } from "@/lib/clients/fichaLayout";
 import { logoPaths } from "@/lib/clients/logos";
+import { materialsRepo } from "@/lib/repos/materials";
 import { hasSupabase } from "@/lib/supabase";
 import type { Brand } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { AvisarEquipo } from "./AvisarEquipo";
 import { ClientMark } from "./ClientMark";
 import { ColorChoice } from "./ColorChoice";
+import { CorreoSection } from "./profile/CorreoSection";
+import { FechasSection } from "./profile/FechasSection";
 import { FichaCanvas } from "./profile/FichaCanvas";
 import { FontsSection } from "./profile/FontsSection";
 import { HeaderLogo } from "./profile/HeaderLogo";
 import { LogosSection } from "./profile/LogosSection";
+import { MaterialSection } from "./profile/MaterialSection";
 import { NotasSection } from "./profile/NotasSection";
 import { PaletteSection } from "./profile/PaletteSection";
 import { BasecampSection, PlanisSection, useTrabajoDelMes } from "./profile/PlaniSections";
@@ -50,6 +59,9 @@ export function ClientProfile({ id }: { id: string }) {
   const redacciones = useRedacciones();
   const kits = useBrandKits();
   const favorites = useFavoriteClients();
+  // Influencers todavía está en preparación: su sección la ven solo los admins.
+  const admin = useEsAdmin();
+  const materials = useBrandMaterials(id);
   const brand = clients.find((c) => c.id === id) ?? null;
   const leaving = useRef(false);
   const trabajo = useTrabajoDelMes(id);
@@ -70,6 +82,7 @@ export function ClientProfile({ id }: { id: string }) {
     });
     if (sure) setStoredLayout(DEFAULT_LAYOUT);
   };
+  const [avisar, setAvisar] = useState(false);
 
   useEffect(() => {
     if (brand) document.title = `${brand.name} · Clientes · Herramientas`;
@@ -158,9 +171,13 @@ export function ClientProfile({ id }: { id: string }) {
       destructive: true,
     });
     if (!sure) return;
+    // Los archivos del material hay que anotarlos antes: al borrar el cliente la base borra también sus filas.
+    const materialFiles = await materialsRepo.filePaths(id);
     const { error } = await brandsRepo.remove(id);
     if (error) return toast(clientErrorMessage(error), "error");
     brandsRepo.removeLogoFiles([...logoPaths(brand)]);
+    if (materialFiles.length) materialsRepo.removeFiles(materialFiles);
+    invalidarMaterialMarca(id);
     leaving.current = true;
     pending.current = {};
     router.push("/clientes");
@@ -205,6 +222,7 @@ export function ClientProfile({ id }: { id: string }) {
           <BarDivider />
           <BarButton label="Nueva tarjeta" icon={StickyNote} onClick={() => router.push(`/tarjetas?nueva=${id}`)} />
           <BarButton label="Nueva redacción" icon={PenLine} onClick={() => router.push(`/redaccion?cliente=${id}`)} />
+          <BarButton label="Avisar al equipo por Slack" icon={Megaphone} onClick={() => setAvisar(true)} />
         </>
       )}
     </ContextBar>
@@ -239,6 +257,7 @@ export function ClientProfile({ id }: { id: string }) {
   return (
     <>
       {bar}
+      <AvisarEquipo brand={brand} open={avisar} onClose={() => setAvisar(false)} />
       <main className={cn("mx-auto max-w-6xl px-4 pt-[5.5rem] sm:px-6", arranging ? "pb-32" : "pb-20")}>
         {hasProfile === false && <MigrationNotice className="mb-6" />}
 
@@ -253,6 +272,7 @@ export function ClientProfile({ id }: { id: string }) {
             ["#productos", own.products.length, "producto", "productos"],
             ["#tipografias", brand.font_families?.length ?? 0, "tipografía", "tipografías"],
             ["#redacciones", own.redacciones.length, "redacción tuya", "redacciones tuyas"],
+            ...(materials.missing ? [] : ([["#material", materials.items.length, "archivo de marca", "archivos de marca"]] as [string, number, string, string][])),
           ]}
         />
 
@@ -273,12 +293,21 @@ export function ClientProfile({ id }: { id: string }) {
                   return <PlanisSection brand={brand} planis={trabajo.planis} falta={trabajo.falta} onNueva={trabajo.onNueva} />;
                 case "basecamp":
                   return <BasecampSection brand={brand} vinculadas={trabajo.vinculadas} onNueva={trabajo.onNueva} />;
+                case "fechas":
+                  return <FechasSection brand={brand} />;
+                case "correo":
+                  return <CorreoSection brand={brand} />;
                 case "colores":
                   return <PaletteSection brand={brand} saveSoon={saveSoon} />;
                 case "voz":
                   return <VozMarcaSection brand={brand} saveSoon={saveSoon} missing={hasVozMarca === false} />;
                 case "tipografias":
                   return <FontsSection brand={brand} fonts={fonts} save={save} onUploaded={reload} />;
+                case "influencers":
+                  // Influencers todavía está en preparación: solo para admins. Sin nada, la celda no se ve.
+                  return admin ? <InfluencersSection brand={brand} /> : null;
+                case "material":
+                  return <MaterialSection brand={brand} materials={materials} />;
                 case "tarjetas":
                   return <CardsSection brand={brand} cards={own.cards} products={products} />;
                 case "redacciones":

@@ -26,7 +26,7 @@ export function NotasSection({ value, onChange }: { value: string; onChange: (no
   }, [draft]);
 
   return (
-    <Section id="notas" title="Notas" hint="Contactos, links al drive, lo que no hay que olvidar. Se guardan solas.">
+    <Section id="notas" title="Notas" hint="Contactos, links al drive, lo que no hay que olvidar. Se guardan solas, y la IA de Redacción las lee al escribir.">
       <textarea
         ref={area}
         value={draft}

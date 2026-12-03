@@ -21,9 +21,13 @@ export type SectionId =
   | "logos"
   | "presentaciones"
   | "basecamp"
+  | "fechas"
+  | "correo"
   | "colores"
   | "voz"
   | "tipografias"
+  | "influencers"
+  | "material"
   | "tarjetas"
   | "redacciones"
   | "productos"
@@ -40,9 +44,13 @@ export const SECTIONS: Record<SectionId, SectionInfo> = {
   logos: { title: "Logos", min: 5 },
   presentaciones: { title: "Presentaciones", min: 4 },
   basecamp: { title: "Basecamp", min: 4 },
+  fechas: { title: "Fechas", min: 4 },
+  correo: { title: "Correo", min: 5 },
   colores: { title: "Colores", min: 3 },
   voz: { title: "Voz de marca", min: 4 },
   tipografias: { title: "Tipografías", min: 4 },
+  influencers: { title: "Influencers", min: 5 },
+  material: { title: "Material de marca", min: 4 },
   tarjetas: { title: "Tarjetas", min: 4 },
   redacciones: { title: "Redacciones", min: 4 },
   productos: { title: "Productos", min: 3 },
@@ -74,9 +82,13 @@ export const DEFAULT_LAYOUT: FichaLayout = {
     row(["notas", 12]),
     row(["logos", 12]),
     row(["presentaciones", 6], ["basecamp", 6]),
+    row(["fechas", 12]),
+    row(["correo", 12]),
     row(["colores", 12]),
     row(["voz", 12]),
     row(["tipografias", 12]),
+    row(["influencers", 12]),
+    row(["material", 12]),
     row(["tarjetas", 6], ["redacciones", 6]),
     row(["productos", 6], ["kit", 6]),
   ],
