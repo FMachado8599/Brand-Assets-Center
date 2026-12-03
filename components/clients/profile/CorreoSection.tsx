@@ -94,16 +94,16 @@ export function CorreoSection({ brand }: { brand: Brand }) {
       {error ? (
         <p className="text-sm text-muted-foreground">{error}</p>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="grid gap-6 ficha-lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <div className="grid content-start gap-3">
             <form
-              className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]"
+              className="grid gap-2 ficha-sm:grid-cols-[minmax(0,1fr)_auto]"
               onSubmit={(e) => {
                 e.preventDefault();
                 agregar();
               }}
             >
-              <label className="min-w-0 sm:col-span-2">
+              <label className="min-w-0 ficha-sm:col-span-2">
                 <span className="sr-only">Mail o dominio</span>
                 <input
                   id={`correo-valor-${brand.id}`}
@@ -210,7 +210,7 @@ function Editar({ c, onCancelar, onGuardado }: { c: CorreoDeCliente; onCancelar:
   return (
     <li className="grid gap-2 bg-secondary/40 px-3.5 py-3">
       <form
-        className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]"
+        className="grid gap-2 ficha-sm:grid-cols-[minmax(0,1fr)_auto]"
         onSubmit={(e) => {
           e.preventDefault();
           guardar();
@@ -226,7 +226,7 @@ function Editar({ c, onCancelar, onGuardado }: { c: CorreoDeCliente; onCancelar:
             setValor(e.target.value);
             setAviso(null);
           }}
-          className={cn(CAMPO, "sm:col-span-2")}
+          className={cn(CAMPO, "ficha-sm:col-span-2")}
         />
         <input
           id={`correo-editar-nombre-${c.id}`}

@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import plugin from "tailwindcss/plugin";
 
 const config: Config = {
   darkMode: ["class"],
@@ -59,6 +60,16 @@ const config: Config = {
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [
+    require("tailwindcss-animate"),
+    // Ficha del cliente: cada sección se acomoda al ancho de su lugar en la ficha, no al de la
+    // pantalla (una sección a un tercio en una pantalla ancha se arma como en el celular).
+    // Los anchos son los del lugar entero, con el relleno de la sección.
+    plugin(({ addVariant }) => {
+      addVariant("ficha-sm", "@container ficha (min-width: 32rem)");
+      addVariant("ficha-md", "@container ficha (min-width: 46rem)");
+      addVariant("ficha-lg", "@container ficha (min-width: 62rem)");
+    }),
+  ],
 };
 export default config;

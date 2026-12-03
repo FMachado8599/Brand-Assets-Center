@@ -64,7 +64,7 @@ export function InfluencersSection({ brand }: { brand: Brand }) {
             <Empty>Influencity todavía no midió nada de {brand.name}. Cuando mida una campaña suya, aparecen acá los influencers y cómo rindieron.</Empty>
           )}
           {vista.medidos.length > 0 && (
-            <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-2 ficha-sm:grid-cols-4">
               {[
                 ["Influencers", String(vista.medidos.length)],
                 ["Publicaciones", corto(vista.total.publicaciones)],

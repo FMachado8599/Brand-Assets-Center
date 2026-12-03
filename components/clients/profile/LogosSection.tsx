@@ -657,7 +657,7 @@ function LogoGrid({ group, ...props }: GroupProps & { group: string | null }) {
 
   return (
     <>
-      <ul ref={list} className="grid scroll-mt-28 grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3 lg:grid-cols-4">
+      <ul ref={list} className="grid scroll-mt-28 grid-cols-2 gap-x-3 gap-y-4 ficha-sm:grid-cols-3 ficha-md:grid-cols-4">
         {shown.map((logo) => (
           <LogoTile
             key={logo.id}

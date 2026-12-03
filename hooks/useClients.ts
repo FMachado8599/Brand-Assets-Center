@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
-import { cleanPalette } from "@/lib/clients/color";
+import { brandColorOf, cleanPalette } from "@/lib/clients/color";
 import { cleanGroups, cleanLogos } from "@/lib/clients/logos";
 import { cleanSocials } from "@/lib/clients/socials";
 import type { Brand } from "@/lib/types";
@@ -47,10 +47,13 @@ const byName = (a: Brand, b: Brand) => a.name.localeCompare(b.name, "es", { sens
 /** Normaliza lo que viene de la base (la paleta es jsonb: puede venir cualquier cosa). */
 function tidy(brand: Brand): Brand {
   const logoGroups = cleanGroups(brand.logo_groups);
+  const palette = cleanPalette(brand.palette);
   return {
     ...brand,
+    // Con colores de marca, el de las listas sale de ahí (ver brandColorOf).
+    color: brandColorOf(brand.color, palette),
     logo_bg: brand.logo_bg === "dark" || brand.logo_bg === "brand" ? brand.logo_bg : "light",
-    palette: cleanPalette(brand.palette),
+    palette,
     font_families: Array.isArray(brand.font_families) ? brand.font_families : [],
     notes: brand.notes ?? "",
     socials: cleanSocials(brand.socials),

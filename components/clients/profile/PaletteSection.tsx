@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Copy, Pipette, Plus, Star, Trash2, X } from "lucide-react";
 import { Hint } from "@/components/ui/tooltip";
-import { hexToRgb, inkOn, isVeryLight, normalizeHex, rgbText } from "@/lib/clients/color";
+import { brandColorOf, hexToRgb, inkOn, isVeryLight, normalizeHex, rgbText } from "@/lib/clients/color";
 import { logoColors } from "@/lib/clients/logo";
 import { previewOf } from "@/lib/clients/logos";
 import type { BrandPatch } from "@/lib/repos/brands";
@@ -40,7 +40,8 @@ export function PaletteSection({ brand, saveSoon }: { brand: Brand; saveSoon: (p
 
   const suggestions = fromLogo.filter((hex) => !palette.some((c) => near(c.hex, hex)));
 
-  const setPalette = (next: BrandColor[]) => saveSoon({ palette: next });
+  // El color de las listas sigue a la paleta: si el de la estrella se va (o es el primero que se carga), pasa a ser el primero.
+  const setPalette = (next: BrandColor[]) => saveSoon({ palette: next, color: brandColorOf(brand.color, next) });
   const add = (colors: BrandColor[]) => {
     const fresh = colors.filter((c) => !palette.some((p) => p.hex === c.hex));
     if (fresh.length) setPalette([...palette, ...fresh]);
@@ -105,7 +106,7 @@ export function PaletteSection({ brand, saveSoon }: { brand: Brand; saveSoon: (p
       )}
 
       {palette.length ? (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        <ul className="grid grid-cols-2 gap-3 ficha-sm:grid-cols-3 ficha-md:grid-cols-4 ficha-lg:grid-cols-5">
           {palette.map((c, i) => {
             const main = c.hex === normalizeHex(brand.color);
             return (

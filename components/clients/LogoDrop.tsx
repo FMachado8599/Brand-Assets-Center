@@ -18,6 +18,7 @@ export function LogoDrop({
   className,
   hint = "Soltá el logo o hacé click",
   photo,
+  pickOnClick = true,
   children,
 }: {
   preview: string | null;
@@ -28,6 +29,8 @@ export function LogoDrop({
   busy?: boolean;
   className?: string;
   hint?: string;
+  /** Con un logo puesto, un click lo cambia. false: lo hacen los botones de `children`. */
+  pickOnClick?: boolean;
   /** Algo encima (ej: los botones de la ficha). */
   children?: ReactNode;
 }) {
@@ -62,28 +65,40 @@ export function LogoDrop({
       )}
       style={preview ? { background } : undefined}
     >
-      <button
-        type="button"
-        onClick={() => input.current?.click()}
-        disabled={busy}
-        aria-label={preview ? "Cambiar el logo" : "Subir el logo"}
-        className="absolute inset-0 grid grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center rounded-2xl"
-      >
-        {preview ? (
-          // eslint-disable-next-line @next/next/no-img-element
+      {preview && !pickOnClick ? (
+        <div className="absolute inset-0 grid grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center rounded-2xl">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={preview}
             alt=""
             draggable={false}
             className={photo ? "aspect-square h-[72%] rounded-full object-cover shadow-sm" : "h-full w-full object-contain p-[14%]"}
           />
-        ) : (
-          <span className="flex flex-col items-center gap-1.5 px-3 text-center text-xs text-muted-foreground">
-            <ImagePlus className="h-6 w-6 text-foreground/40" />
-            {hint}
-          </span>
-        )}
-      </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => input.current?.click()}
+          disabled={busy}
+          aria-label={preview ? "Cambiar el logo" : "Subir el logo"}
+          className="absolute inset-0 grid grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center rounded-2xl"
+        >
+          {preview ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={preview}
+              alt=""
+              draggable={false}
+              className={photo ? "aspect-square h-[72%] rounded-full object-cover shadow-sm" : "h-full w-full object-contain p-[14%]"}
+            />
+          ) : (
+            <span className="flex flex-col items-center gap-1.5 px-3 text-center text-xs text-muted-foreground">
+              <ImagePlus className="h-6 w-6 text-foreground/40" />
+              {hint}
+            </span>
+          )}
+        </button>
+      )}
       {busy && (
         <span className="pointer-events-none absolute inset-0 grid place-items-center bg-card/70">
           <Loader2 className="h-5 w-5 animate-spin" />

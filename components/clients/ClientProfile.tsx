@@ -3,14 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Download, Megaphone, PenLine, Sparkles, Star, StickyNote, Trash2, Upload, X } from "lucide-react";
+import { ArrowLeft, LayoutDashboard, Megaphone, PenLine, Star, StickyNote, Trash2 } from "lucide-react";
 import { MissingConfig } from "@/components/board/MissingConfig";
 import { InfluencersSection } from "@/components/influencers/InfluencersSection";
 import { useData } from "@/components/data/DataProvider";
 import { BarButton, BarDivider, BarMigas, ContextBar } from "@/components/shell/ContextBar";
 import { useConfirm } from "@/components/ui/confirm";
 import { toast } from "@/components/ui/toaster";
-import { Hint } from "@/components/ui/tooltip";
 import { useBrandKits } from "@/hooks/useBrandKits";
 import { useBrandMaterials } from "@/hooks/useBrandMaterials";
 import { invalidarMaterialMarca } from "@/hooks/useMaterialMarca";
@@ -18,29 +17,30 @@ import { forgetClient, getClient, refreshClients, rememberClient, useClients } f
 import { useEsAdmin } from "@/hooks/useEsAdmin";
 import { useFavoriteClients } from "@/hooks/useFavoriteClients";
 import { useRedacciones } from "@/hooks/useRedacciones";
+import { useStoredState } from "@/hooks/useStoredState";
 import { brandsRepo, clientErrorMessage, type BrandPatch } from "@/lib/repos/brands";
+import { DEFAULT_LAYOUT, normalizeLayout, sameLayout, type FichaLayout, type SectionId } from "@/lib/clients/fichaLayout";
+import { logoPaths } from "@/lib/clients/logos";
 import { materialsRepo } from "@/lib/repos/materials";
-import { LOGO_ACCEPT, logoProblem } from "@/lib/clients/logo";
-import { inLibrary, logoPaths } from "@/lib/clients/logos";
-import { socialKey, socialLabel, socialName, type BrandSocial } from "@/lib/clients/socials";
 import { hasSupabase } from "@/lib/supabase";
-import { anotarUso } from "@/lib/uso/registrar";
-import type { Brand, LogoBg } from "@/lib/types";
+import type { Brand } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { AvisarEquipo } from "./AvisarEquipo";
-import { ClientMark, logoBackground } from "./ClientMark";
+import { ClientMark } from "./ClientMark";
 import { ColorChoice } from "./ColorChoice";
-import { LogoDrop } from "./LogoDrop";
+import { CorreoSection } from "./profile/CorreoSection";
 import { FechasSection } from "./profile/FechasSection";
+import { FichaCanvas } from "./profile/FichaCanvas";
 import { FontsSection } from "./profile/FontsSection";
+import { HeaderLogo } from "./profile/HeaderLogo";
 import { LogosSection } from "./profile/LogosSection";
 import { MaterialSection } from "./profile/MaterialSection";
+import { NotasSection } from "./profile/NotasSection";
 import { PaletteSection } from "./profile/PaletteSection";
-import { VozMarcaSection } from "./profile/VozMarca";
-import { CorreoSection } from "./profile/CorreoSection";
+import { BasecampSection, PlanisSection, useTrabajoDelMes } from "./profile/PlaniSections";
 import { MigrationNotice } from "./profile/Section";
-import { TrabajoDelMes } from "./profile/PlaniSections";
-import { fetchProfilePhoto, LogoFromSocials, SocialsField } from "./profile/Socials";
+import { SocialsField } from "./profile/Socials";
+import { VozMarcaSection } from "./profile/VozMarca";
 import { CardsSection, KitSection, ProductsSection, RedaccionesSection } from "./profile/WorkSections";
 
 const SAVE_DELAY = 600;
@@ -64,6 +64,24 @@ export function ClientProfile({ id }: { id: string }) {
   const materials = useBrandMaterials(id);
   const brand = clients.find((c) => c.id === id) ?? null;
   const leaving = useRef(false);
+  const trabajo = useTrabajoDelMes(id);
+
+  /* ───────── cómo se acomoda ─────────
+     El orden y el tamaño de las secciones son de cada uno (sus preferencias: el navegador y, con
+     sesión, la cuenta) y valen para todos los clientes. */
+  const [storedLayout, setStoredLayout] = useStoredState<FichaLayout>("clientes:ficha", DEFAULT_LAYOUT);
+  const layout = useMemo(() => normalizeLayout(storedLayout), [storedLayout]);
+  const [arranging, setArranging] = useState(false);
+  const stopArranging = useCallback(() => setArranging(false), []);
+  const resetLayout = async () => {
+    if (sameLayout(layout, DEFAULT_LAYOUT)) return toast("Ya está como viene");
+    const sure = await confirm({
+      title: "¿Volver al orden de siempre?",
+      description: "Las secciones vuelven a su lugar y tamaño de fábrica, y se muestran las ocultas. Es solo tu ficha: el resto no ve el cambio.",
+      confirmLabel: "Restablecer",
+    });
+    if (sure) setStoredLayout(DEFAULT_LAYOUT);
+  };
   const [avisar, setAvisar] = useState(false);
 
   useEffect(() => {
@@ -195,6 +213,12 @@ export function ClientProfile({ id }: { id: string }) {
               toast(was ? `${brand.name} ya no está en favoritos` : `${brand.name} está en favoritos`);
             }}
           />
+          <BarButton
+            label={arranging ? "Listo: dejar de ordenar" : "Ordenar la ficha (el orden es tuyo)"}
+            icon={LayoutDashboard}
+            pressed={arranging}
+            onClick={() => setArranging((v) => !v)}
+          />
           <BarDivider />
           <BarButton label="Nueva tarjeta" icon={StickyNote} onClick={() => router.push(`/tarjetas?nueva=${id}`)} />
           <BarButton label="Nueva redacción" icon={PenLine} onClick={() => router.push(`/redaccion?cliente=${id}`)} />
@@ -234,7 +258,7 @@ export function ClientProfile({ id }: { id: string }) {
     <>
       {bar}
       <AvisarEquipo brand={brand} open={avisar} onClose={() => setAvisar(false)} />
-      <main className="mx-auto max-w-6xl px-4 pb-20 pt-[5.5rem] sm:px-6">
+      <main className={cn("mx-auto max-w-6xl px-4 pt-[5.5rem] sm:px-6", arranging ? "pb-32" : "pb-20")}>
         {hasProfile === false && <MigrationNotice className="mb-6" />}
 
         <ProfileHeader
@@ -252,22 +276,50 @@ export function ClientProfile({ id }: { id: string }) {
           ]}
         />
 
-        <div className="mt-8 grid gap-4">
-          <LogosSection brand={brand} save={save} missing={hasLogos === false} />
-          <TrabajoDelMes brand={brand} />
-          <FechasSection brand={brand} />
-          <CorreoSection brand={brand} />
-          <PaletteSection brand={brand} saveSoon={saveSoon} />
-          <VozMarcaSection brand={brand} saveSoon={saveSoon} missing={hasVozMarca === false} />
-          <FontsSection brand={brand} fonts={fonts} save={save} onUploaded={reload} />
-          {admin && <InfluencersSection brand={brand} />}
-          <MaterialSection brand={brand} materials={materials} />
-          <div className="grid gap-4 lg:grid-cols-2">
-            <CardsSection brand={brand} cards={own.cards} products={products} />
-            <RedaccionesSection brand={brand} items={own.redacciones} />
-            <ProductsSection brand={brand} products={own.products} cards={own.cards} reload={reload} />
-            <KitSection brand={brand} kit={kits.kitOf(id)} />
-          </div>
+        <div className="mt-8">
+          <FichaCanvas
+            layout={layout}
+            editing={arranging}
+            onChange={setStoredLayout}
+            onDone={stopArranging}
+            onReset={resetLayout}
+            render={(section: SectionId) => {
+              switch (section) {
+                case "notas":
+                  return <NotasSection key={`notas-${brand.id}`} value={brand.notes ?? ""} onChange={(notes) => saveSoon({ notes })} />;
+                case "logos":
+                  return <LogosSection brand={brand} save={save} missing={hasLogos === false} />;
+                case "presentaciones":
+                  return <PlanisSection brand={brand} planis={trabajo.planis} falta={trabajo.falta} onNueva={trabajo.onNueva} />;
+                case "basecamp":
+                  return <BasecampSection brand={brand} vinculadas={trabajo.vinculadas} onNueva={trabajo.onNueva} />;
+                case "fechas":
+                  return <FechasSection brand={brand} />;
+                case "correo":
+                  return <CorreoSection brand={brand} />;
+                case "colores":
+                  return <PaletteSection brand={brand} saveSoon={saveSoon} />;
+                case "voz":
+                  return <VozMarcaSection brand={brand} saveSoon={saveSoon} missing={hasVozMarca === false} />;
+                case "tipografias":
+                  return <FontsSection brand={brand} fonts={fonts} save={save} onUploaded={reload} />;
+                case "influencers":
+                  // Influencers todavía está en preparación: solo para admins. Sin nada, la celda no se ve.
+                  return admin ? <InfluencersSection brand={brand} /> : null;
+                case "material":
+                  return <MaterialSection brand={brand} materials={materials} />;
+                case "tarjetas":
+                  return <CardsSection brand={brand} cards={own.cards} products={products} />;
+                case "redacciones":
+                  return <RedaccionesSection brand={brand} items={own.redacciones} />;
+                case "productos":
+                  return <ProductsSection brand={brand} products={own.products} cards={own.cards} reload={reload} />;
+                case "kit":
+                  return <KitSection brand={brand} kit={kits.kitOf(id)} />;
+              }
+            }}
+          />
+          {trabajo.dialog}
         </div>
 
         <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-foreground/10 pt-6">
@@ -287,13 +339,7 @@ export function ClientProfile({ id }: { id: string }) {
   );
 }
 
-const BACKGROUNDS: { value: LogoBg; label: string }[] = [
-  { value: "light", label: "Fondo claro" },
-  { value: "dark", label: "Fondo oscuro" },
-  { value: "brand", label: "Fondo de su color" },
-];
-
-/** Arriba de todo: el logo, el nombre, su color, cuánto tiene a su nombre y las notas. */
+/** Arriba de todo: el logo, el nombre, cuánto tiene a su nombre y sus redes. */
 function ProfileHeader({
   brand,
   save,
@@ -307,142 +353,12 @@ function ProfileHeader({
   socialsMissing: boolean;
   stats: [string, number, string, string][];
 }) {
-  const [logoBusy, setLogoBusy] = useState(false);
-  /** La cuenta cuya foto de perfil se está subiendo como logo. */
-  const [picking, setPicking] = useState<string | null>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
-
-  /** logo_from solo viaja si hay algo que anotar o borrar: sin migracion-redes.sql la columna no existe. */
-  const fromPatch = (from: string | null): BrandPatch => (from || brand.logo_from ? { logo_from: from } : {});
-
-  /** `from`: la cuenta de la que salió (si es una foto de perfil). */
-  const changeLogo = async (file: File, from: BrandSocial | null = null) => {
-    setLogoBusy(true);
-    const up = await brandsRepo.uploadLogo(file);
-    if (up.error) {
-      toast(clientErrorMessage(up.error), "error");
-      setLogoBusy(false);
-      return;
-    }
-    const old = brand.logo_path;
-    const done = from
-      ? `Logo: la foto de perfil de ${socialLabel(from)} en ${socialName(from.network)}`
-      : brand.logo_url
-        ? "Logo cambiado"
-        : "Logo agregado";
-    const ok = await save({ logo_url: up.url, logo_path: up.path, ...fromPatch(from && socialKey(from)) }, done);
-    // El de antes se borra, salvo que sea uno de sus logos (sigue en la lista).
-    brandsRepo.removeLogoFile(ok ? (inLibrary(getClient(brand.id) ?? brand, old) ? null : old) : up.path);
-    setLogoBusy(false);
-  };
-
-  const removeLogo = async () => {
-    const old = brand.logo_path;
-    if (await save({ logo_url: null, logo_path: null, ...fromPatch(null) }, "Logo quitado") && !inLibrary(getClient(brand.id) ?? brand, old))
-      brandsRepo.removeLogoFile(old);
-  };
-
-  const logoFromSocial = async (account: BrandSocial) => {
-    setPicking(socialKey(account));
-    try {
-      const file = await fetchProfilePhoto(account);
-      const problem = logoProblem(file);
-      if (problem) toast(problem, "error");
-      else await changeLogo(file, account);
-    } catch (err) {
-      toast(err instanceof Error ? err.message : "No se pudo traer la foto", "error");
-    } finally {
-      setPicking(null);
-    }
-  };
-
-  const downloadLogo = async () => {
-    if (!brand.logo_url) return;
-    const ext = brand.logo_url.split("?")[0].split(".").pop() ?? "png";
-    anotarUso({ accion: "descarga", tipo: "logo", formato: ext.toLowerCase(), item: brand.name });
-    try {
-      const blob = await (await fetch(brand.logo_url)).blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${brand.name} logo.${ext}`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch {
-      window.open(brand.logo_url, "_blank", "noopener");
-    }
-  };
-
-  const tool =
-    "grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground";
+  // Con los colores de la marca cargados, su color sale de ahí (la estrella de Colores): no hay que elegirlo.
+  const pickColor = !(brand.palette ?? []).length;
 
   return (
     <header className="grid gap-6 md:grid-cols-[minmax(0,17rem)_1fr] md:gap-10">
-      {/* El logo va cuadrado (como casi todos los logos y las fotos de perfil); en el celular, sin ocupar todo el ancho. */}
-      <div className="w-full max-w-[17rem] md:max-w-none">
-        <LogoDrop
-          preview={brand.logo_url ?? null}
-          photo={!!brand.logo_from}
-          background={logoBackground(brand)}
-          onFile={(file) => changeLogo(file)}
-          busy={logoBusy}
-          hint="Soltá el logo acá o hacé click · SVG, PNG o JPG"
-          className="aspect-square w-full rounded-[1.75rem]"
-        />
-        {brand.logo_url && (
-          <div className="mt-2 flex items-center gap-1">
-            <div role="radiogroup" aria-label="Fondo del logo" className="flex items-center gap-1 rounded-full bg-secondary/70 p-1">
-              {BACKGROUNDS.map((b) => (
-                <Hint key={b.value} label={b.label}>
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={(brand.logo_bg ?? "light") === b.value}
-                    aria-label={b.label}
-                    onClick={() => save({ logo_bg: b.value })}
-                    className={cn(
-                      "h-6 w-6 rounded-full ring-1 ring-inset ring-foreground/15 ring-offset-2 ring-offset-secondary transition-transform hover:scale-110",
-                      (brand.logo_bg ?? "light") === b.value && "ring-2 ring-foreground"
-                    )}
-                    style={{ background: logoBackground(brand, b.value) }}
-                  />
-                </Hint>
-              ))}
-            </div>
-            <span className="flex-1" />
-            <Hint label="Descargar el logo">
-              <button type="button" onClick={downloadLogo} aria-label="Descargar el logo" className={tool}>
-                <Download className="h-4 w-4" />
-              </button>
-            </Hint>
-            <Hint label="Cambiar el logo">
-              <button type="button" onClick={() => fileInput.current?.click()} aria-label="Cambiar el logo" className={tool}>
-                <Upload className="h-4 w-4" />
-              </button>
-            </Hint>
-            <Hint label="Quitar el logo">
-              <button type="button" onClick={removeLogo} aria-label="Quitar el logo" className={tool}>
-                <X className="h-4 w-4" />
-              </button>
-            </Hint>
-            <input
-              ref={fileInput}
-              type="file"
-              accept={LOGO_ACCEPT}
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                e.target.value = "";
-                if (!file) return;
-                const problem = logoProblem(file);
-                if (problem) toast(problem, "error");
-                else changeLogo(file);
-              }}
-            />
-          </div>
-        )}
-        {!socialsMissing && <LogoFromSocials brand={brand} picking={picking} onPick={logoFromSocial} onClear={removeLogo} />}
-      </div>
+      <HeaderLogo brand={brand} save={save} socialsMissing={socialsMissing} />
 
       <div className="flex min-w-0 flex-col">
         <p className="eyebrow">
@@ -458,18 +374,17 @@ function ProfileHeader({
           ))}
         </p>
 
-        <div className="mt-6">
-          <p className="eyebrow mb-2">Su color en las listas</p>
-          <ColorChoice
-            value={brand.color}
-            extra={(brand.palette ?? []).map((c) => c.hex)}
-            onChange={(color) => saveSoon({ color })}
-          />
-        </div>
-
         <SocialsField brand={brand} save={save} missing={socialsMissing} />
 
-        <Notes key={`notas-${brand.id}`} value={brand.notes ?? ""} onChange={(notes) => saveSoon({ notes })} />
+        {pickColor && (
+          <div className="mt-6">
+            <p className="eyebrow mb-2">Su color</p>
+            <ColorChoice value={brand.color} onChange={(color) => saveSoon({ color })} />
+            <p className="mt-2 text-xs text-muted-foreground">
+              Lo identifica en las listas y los filtros mientras no tenga colores de marca. Cuando cargues los suyos en Colores, toma el principal solo.
+            </p>
+          </div>
+        )}
       </div>
     </header>
   );
@@ -507,49 +422,5 @@ function NameInput({ name, onSave }: { name: string; onSave: (name: string) => P
       aria-label="Nombre del cliente"
       className="-mx-2 mt-1 w-[calc(100%+1rem)] min-w-0 truncate rounded-2xl bg-transparent px-2 font-display text-[clamp(2.75rem,7vw,4.75rem)] leading-[1.05] tracking-[-0.015em] outline-none transition-colors hover:bg-secondary/50 focus:bg-secondary/70"
     />
-  );
-}
-
-/** Notas libres: tono, contactos, links, lo que haga falta tener a mano. Se guardan solas. */
-function Notes({ value, onChange }: { value: string; onChange: (notes: string) => void }) {
-  const [draft, setDraft] = useState(value);
-  const [focused, setFocused] = useState(false);
-  const area = useRef<HTMLTextAreaElement>(null);
-
-  // Si cambian desde otro lado (ej: se volvió a leer la lista), se toman solo cuando no se está escribiendo.
-  useEffect(() => {
-    if (!focused) setDraft(value);
-  }, [value, focused]);
-
-  // Crece con el texto.
-  useEffect(() => {
-    const el = area.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.max(el.scrollHeight, 96)}px`;
-  }, [draft]);
-
-  return (
-    <label className="mt-6 block">
-      <span className="flex flex-wrap items-baseline gap-x-3">
-        <span className="eyebrow">Notas</span>
-        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-          <Sparkles className="h-3 w-3" aria-hidden /> La IA de Redacción las lee al escribir
-        </span>
-      </span>
-      <textarea
-        ref={area}
-        value={draft}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        onChange={(e) => {
-          setDraft(e.target.value);
-          onChange(e.target.value);
-        }}
-        maxLength={20000}
-        placeholder="Tono de voz, contactos, links al drive, lo que no hay que olvidar…"
-        className="mt-2 block w-full resize-none rounded-2xl border border-foreground/[0.06] bg-card/80 px-4 py-3 text-[15px] leading-relaxed outline-none transition-colors placeholder:text-muted-foreground focus:bg-card focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-0"
-      />
-    </label>
   );
 }
