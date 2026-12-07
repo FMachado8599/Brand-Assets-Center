@@ -78,7 +78,11 @@ export function useRetoqueQueue() {
 
         patch(id, { status: "downloading" });
         const file = await fetch(body.file);
-        if (!file.ok) throw new Error(file.status === 410 ? "El resultado venció antes de bajarlo: reintentá" : "No se pudo bajar el resultado");
+        if (!file.ok) {
+          // El servidor dice qué pasó ("Magnific no dio el archivo (403)"): mejor eso que un mensaje genérico.
+          const motivo = file.status === 410 ? "" : (await file.text().catch(() => "")).trim().slice(0, 120);
+          throw new Error(file.status === 410 ? "El resultado venció antes de bajarlo: reintentá" : motivo || "No se pudo bajar el resultado");
+        }
         const result = await file.blob();
 
         // Si mientras tanto la sacaron de la lista, no se guarda nada.
