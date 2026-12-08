@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   ArrowUpRight,
   CalendarArrowDown,
+  CalendarDays,
   CalendarPlus,
   ChevronLeft,
   ChevronRight,
@@ -70,21 +71,74 @@ const CAPAS: { id: keyof Capas; label: string }[] = [
  * Google Calendar u Outlook.
  */
 export function CalendarioView() {
+  // "Hoy" lo sabe el navegador. La página se arma una sola vez al publicar la app: si lo calculara el
+  // servidor, quedaría el día del deploy (y el navegador lo corregiría con un salto). Hasta saberlo, el
+  // esqueleto del mes.
+  const [hoy, setHoy] = useState<string | null>(null);
+  useEffect(() => {
+    document.title = "Calendario · Herramientas";
+    setHoy(hoyISO());
+  }, []);
+  return hoy ? <CalendarioMes hoy={hoy} /> : <CalendarioCargando />;
+}
+
+/** Mientras el navegador averigua la fecha: la grilla del mes en gris y un aviso de que ya viene. */
+function CalendarioCargando() {
+  return (
+    <div className="min-h-screen">
+      <ContextBar>
+        <span className="flex h-9 items-center gap-2 px-3 text-sm font-semibold text-cream/70">
+          <CalendarDays className="h-4 w-4 animate-pulse" />
+          <span className="h-3 w-28 animate-pulse rounded-full bg-cream/20" aria-hidden />
+        </span>
+      </ContextBar>
+      <main className="mx-auto max-w-6xl px-3 pb-16 pt-[5.5rem] sm:px-6" aria-busy="true">
+        <section className="overflow-hidden rounded-3xl border bg-card shadow-sm" aria-hidden>
+          <div className="grid grid-cols-7 border-b bg-secondary/40">
+            {DIAS_SEMANA.map((d) => (
+              <span key={d} className="eyebrow px-2 py-2 text-center text-muted-foreground">
+                {d}
+              </span>
+            ))}
+          </div>
+          <div className="grid grid-cols-7">
+            {Array.from({ length: 35 }, (_, i) => (
+              <div
+                key={i}
+                className={cn(
+                  "flex min-h-[4.25rem] flex-col gap-1.5 border-foreground/[0.06] p-1 sm:min-h-[7.5rem] sm:p-1.5",
+                  i % 7 !== 6 && "border-r",
+                  i < 28 && "border-b",
+                  i % 7 >= 5 && "bg-secondary/15"
+                )}
+              >
+                <span className="skeleton h-6 w-6 rounded-full" />
+                {i % 4 === 1 && <span className="skeleton hidden h-4 w-4/5 rounded-md sm:block" />}
+                {i % 6 === 3 && <span className="skeleton hidden h-4 w-3/5 rounded-md sm:block" />}
+              </div>
+            ))}
+          </div>
+        </section>
+        <p role="status" className="mt-4 flex items-center justify-center gap-2 text-sm text-muted-foreground">
+          <CalendarDays className="h-4 w-4" />
+          Buscando la fecha de hoy para armar tu mes…
+        </p>
+      </main>
+    </div>
+  );
+}
+
+function CalendarioMes({ hoy }: { hoy: string }) {
   const equipo = useEquipo();
   const { clients } = useClients();
   const integ = useIntegraciones();
   const confirmar = useConfirm();
-  const hoy = hoyISO();
   const [mes, setMes] = useState(() => ({ anio: Number(hoy.slice(0, 4)), mes: Number(hoy.slice(5, 7)) }));
   const [sel, setSel] = useState(hoy);
   const [vista, setVista] = useStoredState<Vista>("calendario:vista", "mias");
   const [capas, setCapas] = useStoredState<Capas>("calendario:capas", { tareas: true, cumples: true, reuniones: true, feriados: true });
   const [agendar, setAgendar] = useState(false);
   const [suscribir, setSuscribir] = useState(false);
-
-  useEffect(() => {
-    document.title = "Calendario · Herramientas";
-  }, []);
 
   const { dias, desde, hasta } = useMemo(() => grillaDelMes(mes.anio, mes.mes), [mes]);
   const { tareas } = useTareasRango(desde, hasta, capas.tareas);
