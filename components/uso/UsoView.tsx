@@ -16,7 +16,8 @@ import { cn } from "@/lib/utils";
 
 /* ───────────── Lo que devuelve la base (supabase/migracion-uso.sql) ───────────── */
 
-type Persona = { id: string; nombre: string | null; email: string | null; foto: string | null; ultima: string | null };
+/** dias: en cuántos días del período entró a la app (de la tabla entradas). */
+type Persona = { id: string; nombre: string | null; email: string | null; foto: string | null; ultima: string | null; dias?: number };
 type Fila = {
   dia: string;
   user: string | null;
@@ -685,7 +686,7 @@ export function UsoView() {
 
                 <Card title="Por persona" hint="Tocá a alguien para ver solo lo suyo.">
                   <div className="relative -mx-5 overflow-x-auto">
-                    <table className="w-full min-w-[40rem] text-sm">
+                    <table className="w-full min-w-[44rem] text-sm">
                       <thead className="text-xs text-muted-foreground">
                         <tr className="border-b">
                           <th className="px-5 py-2 text-left font-medium">Persona</th>
@@ -694,6 +695,9 @@ export function UsoView() {
                           <th className="px-2 py-2 text-right font-medium">Descargas</th>
                           <th className="px-2 py-2 text-left font-medium">Lo que más usa</th>
                           <th className="px-2 py-2 text-right font-medium">Oficina</th>
+                          <th className="px-2 py-2 text-right font-medium">
+                            <abbr title="En cuántos días del período entró a la app" className="no-underline">Días</abbr>
+                          </th>
                           <th className="px-5 py-2 text-right font-medium">Última vez</th>
                         </tr>
                       </thead>
@@ -701,6 +705,7 @@ export function UsoView() {
                         {datos.personas.map(([key, p]) => {
                           const top = [...p.usos.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
                           const ultima = personaDe(key)?.ultima;
+                          const dias = personaDe(key)?.dias;
                           return (
                             <tr key={key} className={cn(persona === key && "bg-secondary/70")}>
                               <td className="px-5 py-2">
@@ -736,6 +741,7 @@ export function UsoView() {
                               <td className="px-2 py-2 text-right tabular-nums text-muted-foreground">
                                 {p.conDato ? `${Math.round((p.oficina / p.conDato) * 100)}%` : "–"}
                               </td>
+                              <td className="px-2 py-2 text-right tabular-nums">{dias || "–"}</td>
                               <td className="whitespace-nowrap px-5 py-2 text-right text-xs text-muted-foreground">
                                 {ultima ? CUANDO.format(new Date(ultima)) : "–"}
                               </td>

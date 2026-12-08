@@ -12,6 +12,7 @@ import { AJUSTES, AJUSTES_LABEL, LIBRARY_HUB, MODULES, NAV, type AppModule } fro
 import { STUDIO } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { useAccount } from "./AccountProvider";
+import { NovedadesLink } from "./Novedades";
 
 /** El título de cada sección de la lista. */
 const SECCION_CLASE = "site-label mt-3 flex items-center gap-2 border-t border-cream/10 px-2 pb-1 pt-4 text-cream/45";
@@ -269,9 +270,12 @@ export function Sidebar({
           )}
 
           <div className="flex shrink-0 items-center justify-between px-2 pb-1 pt-3">
-            <Link href="/privacidad" onClick={() => onOpenChange(false)} className="site-label text-cream/40 transition-colors hover:text-cream">
-              Privacidad
-            </Link>
+            <div className="flex items-center gap-3">
+              <NovedadesLink onClick={() => onOpenChange(false)} className="site-label text-cream/40 transition-colors hover:text-cream" />
+              <Link href="/privacidad" onClick={() => onOpenChange(false)} className="site-label text-cream/40 transition-colors hover:text-cream">
+                Privacidad
+              </Link>
+            </div>
             <p className="text-[11px] text-cream/40">
               <kbd className="rounded border border-cream/20 bg-cream/5 px-1 font-ui">Esc</kbd> para cerrar
             </p>

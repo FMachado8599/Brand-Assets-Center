@@ -157,6 +157,19 @@ export const NOVEDADES: Novedad[] = [
     puntos: [],
   },
   {
+    id: "2026-12-novedades",
+    fecha: "2026-12-08",
+    tipo: "nuevo",
+    herramienta: "novedades",
+    titulo: "Novedades, para leer con calma",
+    bajada: "Lo nuevo te lo mostramos una vez, la primera vez que entrás en el día. Después queda todo en Novedades.",
+    puntos: [
+      "Todo lo que se sumó, mejoró o arregló, por día, con lo que no habías visto marcado.",
+      "Desde tu cuenta (la foto, arriba a la derecha), el pie del menú o Ctrl K.",
+    ],
+    href: "/novedades",
+  },
+  {
     id: "2026-12-uso",
     fecha: "2026-12-08",
     tipo: "nuevo",
@@ -166,7 +179,7 @@ export const NOVEDADES: Novedad[] = [
     bajada: "Quién usa cada herramienta, cuándo, y qué copia o baja.",
     puntos: [
       "Visitas por herramienta (las recargas no cuentan), copias y descargas.",
-      "Por persona, en frases: «Emojis: copió 10 emojis · bajó 2».",
+      "Por persona, en frases: «Emojis: copió 10 emojis · bajó 2», y cuántos días entró cada uno.",
       "Cuándo se usa (día y hora), lo más usado, actividad reciente y CSV.",
     ],
     href: "/board/uso",
@@ -200,4 +213,31 @@ export function fechaNovedad(iso: string) {
   const opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "long" };
   if (y !== new Date().getFullYear()) opts.year = "numeric";
   return new Intl.DateTimeFormat("es-AR", opts).format(fecha);
+}
+
+const deISO = (iso: string) => {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d);
+};
+
+/** "diciembre de 2026": para agrupar por mes. */
+export function mesNovedad(iso: string) {
+  return new Intl.DateTimeFormat("es-AR", { month: "long", year: "numeric" }).format(deISO(iso));
+}
+
+/** "lunes": el día de la semana de una fecha. */
+export function diaSemanaNovedad(iso: string) {
+  return new Intl.DateTimeFormat("es-AR", { weekday: "long" }).format(deISO(iso));
+}
+
+/**
+ * Desde cuándo, para "3 cosas nuevas desde ayer": "ayer", "el jueves" (en la semana) o "el 30 de
+ * noviembre". `anterior` es el último día en que la persona había entrado (AAAA-MM-DD).
+ */
+export function desdeCuando(anterior: string, ahora = new Date()) {
+  const hoy = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
+  const dias = Math.round((hoy.getTime() - deISO(anterior).getTime()) / 86_400_000);
+  if (dias <= 1) return "ayer";
+  if (dias < 7) return `el ${diaSemanaNovedad(anterior)}`;
+  return `el ${fechaNovedad(anterior)}`;
 }

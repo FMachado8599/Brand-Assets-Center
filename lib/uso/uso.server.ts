@@ -62,7 +62,26 @@ export async function anotarVisita(
 }
 
 /**
- * Errores que no hace falta loguear: falta correr la migración (42P01, PGRST205) o la cuenta no tiene
- * acceso a las herramientas (42501: la base no la deja anotar).
+ * Errores que no hace falta loguear: falta correr la migración (42P01, PGRST205; 42883 y PGRST202 si lo
+ * que falta es una función) o la cuenta no tiene acceso a las herramientas (42501: la base no la deja anotar).
  */
-export const silencioso = (code: string | undefined) => code === "42P01" || code === "PGRST205" || code === "42501";
+export const silencioso = (code: string | undefined) =>
+  code === "42P01" || code === "PGRST205" || code === "42883" || code === "PGRST202" || code === "42501";
+
+/** Lo que devuelve anotar_entrada(): si es la primera vez en el día que la persona entra y cuándo había entrado antes. */
+export type Entrada = { primera: boolean; anterior?: string | null };
+
+/**
+ * Anota que la persona de la sesión está hoy en la app (tabla entradas, supabase/migracion-uso.sql). null
+ * si no se pudo saber: falta la migración, falló la base o la cuenta no tiene acceso.
+ */
+export async function anotarEntrada(supabase: SupabaseClient): Promise<Entrada | null> {
+  const { data, error } = await supabase.rpc("anotar_entrada");
+  if (error) {
+    if (!silencioso(error.code)) console.error("[entradas] no se pudo anotar:", error.message);
+    return null;
+  }
+  if (!data || typeof data !== "object" || typeof (data as Entrada).primera !== "boolean") return null;
+  const { primera, anterior } = data as Entrada;
+  return primera ? { primera, anterior: typeof anterior === "string" ? anterior : null } : { primera };
+}

@@ -11,7 +11,7 @@ import { Flotantes } from "@/components/inicio/Flotantes";
 import { MarcaActivaProvider } from "@/components/inicio/MarcaActiva";
 import { JamBurbuja } from "@/components/spotify/jam/JamBurbuja";
 import { refrescarNoLeidos } from "@/lib/correo/noLeidos";
-import { activeModule, AJUSTES, LAST_MODULE_KEY, PERFIL, type AppModule } from "@/lib/modules";
+import { activeModule, AJUSTES, LAST_MODULE_KEY, NOVEDADES, PERFIL, type AppModule } from "@/lib/modules";
 import { aplicarModoNoche } from "@/lib/tema";
 import { AccountPill } from "./AccountPill";
 import { AccountProvider, useAccount } from "./AccountProvider";
@@ -37,8 +37,8 @@ export function AppFrame({ children }: { children: ReactNode }) {
   useEffect(() => setNavOpen(false), [pathname]);
 
   useEffect(() => {
-    // Tu perfil y los Ajustes no son herramientas: no le sacan la marca de "la última" a la que usaste.
-    if (current.href === "/" || current === PERFIL || AJUSTES.includes(current)) return;
+    // Tu perfil, las Novedades y los Ajustes no son herramientas: no le sacan la marca de "la última" a la que usaste.
+    if (current.href === "/" || current === PERFIL || current === NOVEDADES || AJUSTES.includes(current)) return;
     try {
       localStorage.setItem(LAST_MODULE_KEY, current.href);
     } catch {

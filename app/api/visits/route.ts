@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { desdeOficina } from "@/lib/downloads/oficina.server";
 import { createSupabaseServer, hasSupabaseEnv } from "@/lib/supabase-server";
 import { NAVEGACIONES, type Navegacion } from "@/lib/uso/catalogo";
-import { anotarVisita, rutaDe } from "@/lib/uso/uso.server";
+import { anotarEntrada, anotarVisita, rutaDe, type Entrada } from "@/lib/uso/uso.server";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +20,11 @@ export const dynamic = "force-dynamic";
  * Además, con sesión, la visita a una herramienta va al registro de uso (Ajustes → Uso): ahí no cuentan
  * las recargas. `navegacion` dice cómo se llegó (entrada, app, historial o recarga) y `desde`, de qué
  * página de la app venía.
+ *
+ * Y con sesión se anota la entrada del día (tabla entradas): la respuesta dice si es la primera vez en
+ * el día que la persona entra, recién logueada o con la sesión abierta de antes. Con eso el panel de
+ * Novedades se abre con lo que no vio (components/shell/Novedades.tsx). `entrada: null` es que no se
+ * pudo saber (falta la migración).
  */
 const BOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|headless|lighthouse|vercel-screenshot/i;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -47,20 +52,27 @@ export async function POST(req: Request) {
   const newVisitor = !visitor || !UUID.test(visitor);
   if (newVisitor) visitor = crypto.randomUUID();
 
+  let conSesion = false;
+  let entrada: Entrada | null = null;
   try {
     const supabase = createSupabaseServer();
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    const { error } = await supabase.from("visits").insert({
-      path,
-      referrer: referrerHost(body?.referrer, new URL(req.url).host),
-      user_id: user?.id ?? null,
-      visitor_id: visitor,
-      user_agent: userAgent.slice(0, 300) || null,
-      country: req.headers.get("x-vercel-ip-country"),
-    });
+    conSesion = Boolean(user);
+    const [{ error }, anotada] = await Promise.all([
+      supabase.from("visits").insert({
+        path,
+        referrer: referrerHost(body?.referrer, new URL(req.url).host),
+        user_id: user?.id ?? null,
+        visitor_id: visitor,
+        user_agent: userAgent.slice(0, 300) || null,
+        country: req.headers.get("x-vercel-ip-country"),
+      }),
+      user ? anotarEntrada(supabase) : null,
+    ]);
     if (error) console.error("[visitas] no se pudo registrar:", error.message);
+    entrada = anotada;
 
     const navegacion = NAVEGACIONES.includes(body?.navegacion) ? (body.navegacion as Navegacion) : null;
     // Sin navegación (una pestaña con la versión anterior de la app) no se sabe si fue una recarga: no se anota.
@@ -72,7 +84,8 @@ export async function POST(req: Request) {
     console.error("[visitas]", e instanceof Error ? e.message : e);
   }
 
-  const res = new NextResponse(null, { status: 204 });
+  // Con sesión, el navegador se entera de si es su primera entrada del día; sin sesión no hay nada que decir.
+  const res = conSesion ? NextResponse.json({ entrada }) : new NextResponse(null, { status: 204 });
   if (newVisitor) {
     res.cookies.set("vid", visitor!, {
       httpOnly: true,

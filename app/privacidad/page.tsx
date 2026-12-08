@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: "Qué datos guarda Herramientas, para qué los usa y cómo pedir que se borren.",
 };
 
-const UPDATED = "1 de diciembre de 2026";
+const UPDATED = "8 de diciembre de 2026";
 
 const contact = CONTACT_EMAIL ? (
   <>
@@ -70,6 +70,12 @@ const SECTIONS: { title: string; body: ReactNode }[] = [
           cosa (un emoji, un ícono, un texto, un logo…), cuántas y si fue desde la red de la oficina. A veces también el
           nombre de lo que era (el emoji, el ícono, el cliente). <strong>Lo que copiás no se guarda</strong>: ni el texto
           ni la imagen. Lo ven solo los admins de la app, para saber quién usa cada herramienta y cuándo.
+        </li>
+        <li>
+          <strong>Qué días entrás.</strong> Con tu cuenta queda anotado cada día en que entrás a la app: a qué hora fue la
+          primera y la última página y cuántas abriste. Sirve para mostrarte las novedades una vez, la primera vez que
+          entrás en el día, y para contar en el uso cuántos días entró cada uno. Lo ves vos y los admins de la app; si se
+          borra tu cuenta, se borra.
         </li>
         <li>
           <strong>En tu navegador.</strong> Una copia de tus preferencias y redacciones, para que todo cargue al

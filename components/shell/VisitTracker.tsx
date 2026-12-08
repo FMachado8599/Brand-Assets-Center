@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
+import { avisarEntrada } from "@/lib/entrada";
 import type { Navegacion } from "@/lib/uso/catalogo";
 
 /**
@@ -12,6 +13,9 @@ import type { Navegacion } from "@/lib/uso/catalogo";
  * También dice cómo se llegó, para el registro de uso (Ajustes → Uso), donde las
  * recargas no cuentan: la primera página de la pestaña es una entrada, una recarga
  * o "atrás/adelante" del navegador; las siguientes, navegación dentro de la app.
+ *
+ * Con sesión, el servidor contesta si es la primera entrada del día de la persona (lib/entrada.ts): así
+ * se entera el panel de Novedades, aunque la pestaña estuviera abierta desde ayer.
  */
 function primeraCarga(): Navegacion {
   try {
@@ -54,7 +58,10 @@ export function VisitTracker() {
         desde,
       }),
       keepalive: true,
-    }).catch(() => {});
+    })
+      .then((res) => (res.status === 200 ? res.json() : null))
+      .then(avisarEntrada)
+      .catch(() => {});
   }, [pathname]);
 
   return null;

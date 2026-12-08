@@ -9,6 +9,9 @@
 --    solo sí o no.
 --  - Las descargas de Descargas ya se anotan en descargas_registro: el resumen las suma de ahí (con su
 --    historia), no se anotan dos veces.
+--  - Las entradas (entradas): una fila por persona y por día en que entró a la app, sea recién logueada o
+--    con la sesión abierta de antes. La primera del día la usa el panel de Novedades (se abre ahí con lo
+--    que la persona no vio) y Uso cuenta con ellas los días que entró cada uno.
 --  - Lo escribe la app con la sesión de cada uno (/api/uso y /api/visits). Lo leen solo los admins de la
 --    app (es_admin()): la página /board/uso. Nadie lo edita ni lo borra desde la app.
 -- Correr DESPUÉS de migracion-usuarios.sql, migracion-acceso.sql, migracion-equipo.sql y
@@ -78,6 +81,57 @@ create policy "uso: leer si sos admin" on public.uso_eventos
 grant insert on public.uso_eventos to authenticated;
 grant select on public.uso_eventos to authenticated;
 
+-- 2b. Las entradas: un día por persona ------------------------------------------
+-- La anota /api/visits con cada página que se abre (anotar_entrada()): la primera del día crea la fila,
+-- las demás solo cuentan. El día es el de Uruguay. Se lee lo propio (o todo, si sos admin); nadie la
+-- escribe directo.
+create table if not exists public.entradas (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  dia date not null,
+  primera timestamptz not null default now(),
+  ultima timestamptz not null default now(),
+  visitas integer not null default 1 check (visitas >= 1),
+  primary key (user_id, dia)
+);
+create index if not exists entradas_dia_idx on public.entradas (dia desc);
+
+alter table public.entradas enable row level security;
+
+drop policy if exists "entradas: leer lo propio o si sos admin" on public.entradas;
+create policy "entradas: leer lo propio o si sos admin" on public.entradas
+  for select to authenticated
+  using (user_id = (select auth.uid()) or (select public.es_admin()));
+
+revoke all on public.entradas from anon, authenticated;
+grant select on public.entradas to authenticated;
+
+-- Anota que la persona de la sesión está en la app hoy. Devuelve {primera: true, anterior: 'AAAA-MM-DD'}
+-- si es la primera vez en el día (anterior: el último día que había entrado; null si nunca) y
+-- {primera: false} si no. null si no hay sesión o la cuenta no tiene acceso.
+create or replace function public.anotar_entrada()
+returns json language plpgsql volatile security definer set search_path = '' as $$
+declare
+  yo uuid := auth.uid();
+  hoy date := (now() at time zone 'America/Montevideo')::date;
+  es_primera boolean;
+  anterior date;
+begin
+  if yo is null or not public.has_access() then
+    return null;
+  end if;
+  insert into public.entradas as e (user_id, dia) values (yo, hoy)
+  on conflict (user_id, dia) do update set ultima = now(), visitas = least(e.visitas + 1, 1000000)
+  returning (e.xmax = 0) into es_primera;
+  if not es_primera then
+    return json_build_object('primera', false);
+  end if;
+  select max(x.dia) into anterior from public.entradas x where x.user_id = yo and x.dia < hoy;
+  return json_build_object('primera', true, 'anterior', anterior);
+end $$;
+
+revoke all on function public.anotar_entrada() from public, anon;
+grant execute on function public.anotar_entrada() to authenticated;
+
 -- 3. Todo junto: lo de uso_eventos y las descargas de Descargas -----------------
 -- Para mirar en el SQL Editor (la app usa las funciones de abajo). En Descargas, formato es a dónde
 -- fue (compu, drive o ambos) e item el título del posteo.
@@ -138,7 +192,8 @@ revoke all on public.uso_por_dia from anon, authenticated;
 
 -- 4. Lo que lee la página (solo admins) ------------------------------------------
 -- Devuelve json (no filas): así no corta en 1000 y viaja compacto, en listas en vez de objetos.
---  personas: [{id, nombre, email, foto, ultima}] (ultima: lo último que hizo en el período)
+--  personas: [{id, nombre, email, foto, ultima, dias}] (ultima: lo último que hizo en el período; dias:
+--            en cuántos días del período entró a la app, de entradas)
 --  filas:    [dia, user_id, herramienta, accion, tipo, plataforma, veces, cantidad, oficina, con_dato]
 --            agrupado por día (o por semana, de lunes, con p_semanal)
 --  horas:    [dia de la semana (1 = lunes), hora, user_id, herramienta, accion, veces]
@@ -170,9 +225,13 @@ begin
      group by 1, 2, 3, 4, 5
   )
   select json_build_object(
-    'personas', (select coalesce(json_agg(public.uso_persona(p)::jsonb || jsonb_build_object('ultima', m.ultima)), '[]'::json)
+    'personas', (select coalesce(json_agg(public.uso_persona(p)::jsonb || jsonb_build_object('ultima', m.ultima, 'dias', coalesce(d.dias, 0))), '[]'::json)
                    from (select user_id, max(creado) as ultima from u where user_id is not null group by user_id) m
-                   join public.profiles p on p.id = m.user_id),
+                   join public.profiles p on p.id = m.user_id
+                   left join (select e.user_id, count(*) as dias
+                                from public.entradas e
+                               where p_desde is null or e.dia >= (p_desde at time zone 'America/Montevideo')::date
+                               group by e.user_id) d on d.user_id = m.user_id),
     'filas', (select coalesce(json_agg(json_build_array(dia, user_id, herramienta, accion, tipo, plataforma, veces, cantidad, oficina, con_dato)), '[]'::json)
                 from filas),
     'horas', (select coalesce(json_agg(json_build_array(dow, hora, user_id, herramienta, accion, veces)), '[]'::json)

@@ -24,6 +24,7 @@ import {
   Smile,
   SquareKanban,
   StickyNote,
+  Sparkles,
   WandSparkles,
   type LucideIcon,
 } from "lucide-react";
@@ -126,6 +127,15 @@ export const PERFIL: AppModule = {
   icon: UserRound,
 };
 
+/** Las novedades (/novedades): lo nuevo, lo mejorado y lo arreglado. Se abre desde la cuenta, la sidebar y el panel. */
+export const NOVEDADES: AppModule = {
+  id: "novedades",
+  href: "/novedades",
+  label: "Novedades",
+  description: "Lo nuevo, lo mejorado y lo arreglado en Herramientas",
+  icon: Sparkles,
+};
+
 /** Lo que muestra Inicio: las herramientas y, en el lugar de la primera librería, la tarjeta de Librerías. */
 export const TOOLS: AppModule[] = MODULES.flatMap((m) => {
   if (m.href === "/" || m.soon || m.soloAdmins) return [];
@@ -144,12 +154,18 @@ export function activeModule(pathname: string): AppModule {
     // Los ajustes viven adentro de /board: se buscan antes, así no los toma Status.
     AJUSTES.find((m) => pathname.startsWith(m.href)) ??
     MODULES.find((m) => !m.soon && (m.href === "/" ? pathname === "/" : pathname.startsWith(m.href))) ??
-    (pathname.startsWith(LIBRARY_HUB.href) ? LIBRARY_HUB : pathname.startsWith(PERFIL.href) ? PERFIL : MODULES[0])
+    (pathname.startsWith(LIBRARY_HUB.href)
+      ? LIBRARY_HUB
+      : pathname.startsWith(PERFIL.href)
+        ? PERFIL
+        : pathname.startsWith(NOVEDADES.href)
+          ? NOVEDADES
+          : MODULES[0])
   );
 }
 
-/** Todo lo que tiene id: las herramientas, los ajustes, la puerta de las librerías y tu perfil. */
-const CON_ID: AppModule[] = [...AJUSTES, ...MODULES.filter((m) => !m.soon), LIBRARY_HUB, PERFIL];
+/** Todo lo que tiene id: las herramientas, los ajustes, la puerta de las librerías, tu perfil y las novedades. */
+const CON_ID: AppModule[] = [...AJUSTES, ...MODULES.filter((m) => !m.soon), LIBRARY_HUB, PERFIL, NOVEDADES];
 
 /**
  * De qué herramienta es una página, para el registro de uso: "/library/emojis" → "emojis",

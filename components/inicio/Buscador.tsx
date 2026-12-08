@@ -16,7 +16,7 @@ import { copyEmojiText } from "@/lib/emojis/clipboard";
 import { charFor, imageUrl, type EmojiEntry } from "@/lib/emojis/types";
 import { empezarFoco } from "@/lib/inicio/foco";
 import { registrarUso } from "@/lib/inicio/uso";
-import { LIBRARY_HUB, MODULES, PERFIL, type AppModule } from "@/lib/modules";
+import { LIBRARY_HUB, MODULES, NOVEDADES, PERFIL, type AppModule } from "@/lib/modules";
 import { fotoElegida, fueraDeOficina, nombreDe } from "@/lib/perfil";
 import { fold } from "@/lib/redaccion/text";
 import { cn } from "@/lib/utils";
@@ -32,7 +32,7 @@ export const ABRIR_BUSCADOR = "app:abrir-buscador";
 export const abrirBuscador = (texto = "") => window.dispatchEvent(new CustomEvent<string>(ABRIR_BUSCADOR, { detail: texto }));
 
 const WRAPPED: AppModule = { id: "wrapped", href: "/wrapped", label: "Wrapped 2026", description: "Tu año en Herramientas", icon: Wand2 };
-const HERRAMIENTAS: AppModule[] = [...MODULES.filter((m) => !m.soon && !m.soloAdmins), LIBRARY_HUB, PERFIL, WRAPPED];
+const HERRAMIENTAS: AppModule[] = [...MODULES.filter((m) => !m.soon && !m.soloAdmins), LIBRARY_HUB, PERFIL, NOVEDADES, WRAPPED];
 
 export function Buscador() {
   const account = useAccount();
