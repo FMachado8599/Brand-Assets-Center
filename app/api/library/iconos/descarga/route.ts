@@ -26,7 +26,8 @@ export async function POST(req: Request) {
     if (!PNG_SIZES.includes(size)) throw new MagnificError("Tamaño inválido", 400);
 
     const file = await iconFile(id, format, size);
-    return NextResponse.json({ file: await signedFilePath(file.url, key), filename: file.filename });
+    // directo: el navegador lo baja de Magnific (lib/magnific/bajar.client.ts); file, por si no llega.
+    return NextResponse.json({ directo: file.url, file: await signedFilePath(file.url, key), filename: file.filename });
   } catch (e) {
     return errorResponse(e);
   }

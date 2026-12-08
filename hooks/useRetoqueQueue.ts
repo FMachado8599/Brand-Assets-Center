@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAccount } from "@/components/shell/AccountProvider";
 import { registrarUso } from "@/lib/inicio/uso";
+import { bajarDeMagnific, ErrorDescarga } from "@/lib/magnific/bajar.client";
 import { supabase } from "@/lib/supabase";
 import { prepareImage } from "@/lib/retoque/prepare.client";
 import { inputPath, RETOQUE_BUCKET, storageMessage } from "@/lib/retoque/storage";
@@ -77,13 +78,12 @@ export function useRetoqueQueue() {
         if (!res.ok || typeof body?.file !== "string") throw new Error(body?.error ?? `Error ${res.status}`);
 
         patch(id, { status: "downloading" });
-        const file = await fetch(body.file);
-        if (!file.ok) {
-          // El servidor dice qué pasó ("Magnific no dio el archivo (403)"): mejor eso que un mensaje genérico.
-          const motivo = file.status === 410 ? "" : (await file.text().catch(() => "")).trim().slice(0, 120);
-          throw new Error(file.status === 410 ? "El resultado venció antes de bajarlo: reintentá" : motivo || "No se pudo bajar el resultado");
+        let result: Blob;
+        try {
+          result = new Blob([await bajarDeMagnific(body.directo, body.file)], { type: "image/png" });
+        } catch (e) {
+          throw new Error(e instanceof ErrorDescarga && e.status === 410 ? "El resultado venció antes de bajarlo: reintentá" : (e as Error).message);
         }
-        const result = await file.blob();
 
         // Si mientras tanto la sacaron de la lista, no se guarda nada.
         if (!itemsRef.current.some((i) => i.id === id)) return;

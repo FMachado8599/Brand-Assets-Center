@@ -1,4 +1,5 @@
 import { safeFileName } from "@/lib/downloads/links";
+import { bajarDeMagnific, ErrorDescarga } from "@/lib/magnific/bajar.client";
 import { getJson } from "@/hooks/usePagedSearch";
 import type { Icon, IconFormat, IconPage, PngSize, Shape } from "./iconos";
 
@@ -28,9 +29,12 @@ export function iconBlob(icon: Icon, format: IconFormat, size: PngSize): Promise
       });
       const body = await res.json().catch(() => null);
       if (!res.ok || typeof body?.file !== "string") throw new Error(body?.error ?? `Error ${res.status}`);
-      const got = await fetch(body.file);
-      if (!got.ok) throw new Error(got.status === 410 ? "El link de Magnific venció: reintentá" : "No se pudo bajar el ícono");
-      const blob = await got.blob();
+      let blob: Blob;
+      try {
+        blob = await bajarDeMagnific(body.directo, body.file);
+      } catch (e) {
+        throw new Error(e instanceof ErrorDescarga && e.status === 410 ? "El link de Magnific venció: reintentá" : "No se pudo bajar el ícono");
+      }
       return new Blob([blob], { type: format === "svg" ? "image/svg+xml" : "image/png" });
     })();
     files.set(key, file);
