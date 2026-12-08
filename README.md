@@ -56,6 +56,12 @@ Se prende y se apaga desde la foto de perfil (arriba a la derecha), debajo de tu
 - Los tonos del Board (`TONO` en `lib/board/flujo.ts`) son variables `--tono-*` de `globals.css`, con un valor de día y otro de noche.
 - Lo que ve el cliente se ve siempre de día: la plani compartida (`/p/…`) y el modo Presentar. Inicio sin sesión y Privacidad también, con la clase `tema-dia` (vuelve a poner las variables de día).
 
+### Novedades
+
+Un panel que anuncia lo que se sumó, se mejoró o se arregló, con un botón para ir a probar cada cosa. Se abre solo en el Inicio cuando hay algo que esa persona no vio (una vez por sesión del navegador) y siempre desde la cuenta (la foto, arriba a la derecha) → **Novedades**, que dice cuántas hay sin ver. Un punto amarillo sobre la foto avisa que hay. Lo visto se guarda en la cuenta (`user_prefs`, clave `novedades:vistas`): no vuelve a aparecer en otra computadora. Lo de más de 60 días no se anuncia solo (quien entra al estudio no ve el historial como nuevo), pero sigue en el panel.
+
+**Cómo se anuncia algo:** cuando una feature o un arreglo llega a producción, se suma su entrada arriba de todo en `lib/novedades.ts`, en el mismo cambio: un `id` único que no se cambia después, la `fecha` en que llega al estudio, el `tipo` (`nuevo`, `mejora` o `arreglo`), la `herramienta` (el `id` de `lib/modules.ts`: pone el ícono y el botón "Ir a…"), el título, una bajada y los puntos de lo que se puede hacer, en criollo. `destacada` la pone grande arriba; `soloAdmins`, solo para admins. El panel está en `components/shell/Novedades.tsx`.
+
 La barra está en `components/shell/ContextBar.tsx`: cada página monta `<ContextBar>` con sus controles y estos se "teletransportan" a la barra del layout. Sus piezas (`BarButton`, `BarSearch`, `BarSegmented`…) ya vienen pensadas para fondo negro.
 
 La flecha de volver la pone la barra sola en toda herramienta (todo lo que `activeModule` no resuelve como Inicio): una página nueva no tiene que hacer nada. Para saber a dónde volver, `lib/volver.ts` guarda en el estado de cada entrada del historial la pantalla anterior (envuelve `history.pushState` y `replaceState`, igual que Next): así nunca saca de la app y sigue andando al recargar. Una pantalla con niveles pone primero en su barra `<BarMigas migas={[{ href: "/clientes", titulo: "Clientes" }]} titulo={cliente.name}>…</BarMigas>`: el último nivel de `migas` es a dónde sube la flecha si se entró directo, y `titulo` es su nombre para el "Volver a …" de la pantalla siguiente.

@@ -13,6 +13,7 @@ import { STUDIO } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { useAccount } from "./AccountProvider";
 import { useModoNoche } from "./ModoNoche";
+import { NovedadesFila, useNovedades } from "./Novedades";
 
 const SYNCED = [
   "Tu perfil: foto, nombre para mostrar y estado",
@@ -97,12 +98,13 @@ const AccountTrigger = forwardRef<HTMLButtonElement, TriggerProps>(({ user, read
   // El estado, en chiquito sobre la foto (fuera de oficina gana): se ve sin abrir nada.
   const estado = user ? estadoVigente(perfil) : null;
   const fuera = user ? fueraDeOficina(perfil) : null;
+  const { sinVer } = useNovedades();
   return (
     <Hint label={user ? "Tu cuenta y tu perfil" : "Iniciar sesión con Google"}>
       <button
         ref={ref}
         type="button"
-        aria-label={user ? `Tu cuenta: ${displayName(user, perfil)}` : "Iniciar sesión"}
+        aria-label={user ? `Tu cuenta: ${displayName(user, perfil)}${sinVer.length ? ` · ${sinVer.length} novedades sin ver` : ""}` : "Iniciar sesión"}
         className={cn(
           "floating-ink pointer-events-auto flex h-[50px] shrink-0 items-center gap-2 rounded-full p-1.5 transition-transform hover:scale-[1.02] active:scale-[0.98] data-[state=open]:scale-100",
           !compact && "md:pr-4",
@@ -113,6 +115,9 @@ const AccountTrigger = forwardRef<HTMLButtonElement, TriggerProps>(({ user, read
         {ready ? (
           <span className="relative shrink-0">
             <UserAvatar user={user} size={36} perfil={perfil} />
+            {sinVer.length > 0 && (
+              <span aria-hidden className="absolute -left-0.5 -top-0.5 h-3 w-3 rounded-full bg-primary ring-2 ring-ink" />
+            )}
             {(fuera || estado?.emoji) && (
               <span
                 aria-hidden
@@ -176,6 +181,11 @@ export function AccountPill({ compact = false }: { compact?: boolean }) {
               </Link>
             </PopoverClose>
             <ModoNocheSwitch />
+            <PopoverClose asChild>
+              <div>
+                <NovedadesFila />
+              </div>
+            </PopoverClose>
             <button
               type="button"
               onClick={() => run(signOut)}

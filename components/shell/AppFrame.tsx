@@ -18,6 +18,7 @@ import { AccountProvider, useAccount } from "./AccountProvider";
 import { NotificacionesPill, useNotificacionesVisibles } from "./Notificaciones";
 import { BarTargetProvider, ContextBarHost } from "./ContextBar";
 import { ModoNocheProvider } from "./ModoNoche";
+import { NovedadesProvider } from "./Novedades";
 import { Sidebar } from "./Sidebar";
 import { VisitTracker } from "./VisitTracker";
 
@@ -66,6 +67,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
       <AccountProvider>
         <ModoNocheProvider>
           <MarcaActivaProvider>
+          <NovedadesProvider>
           <BarTargetProvider value={target}>
             {/* right-scroll-bar-position: al abrir la sidebar se bloquea el scroll y desaparece la barra de
                 desplazamiento; con esta clase (de react-remove-scroll) la barra superior no salta de costado. */}
@@ -91,6 +93,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
             <Toaster />
             <VisitTracker />
           </BarTargetProvider>
+          </NovedadesProvider>
           </MarcaActivaProvider>
         </ModoNocheProvider>
       </AccountProvider>
