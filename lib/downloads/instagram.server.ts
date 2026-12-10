@@ -1,5 +1,6 @@
 import https from "node:https";
 import { BROWSER_UA, contentLength, DownloadError } from "./http.server";
+import type { ApiCandidate, ApiMedia, CuentaInstagram } from "./instagram-cuenta.server";
 import { clip, isInstagramMedia, type Link } from "./links";
 import type { MediaFile, MediaInfo } from "./types";
 
@@ -7,6 +8,10 @@ import type { MediaFile, MediaInfo } from "./types";
  * Instagram no tiene una API pública sin sesión, pero la página "embed" (la que usan los sitios para
  * insertar un posteo) trae los datos del posteo: el MP4 de los videos y reels, las fotos en su mayor
  * tamaño y todos los archivos de un carrusel. Las APIs internas (GraphQL, ?__a=1) piden iniciar sesión.
+ *
+ * Lo que el embed no muestra (los posteos de marcas de bebidas con alcohol, que piden una cuenta mayor de
+ * edad, y los de cuentas privadas) se pide con la cuenta de Instagram del estudio, si un admin la conectó
+ * (instagram-cuenta.server.ts). Solo entonces: el resto sigue sin usar la cuenta.
  */
 
 type Resource = { src: string; config_width: number; config_height: number };
@@ -28,8 +33,25 @@ type EmbedContext = { context?: { type?: string }; gql_data?: { shortcode_media?
 
 const CONTEXT_JSON = /"contextJSON":("(?:[^"\\]|\\.)*"|null)/;
 
-export async function getInstagramInfo(link: Link): Promise<MediaInfo> {
+/** Lo que el embed no mostró y una cuenta con sesión quizás sí. */
+class NecesitaCuenta extends DownloadError {}
+
+/** `cuenta`: la del estudio, si hay una conectada. Se pide recién si hace falta (lee la base). */
+export async function getInstagramInfo(link: Link, cuenta?: () => Promise<CuentaInstagram | null>): Promise<MediaInfo> {
   const code = link.id!;
+  try {
+    return await fromEmbed(code);
+  } catch (err) {
+    if (!(err instanceof NecesitaCuenta)) throw err;
+    const conectada = await cuenta?.();
+    if (!conectada) throw err;
+    const media = await conectada.media(code);
+    if (!media) throw new DownloadError("Ese posteo no está disponible: puede estar borrado.", 404);
+    return fromApi(code, media);
+  }
+}
+
+async function fromEmbed(code: string): Promise<MediaInfo> {
   const html = await getEmbed(code);
   const pageUrl = `https://www.instagram.com/p/${code}/`;
 
@@ -73,7 +95,7 @@ function getEmbed(code: string) {
           // Cuando desconfía de quien pregunta, redirige al login.
           const blocked = res.statusCode! >= 300 && res.statusCode! < 400;
           return reject(
-            new DownloadError(
+            new (blocked ? NecesitaCuenta : DownloadError)(
               blocked
                 ? "Instagram no dejó leer el posteo (pidió iniciar sesión). Probá de nuevo en un rato."
                 : `Instagram respondió ${res.statusCode}. Probá de nuevo en un rato.`
@@ -161,6 +183,60 @@ async function fromHtml(code: string, pageUrl: string, html: string): Promise<Me
   };
 }
 
+/** Un posteo leído con la cuenta (la API de la web): los mismos datos que el embed, con otros nombres. */
+async function fromApi(code: string, media: ApiMedia): Promise<MediaInfo> {
+  const nodes = media.carousel_media?.length ? media.carousel_media : [media];
+  const files = nodes.map(apiFile).filter((f): f is MediaFile => !!f);
+  if (!files.length) {
+    throw new DownloadError("La cuenta conectada tampoco lo puede ver: ¿tiene cargada una fecha de nacimiento de mayor de edad?", 404);
+  }
+
+  const caption = media.caption?.text?.trim() || undefined;
+  const username = media.user?.username;
+  const isVideo = media.media_type === 2;
+  const kind = media.product_type === "clips" ? "Reel" : files.length > 1 ? "Carrusel" : isVideo ? "Video" : "Foto";
+
+  return {
+    platform: "instagram",
+    id: code,
+    pageUrl: `https://www.instagram.com/p/${code}/`,
+    title: titleFrom(caption) ?? `${kind}${username ? ` de @${username}` : ""}`,
+    author: username && `@${username}`,
+    caption,
+    thumbnail: apiThumbnail(media.image_versions2?.candidates ?? nodes[0]?.image_versions2?.candidates ?? []),
+    duration: files.length === 1 && media.video_duration ? Math.round(media.video_duration) : undefined,
+    files: await withSizes(files),
+  };
+}
+
+function apiFile(node: ApiMedia): MediaFile | null {
+  const images = node.image_versions2?.candidates ?? [];
+  const thumbnail = apiThumbnail(images);
+  // Las mismas medidas en varias versiones: la más grande es la original.
+  const best = biggest(images.filter((c) => isInstagramMedia(c.url)));
+  const image = best ? { url: best.url, ext: imageExt(best.url), width: best.width, height: best.height } : null;
+  if (node.media_type === 2 || node.video_versions?.length) {
+    const video = biggest((node.video_versions ?? []).filter((v) => isInstagramMedia(v.url)));
+    return video
+      ? { kind: "video", url: video.url, ext: "mp4", width: video.width, height: video.height, thumbnail, cover: image ?? undefined }
+      : null;
+  }
+  return image && { kind: "image", ...image, thumbnail };
+}
+
+function biggest(list: ApiCandidate[]) {
+  return list.reduce<ApiCandidate | undefined>(
+    (best, c) => (!best || (c.width ?? 0) * (c.height ?? 0) > (best.width ?? 0) * (best.height ?? 0) ? c : best),
+    undefined
+  );
+}
+
+/** La versión de ~320 px, como en el embed. */
+function apiThumbnail(list: ApiCandidate[]) {
+  const sorted = [...list].filter((c) => isInstagramMedia(c.url)).sort((a, b) => (a.width ?? 0) - (b.width ?? 0));
+  return (sorted.find((c) => (c.width ?? 0) >= 320) ?? sorted[sorted.length - 1])?.url;
+}
+
 function withSizes(files: MediaFile[]) {
   return Promise.all(files.map(async (f) => ({ ...f, size: await contentLength(f.url) })));
 }
@@ -219,6 +295,10 @@ function decode(text: string) {
     .replace(/&amp;/g, "&");
 }
 
+/**
+ * Sin sesión, Instagram muestra igual un posteo borrado, uno de una cuenta privada y uno de una marca de
+ * bebidas con alcohol (pide ser mayor de edad): no hay forma de saber cuál es.
+ */
 function unavailable() {
-  return new DownloadError("Ese posteo no está disponible: puede ser de una cuenta privada o haber sido borrado.", 404);
+  return new NecesitaCuenta("Sin una cuenta, Instagram no lo muestra: puede ser de una marca de bebidas, privado o borrado.", 404);
 }

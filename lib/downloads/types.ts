@@ -61,6 +61,18 @@ export type MediaInfo = {
   youtube?: YoutubeSource;
 };
 
+/**
+ * La cuenta de Instagram del estudio (GET /api/descargas/instagram), sin la cookie. `estado`: null si anda,
+ * "vencida" si Instagram cerró la sesión, "verificar" si pide confirmar desde la app que es la cuenta.
+ */
+export type InstagramCuenta = {
+  usuario: string | null;
+  conectada: string;
+  conectada_por: string | null;
+  estado: "vencida" | "verificar" | null;
+  estado_desde: string | null;
+};
+
 /** Qué hacer con el sonido de los videos. */
 export type AudioMode = "con" | "sin" | "solo";
 

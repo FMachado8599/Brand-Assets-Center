@@ -15,6 +15,7 @@ import { anotarDescargas, saveTarget, saveToComputer, type FetchedFile } from "@
 import { planTargets, zipCount } from "@/lib/downloads/targets";
 import type { CoverMode, MediaFile, MediaInfo, SaveSettings } from "@/lib/downloads/types";
 import { DownloadRow, type DownloadItem, type Transfer } from "./DownloadRow";
+import { InstagramCuentaPanel, useInstagramCuenta } from "./InstagramCuenta";
 import { LinkList } from "./LinkList";
 import { AUDIO_OPTIONS, COVER_OPTIONS, DESTINO_OPTIONS, ModeIcons, optionOf, type ModeOption } from "./modes";
 import { PlatformIcon } from "./PlatformIcon";
@@ -54,6 +55,9 @@ export function DownloadsShell({ drive, metricas = false }: { drive: DriveConfig
   const inputRef = useRef<HTMLInputElement>(null);
   const youtube = useYoutubeStatus();
   const reportYoutube = youtube.report;
+  const instagram = useInstagramCuenta();
+  const recargarInstagram = instagram.cargar;
+  const cuentaIg = instagram.estado?.cuenta ?? null;
 
   const loading = items.some((i) => i.status === "loading");
   const ready = items.filter(
@@ -89,10 +93,12 @@ export function DownloadsShell({ drive, metricas = false }: { drive: DriveConfig
         if (res.ok && data) return update(link.url, { status: "ready", info: data });
         error = data?.error ?? `El servidor respondió ${res.status}.`;
         retryable = res.status >= 500 && res.status !== 501;
+        // Si falló por la cuenta de Instagram (se cerró la sesión, pide confirmar), el panel lo muestra.
+        if (link.platform === "instagram" && res.status === 502) recargarInstagram();
       } catch {}
       update(link.url, { status: "error", error, retryable });
     },
-    [update, reportYoutube]
+    [update, reportYoutube, recargarInstagram]
   );
 
   /** Elegirlo para todos pisa lo de cada fila. */
@@ -328,6 +334,17 @@ export function DownloadsShell({ drive, metricas = false }: { drive: DriveConfig
             email={email}
           />
         </BarPopover>
+        {instagram.estado?.admin && (
+          <BarPopover
+            label={cuentaIg?.estado ? "Cuenta de Instagram: hay que revisarla" : "Cuenta de Instagram"}
+            glyph={<PlatformIcon platform="instagram" className="h-[18px] w-[18px]" />}
+            badge={cuentaIg?.estado ? "!" : undefined}
+            className="w-80"
+            align="end"
+          >
+            <InstagramCuentaPanel estado={instagram.estado} onCambio={recargarInstagram} />
+          </BarPopover>
+        )}
         {metricas && <BarButton label="Métricas: quién baja qué" icon={BarChart3} onClick={() => router.push("/descargas/metricas")} />}
         {ready.length > 1 && readyTargets.length > 0 && (
           <>
@@ -418,7 +435,13 @@ export function DownloadsShell({ drive, metricas = false }: { drive: DriveConfig
               text: "Hasta 1080p, con o sin audio, o solo el audio. Lo baja la PC de la oficina.",
               off: youtube.status?.disponible === false,
             },
-            { icon: <PlatformIcon platform="instagram" />, title: "Instagram", text: "Reels, videos, fotos y carruseles enteros, de cuentas públicas." },
+            {
+              icon: <PlatformIcon platform="instagram" />,
+              title: "Instagram",
+              text: cuentaIg
+                ? "Reels, videos, fotos y carruseles enteros, también los de marcas de bebidas con alcohol (con la cuenta del estudio)."
+                : "Reels, videos, fotos y carruseles enteros, de cuentas públicas.",
+            },
             { icon: <PlatformIcon platform="pinterest" />, title: "Pinterest", text: "Videos e imágenes en su tamaño original, también con links pin.it." },
             { icon: <FolderInput className="h-4 w-4" />, title: "Directo a Drive", text: "Pegás el link de una carpeta y lo que bajes se guarda ahí." },
           ].map((f) => (

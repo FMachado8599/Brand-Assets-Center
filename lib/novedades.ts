@@ -37,6 +37,19 @@ export const TIPO_NOVEDAD: Record<TipoNovedad, { label: string; plural: string }
 
 export const NOVEDADES: Novedad[] = [
   {
+    id: "2026-12-descargas-instagram-cuenta",
+    fecha: "2026-12-10",
+    tipo: "mejora",
+    herramienta: "descargas",
+    titulo: "Instagram: también los posteos de bebidas",
+    bajada: "Descargas baja los posteos que Instagram solo muestra a mayores de edad, como los de marcas de cerveza.",
+    puntos: [
+      "Pegás el link como siempre: si el posteo no se ve sin una cuenta, lo pide con la cuenta de Instagram del estudio.",
+      "Un admin conecta la cuenta desde el ícono de Instagram en la barra de Descargas.",
+    ],
+    href: "/descargas",
+  },
+  {
     id: "2026-12-inicio-personalizado",
     fecha: "2026-12-08",
     tipo: "nuevo",

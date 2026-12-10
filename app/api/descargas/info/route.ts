@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { studioSession } from "@/lib/access";
 import { DownloadError } from "@/lib/downloads/http.server";
+import { cuentaInstagram } from "@/lib/downloads/instagram-cuenta.server";
 import { getInstagramInfo } from "@/lib/downloads/instagram.server";
 import { NO_LINKS, parseLink } from "@/lib/downloads/links";
 import { getPinterestInfo } from "@/lib/downloads/pinterest.server";
@@ -21,8 +22,11 @@ export async function GET(req: Request) {
       // El servicio de la PC muestra quién baja cada video: va firmado junto con el permiso.
       const session = hasSupabaseEnv ? await studioSession(createSupabaseServer()) : null;
       info = await getYoutubeInfo(link, session && { name: session.name, email: session.email });
+    } else if (link.platform === "instagram") {
+      // La cuenta del estudio (si hay una) se busca solo si el posteo no se ve sin sesión.
+      info = await getInstagramInfo(link, async () => (hasSupabaseEnv ? cuentaInstagram(createSupabaseServer()) : null));
     } else {
-      info = await (link.platform === "instagram" ? getInstagramInfo : getPinterestInfo)(link);
+      info = await getPinterestInfo(link);
     }
     // Los links de Instagram vencen a los pocos días y el permiso de YouTube a las horas: alcanza con un rato.
     return NextResponse.json(info, { headers: { "Cache-Control": "private, max-age=600" } });

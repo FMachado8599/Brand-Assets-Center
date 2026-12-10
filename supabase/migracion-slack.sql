@@ -29,7 +29,7 @@ end $$;
 -- 1. Slack entra a las conexiones y a las llaves del servidor ------------
 alter table public.integraciones drop constraint if exists integraciones_proveedor;
 alter table public.integraciones add constraint integraciones_proveedor
-  check (proveedor in ('basecamp', 'google', 'influencity', 'slack'));
+  check (proveedor in ('basecamp', 'google', 'influencity', 'instagram', 'slack'));
 
 alter table public.servidor_llaves drop constraint if exists servidor_llaves_uso;
 alter table public.servidor_llaves add constraint servidor_llaves_uso check (uso in ('drive', 'slack'));
