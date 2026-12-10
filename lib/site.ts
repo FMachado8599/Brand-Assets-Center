@@ -1,5 +1,12 @@
 export const STUDIO = "Cámara TBWA";
 
+/**
+ * El nombre público de la app (www.fliphub.studio). Tiene que ser el mismo de la pantalla de consentimiento
+ * de Google (Google Auth Platform → Branding): Google lo compara con el que se ve en Inicio al verificar la marca.
+ */
+export const APP_NAME = "FlipHub";
+export const APP_URL = "https://www.fliphub.studio";
+
 /** Solo los mails de este dominio pueden crear cuenta: lo controla la base (supabase/migracion-acceso.sql). */
 export const STUDIO_DOMAIN = "camaratbwa.com";
 

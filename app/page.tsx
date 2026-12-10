@@ -8,13 +8,22 @@ import { InicioMotion } from "@/components/site/InicioMotion";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { studioSession } from "@/lib/access";
 import { TOOLS } from "@/lib/modules";
-import { STUDIO } from "@/lib/site";
+import { APP_NAME, STUDIO } from "@/lib/site";
 import { createSupabaseServer, hasSupabaseEnv } from "@/lib/supabase-server";
 
 export const metadata: Metadata = {
-  title: { absolute: `Herramientas · ${STUDIO}` },
-  description: "Las herramientas internas del estudio: tarjetas con tipografía, emojis, GIFs, conversor de archivos y redacción.",
+  title: { absolute: `${APP_NAME} · Herramientas de ${STUDIO}` },
+  description: `${APP_NAME} es la plataforma interna de ${STUDIO}: tareas, presentaciones para clientes, textos para redes, piezas y archivos, en un solo lugar.`,
 };
+
+/** Lo que hace el equipo con la app, dicho para quien llega de afuera (y para la verificación de marca de Google). */
+const USOS = [
+  "Sigue sus tareas y las del equipo, sincronizadas con Basecamp.",
+  "Arma las presentaciones de cada cliente y guarda el material en el Google Drive del estudio.",
+  "Tiene a mano lo de cada cliente: logo, colores y tipografías.",
+  "Escribe textos para redes con formato, emojis y hashtags, y prepara tarjetas, banners animados y anuncios.",
+  "Convierte y comprime archivos, baja referencias y busca emojis, GIFs e íconos.",
+];
 
 const SYNCED = [
   "Favoritos y recientes de emojis",
@@ -41,7 +50,7 @@ export default async function InicioPage() {
 
         <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-end px-5 pb-12 pt-32 sm:px-8 md:pb-16">
           <p data-intro="label" className="site-label text-cream/60">
-            {STUDIO} <span className="text-primary">\</span> Herramientas internas
+            {APP_NAME} <span className="text-primary">\</span> Herramientas internas de {STUDIO}
           </p>
           <h1 data-intro="title" className="mt-6 max-w-5xl font-display text-[clamp(3.25rem,10.5vw,9.5rem)] leading-[0.9] tracking-[-0.025em]">
             Las herramientas del estudio, <em className="text-cream/50">en un solo lugar.</em>
@@ -49,8 +58,8 @@ export default async function InicioPage() {
           <div className="relative mt-10 grid gap-8 pt-8 md:grid-cols-[1fr_auto] md:items-end">
             <span data-intro="rule" aria-hidden className="absolute inset-x-0 top-0 h-px origin-left bg-cream/15" />
             <p data-intro="fade" className="max-w-md text-[15px] leading-relaxed text-cream/65">
-              Textos con su tipografía, emojis listos para pegar, banners animados, archivos convertidos y redacción para
-              cada cliente. Hechas acá, para el trabajo de todos los días.
+              {APP_NAME} reúne las herramientas del equipo de {STUDIO}: tareas, presentaciones para clientes, textos con su
+              tipografía, emojis, banners animados y archivos convertidos. Hechas acá, para el trabajo de todos los días.
             </p>
             <div data-intro="fade">
               <AccountCta greet />
@@ -72,6 +81,56 @@ export default async function InicioPage() {
             Copiar un texto y perder la tipografía, buscar el mismo emoji por quinta vez o armar diez banners a mano no es
             trabajo creativo. <span className="text-ink/40">Es tiempo que no vuelve. Lo resolvimos una vez, para todo el equipo.</span>
           </p>
+        </div>
+      </section>
+
+      {/* Qué es: sin animación, para que se lea entero desde la primera carga. */}
+      <section id="que-es" className="scroll-mt-16 bg-cream text-ink">
+        <div className="mx-auto grid max-w-6xl gap-6 px-5 pb-24 sm:px-8 md:grid-cols-[12rem_1fr] md:gap-10 md:pb-36">
+          <p className="site-label pt-3 text-ink/50">Qué es {APP_NAME}</p>
+          <div>
+            <h2 className="max-w-3xl font-display text-[clamp(2rem,3.6vw,3rem)] leading-[1.02] tracking-[-0.015em]">
+              {APP_NAME} es la plataforma interna de {STUDIO}, la agencia de publicidad.
+            </h2>
+            <div className="site-prose mt-6 max-w-2xl">
+              <p>
+                Reúne en un solo lugar las herramientas que usa el equipo para organizar el trabajo, preparar lo que se le
+                presenta a cada cliente y crear las piezas para redes. No es un servicio abierto al público: se entra con la
+                cuenta de Google del estudio o con una cuenta que habilita un administrador.
+              </p>
+              <p>Con {APP_NAME}, el equipo:</p>
+              <ul>
+                {USOS.map((uso) => (
+                  <li key={uso}>{uso}</li>
+                ))}
+              </ul>
+              <p>
+                <strong>Cómo usa Google.</strong> El inicio de sesión con Google sirve para saber quién entra (nombre, mail
+                y foto). Google Drive se usa solo para guardar los archivos que cada persona elige y el material de las
+                presentaciones. No vendemos esos datos ni los usamos para publicidad o para entrenar modelos de inteligencia
+                artificial. Todo el detalle está en la{" "}
+                <Link href="/privacidad" className="underline underline-offset-4 hover:text-ink">
+                  política de privacidad
+                </Link>
+                .
+              </p>
+            </div>
+            <div lang="en" className="mt-10 max-w-2xl border-t border-ink/20 pt-6">
+              <p className="site-label text-ink/50">In English</p>
+              <p className="mt-3 text-[15px] leading-relaxed text-ink/70">
+                {APP_NAME} is the internal web app of {STUDIO}, an advertising agency. Its staff uses it to track tasks
+                (synced with Basecamp), prepare client presentations and store their files in the agency&apos;s Google
+                Drive, keep each client&apos;s brand assets at hand, and write and design social media content. Access is
+                limited to the agency&apos;s team. Google Sign-In identifies each user (name, email address and profile
+                picture), and Google Drive is used only to save the files a user chooses and the presentation material.
+                Google user data is never sold, used for advertising or used to train AI models. See the{" "}
+                <Link href="/privacidad#google" className="underline underline-offset-4 hover:text-ink">
+                  privacy policy
+                </Link>
+                .
+              </p>
+            </div>
+          </div>
         </div>
       </section>
 
