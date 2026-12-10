@@ -76,10 +76,12 @@ export function mediaPk(code: string) {
 }
 
 /**
- * La API se puede pedir en dos direcciones: la que usa la web (gallery-dl) y la de las apps (yt-dlp). Si
- * Instagram frena el pedido en la primera, se prueba una vez en la otra.
+ * La API se puede pedir en dos direcciones: la de las apps (la que usa yt-dlp) y la de la web (gallery-dl).
+ * Desde Vercel, www.instagram.com contesta 429 con la página vacía (desconfía de los servidores en la nube)
+ * e i.instagram.com contesta normal: va primero. Si Instagram no deja hacer el pedido en una, se prueba
+ * una vez en la otra.
  */
-const HOSTS = ["www.instagram.com", "i.instagram.com"];
+const HOSTS = ["i.instagram.com", "www.instagram.com"];
 
 async function pedir(path: string, s: SesionInstagram) {
   let frenado: CuentaError | undefined;
@@ -87,12 +89,15 @@ async function pedir(path: string, s: SesionInstagram) {
     try {
       return await pedirEn(host, path, s);
     } catch (err) {
-      if (!(err instanceof CuentaError) || err.status !== 429) throw err;
+      if (!(err instanceof CuentaError) || !esFrenado(err)) throw err;
       frenado = err;
     }
   }
   throw frenado!;
 }
+
+/** Instagram no dejó hacer el pedido, sin decir que la sesión no sirve. */
+const esFrenado = (err: CuentaError) => !err.estado && (err.status === 429 || err.status === 403);
 
 /**
  * Un pedido a la API que usa instagram.com, con la sesión de la cuenta y los encabezados de la web (los
@@ -156,13 +161,15 @@ function problema(status: number, data: Record<string, unknown> | null) {
   if (status === 404 || /not found|unavailable|does not exist|not authorized/i.test(message)) {
     return new CuentaError("No está disponible: puede estar borrado o ser de una cuenta privada que la cuenta no sigue.", null, 404);
   }
+  if (status === 403) return new CuentaError("Instagram no dejó hacer el pedido. Probá de nuevo en un rato.", null, 403);
   return new CuentaError(`Instagram respondió ${status}. Probá de nuevo en un rato.`, null);
 }
 
 /**
  * Prueba lo que pegó un admin antes de guardarlo: si Instagram no lo acepta, no se guarda. Devuelve la
  * cuenta, para mostrar cuál quedó conectada. Si Instagram solo frenó el pedido (no dijo que la sesión no
- * sirve), se guarda igual sin saber cuál es (usuario null): se prueba con el primer posteo.
+ * sirve), se guarda igual sin saber cuál es (usuario null): se prueba con el primer posteo. Pasa desde
+ * Vercel: este pedido (users/<id>/info) da 403 en i.instagram.com y 429 en www.
  */
 export async function probarSesion(raw: string): Promise<{ sesion: SesionInstagram; usuario: string | null }> {
   const sesion = leerSessionid(raw);
@@ -182,7 +189,7 @@ export async function probarSesion(raw: string): Promise<{ sesion: SesionInstagr
       );
     }
     if (err instanceof CuentaError && err.estado === "verificar") throw new DownloadError(mensajeVerificar(null), 400);
-    if (err instanceof CuentaError && err.status === 429) return { sesion, usuario: null };
+    if (err instanceof CuentaError && esFrenado(err)) return { sesion, usuario: null };
     throw err;
   }
 }
