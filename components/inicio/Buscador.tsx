@@ -178,8 +178,8 @@ function Panel({ inicial, cerrar }: { inicial: string; cerrar: () => void }) {
         },
       });
     }
-    if (marcaId && coincide("apagar modo marca", "modo marca")) {
-      out.push({ id: "a:sin-marca", grupo: "Acciones", titulo: "Apagar el modo marca", icono: <Briefcase className="h-4 w-4" />, accion: () => (setMarca(null), cerrar()) });
+    if (marcaId && coincide("desfijar marca", "marca fijada", "modo marca")) {
+      out.push({ id: "a:sin-marca", grupo: "Acciones", titulo: "Desfijar la marca", icono: <Briefcase className="h-4 w-4" />, accion: () => (setMarca(null), cerrar()) });
     }
 
     if (texto) {
@@ -192,11 +192,11 @@ function Panel({ inicial, cerrar }: { inicial: string; cerrar: () => void }) {
           icono: <ClientMark brand={b} className="h-7 w-7 rounded-lg text-[9px]" pad="p-[14%]" />,
           accion: () => ir(`/clientes/${b.id}`),
           extra: {
-            label: marcaId === b.id ? "Ya está en modo marca" : "Modo marca",
+            label: marcaId === b.id ? "Ya está fijada" : "Fijar",
             accion: () => {
               setMarca(b.id);
               cerrar();
-              toast(`Modo marca: ${b.name}. Redacción, Tarjetas, Ads y Presentaciones arrancan con ella.`);
+              toast(`📌 ${b.name} fijada: Redacción, Tarjetas, Ads y Presentaciones arrancan con ella.`);
             },
           },
         });
@@ -339,7 +339,7 @@ function Panel({ inicial, cerrar }: { inicial: string; cerrar: () => void }) {
           <kbd className="font-ui">Enter</kbd> abrir
         </span>
         <span>
-          <kbd className="font-ui">Tab</kbd> modo marca
+          <kbd className="font-ui">Tab</kbd> fijar marca
         </span>
         <span className="ml-auto flex items-center gap-1">
           <UserRound className="h-3 w-3" /> Solo lo del estudio

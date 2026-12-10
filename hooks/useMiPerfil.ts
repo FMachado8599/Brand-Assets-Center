@@ -84,12 +84,15 @@ export async function guardarMiPerfil(patch: PerfilPatch, ok?: string): Promise<
   return true;
 }
 
-/** Sube una foto (ya recortada) a la carpeta de la cuenta. Devuelve su ruta y su URL pública. */
-export async function subirFoto(blob: Blob): Promise<{ path: string; url: string }> {
+/**
+ * Sube una foto (ya recortada) a la carpeta de la cuenta. Devuelve su ruta y su URL pública.
+ * `prefijo`: "portada-" para la imagen de portada.
+ */
+export async function subirFoto(blob: Blob, prefijo = ""): Promise<{ path: string; url: string }> {
   const { userId } = state;
   if (!userId) throw new Error("Iniciá sesión para subir una foto");
   const supabase = await loadClient();
-  const path = `${userId}/${Date.now()}.jpg`;
+  const path = `${userId}/${prefijo}${Date.now()}.jpg`;
   const { error } = await supabase.storage.from(AVATARES).upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000" });
   if (error) throw new Error(perfilErrorMessage(error.message));
   const { data } = supabase.storage.from(AVATARES).getPublicUrl(path);

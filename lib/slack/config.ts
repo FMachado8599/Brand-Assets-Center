@@ -7,6 +7,7 @@
  *  users:read / users:read.email  → la gente del Slack con su mail, para cruzarla con el equipo
  *  im:write / mpim:write          → abrir un privado con alguien o con un grupo
  *  channels:read / channels:join / channels:manage → ver, sumarse, crear canales e invitar gente
+ *  channels:history               → leer lo último de los canales de las marcas (para la campanita)
  *  team:read                      → el dominio del Slack, para los links
  */
 export const SLACK_SCOPES = [
@@ -19,6 +20,7 @@ export const SLACK_SCOPES = [
   "channels:read",
   "channels:join",
   "channels:manage",
+  "channels:history",
   "team:read",
 ];
 

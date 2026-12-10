@@ -27,8 +27,10 @@ export type Perfil = {
   /** AAAA-MM-DD, inclusive. */
   fuera_hasta: string | null;
   acento: string | null;
-  /** null o "estudio": la portada del estudio · "color": su color de acento. */
-  portada: "estudio" | "color" | null;
+  /** null o "estudio": la portada del estudio · "color": su color de acento · "imagen": la que subió. */
+  portada: "estudio" | "color" | "imagen" | null;
+  /** La imagen de portada subida, en el bucket avatares (migracion-perfil-portada.sql). */
+  portada_path: string | null;
   /** Sus redes, como links completos (solo las que cargó). */
   redes: Redes;
   /**
@@ -51,6 +53,7 @@ export type PerfilPatch = Partial<
     | "fuera_hasta"
     | "acento"
     | "portada"
+    | "portada_path"
     | "redes"
     | "ingreso"
   >
@@ -143,7 +146,8 @@ export function normalizarPerfil(row: Record<string, unknown>): Perfil {
     estado_vence: s("estado_vence"),
     fuera_hasta: s("fuera_hasta"),
     acento: s("acento"),
-    portada: s("portada") === "color" ? "color" : s("portada") === "estudio" ? "estudio" : null,
+    portada: s("portada") === "color" ? "color" : s("portada") === "estudio" ? "estudio" : s("portada") === "imagen" ? "imagen" : null,
+    portada_path: s("portada_path"),
     redes: limpiarRedes(row.redes),
     ingreso: /^\d{4}-\d{2}-\d{2}/.test(s("ingreso") ?? "") ? s("ingreso")!.slice(0, 10) : null,
   };
@@ -162,6 +166,7 @@ export const faltaMigracionPerfil = (message: string) =>
 export function perfilErrorMessage(message: string) {
   if (/ingreso/i.test(message) && /column|schema cache|42703/i.test(message)) return "Falta correr supabase/migracion-inicio.sql en Supabase.";
   if (/profiles_ingreso_valido/i.test(message)) return "Esa fecha de ingreso no es válida.";
+  if (/portada_path|profiles_portada_valida/i.test(message)) return "Para subir una portada falta correr supabase/migracion-perfil-portada.sql en Supabase.";
   if (faltaMigracionPerfil(message)) return "Falta correr supabase/migracion-perfil.sql en Supabase.";
   if (/profiles_acento_hex/i.test(message)) return "Ese color no es válido.";
   if (/profiles_estado_largo|profiles_nombre_visible_largo/i.test(message)) return "Es demasiado largo.";
@@ -309,6 +314,46 @@ export async function recortarFoto(file: File, lado = 512): Promise<Blob> {
     ctx.drawImage(img, (w - corte) / 2, (h - corte) / 2, corte, corte, 0, 0, salida, salida);
     return await new Promise<Blob>((resolve, reject) =>
       canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("No se pudo preparar la foto"))), "image/jpeg", 0.88)
+    );
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/** La proporción de la portada (la imagen del estudio): ancha y finita. */
+export const PORTADA_ANCHO = 1128;
+export const PORTADA_ALTO = 191;
+
+/**
+ * Una imagen → la portada: se recorta a la proporción de la portada con el encuadre elegido (x e y,
+ * de 0 a 100, como object-position) y se achica a 2256 de ancho (nítida en pantallas retina).
+ */
+export async function recortarPortada(file: File, x = 50, y = 50, ancho = PORTADA_ANCHO * 2): Promise<Blob> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = () => reject(new Error("No se pudo leer la imagen"));
+      i.src = url;
+    });
+    const iw = img.naturalWidth || ancho;
+    const ih = img.naturalHeight || ancho;
+    const W = Math.min(ancho, Math.max(PORTADA_ANCHO, iw));
+    const H = Math.round((W * PORTADA_ALTO) / PORTADA_ANCHO);
+    const escala = Math.max(W / iw, H / ih);
+    const w = iw * escala;
+    const h = ih * escala;
+    const canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("No se pudo preparar la portada");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(img, ((W - w) * x) / 100, ((H - h) * y) / 100, w, h);
+    return await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("No se pudo preparar la portada"))), "image/jpeg", 0.86)
     );
   } finally {
     URL.revokeObjectURL(url);

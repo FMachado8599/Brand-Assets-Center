@@ -83,14 +83,14 @@ function Pildora() {
       <div className="floating-ink pointer-events-auto flex h-11 items-center gap-2 rounded-full py-1 pl-1 pr-1.5">
         <ClientMark brand={marca} className="h-9 w-9 rounded-full text-[10px]" pad="p-[18%]" />
         <span className="max-w-[11rem] truncate text-[13px] font-semibold leading-tight">
-          <span className="block text-[9.5px] font-medium uppercase tracking-[0.14em] text-cream/50">Modo marca</span>
+          <span className="block text-[9.5px] font-medium uppercase tracking-[0.14em] text-cream/50">Marca fijada</span>
           {marca.name}
         </span>
-        <Hint label="Apagar el modo marca">
+        <Hint label="Desfijar la marca">
           <button
             type="button"
             onClick={() => setMarca(null)}
-            aria-label="Apagar el modo marca"
+            aria-label="Desfijar la marca"
             className="grid h-8 w-8 place-items-center rounded-full text-cream/60 transition-colors hover:bg-cream/10 hover:text-cream"
           >
             <X className="h-4 w-4" />

@@ -32,18 +32,21 @@ export function TuDia({ d }: { d: DatosInicio }) {
 
 /* ───────────── Lo tuyo hoy ───────────── */
 
+/** Abre un aviso (la presentación, Basecamp o la card del Board) y lo marca como leído. */
+export function abrirGrupo(g: Grupo, push: (url: string) => void) {
+  marcarLeidas(g.idsNoLeidas);
+  const p = g.principal;
+  if (p.enlace?.startsWith("/")) push(p.enlace);
+  else if (p.app_url && p.origen === "basecamp") window.open(p.app_url, "_blank", "noopener,noreferrer");
+  else if (p.tarea_id != null) push(`/board?tarea=${p.tarea_id}`);
+}
+
 function LoTuyo({ d }: { d: DatosInicio }) {
   const router = useRouter();
   const tareas = d.misTareas.slice(0, 6);
   const menciones = d.avisos.grupos.filter((g) => g.noLeidas > 0 && (g.menciones > 0 || g.nivel === "ahora")).slice(0, 3);
 
-  const abrirAviso = (g: Grupo) => {
-    marcarLeidas(g.idsNoLeidas);
-    const p = g.principal;
-    if (p.enlace?.startsWith("/")) router.push(p.enlace);
-    else if (p.app_url && p.origen === "basecamp") window.open(p.app_url, "_blank", "noopener,noreferrer");
-    else if (p.tarea_id != null) router.push(`/board?tarea=${p.tarea_id}`);
-  };
+  const abrirAviso = (g: Grupo) => abrirGrupo(g, router.push);
 
   const cargando = !d.flujo.loaded || !d.equipo.loaded;
   const sinBoard = d.equipo.sinMigracion || d.flujo.sinMigracion;

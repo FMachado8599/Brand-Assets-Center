@@ -15,7 +15,7 @@ import { equipoRepo } from "@/lib/board/equipo";
 import { cumpleDe } from "@/lib/cumple";
 import { fotoElegida, fueraDeOficina, nombreDe } from "@/lib/perfil";
 import { abrirPerfil } from "./abrir";
-import { AcentoEditor, EstadoEditor, FotoEditor, NombreEditor, PortadaEditor, RedesEditor } from "./Editores";
+import { AcentoEditor, EstadoEditor, FotoEditor, NombreEditor, PortadaEditable, PortadaEditor, RedesEditor } from "./Editores";
 import { ContrasenaEditor } from "./Contrasena";
 import { FechasEditor } from "./Fechas";
 import { SlackPrefs } from "./SlackPrefs";
@@ -35,6 +35,12 @@ export function PerfilShell() {
   const equipo = useEquipo();
   const { clients } = useClients();
   const [marcas, setMarcas] = useState(false);
+  // Una imagen nueva de portada: se encuadra arriba, en la portada misma.
+  const [portadaNueva, setPortadaNueva] = useState<File | null>(null);
+  const elegirPortada = (f: File) => {
+    setPortadaNueva(f);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   useEffect(() => {
     document.title = "Tu perfil · Herramientas";
@@ -121,7 +127,9 @@ export function PerfilShell() {
 
         {/* Arriba: cómo te ven */}
         <header className="overflow-hidden rounded-[1.75rem] border border-foreground/[0.06] bg-card shadow-[0_1px_2px_hsl(40_30%_20%/0.04),0_18px_40px_-28px_hsl(40_45%_20%/0.3)]">
-          <Portada perfil={perfil} />
+          <PortadaEditable perfil={perfil} guardar={guardar} disabled={bloqueado} archivo={portadaNueva} setArchivo={setPortadaNueva}>
+            <Portada perfil={perfil} />
+          </PortadaEditable>
           {/* En el celular la portada es finita: la foto va debajo, sin taparle el logo. */}
           <div className="flex flex-col gap-4 px-5 pb-6 pt-4 sm:flex-row sm:items-end sm:gap-6 sm:px-8 sm:pt-0">
             <FotoPerfil nombre={nombre} url={foto} acento={acento} fuera={Boolean(fuera)} size={116} className="sm:-mt-14" />
@@ -149,16 +157,20 @@ export function PerfilShell() {
           </div>
         </header>
 
-        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        {/* Estado y foto, lado a lado y del mismo alto. */}
+        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Section title="Estado" hint="Lo ve todo el estudio: en tu perfil, en Status y en el organigrama.">
             <EstadoEditor key={perfil.id} perfil={perfil} guardar={guardar} disabled={bloqueado} />
           </Section>
+          <Section title="Foto" hint="Elegí de dónde sale, o soltá una imagen acá.">
+            <FotoEditor perfil={perfil} nombre={nombre} google={google} basecamp={yo?.avatar_bc ?? null} guardar={guardar} disabled={bloqueado} />
+          </Section>
+        </div>
 
+        {/* El resto, en dos columnas que no se estiran (cada bloque mide lo suyo). */}
+        <div className="mt-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
           <div className="grid min-w-0 grid-cols-1 content-start gap-4">
-            <Section title="Foto">
-              <FotoEditor perfil={perfil} nombre={nombre} google={google} basecamp={yo?.avatar_bc ?? null} guardar={guardar} disabled={bloqueado} />
-            </Section>
-            <Section title="Nombre y color">
+            <Section title="Nombre, color y portada">
               <div className="space-y-5">
                 <NombreEditor key={perfil.id} perfil={perfil} guardar={guardar} disabled={bloqueado} />
                 <div className="space-y-2">
@@ -168,10 +180,15 @@ export function PerfilShell() {
                 </div>
                 <div className="space-y-2">
                   <p className="eyebrow">Portada</p>
-                  <PortadaEditor perfil={perfil} guardar={guardar} disabled={bloqueado} />
+                  <PortadaEditor perfil={perfil} guardar={guardar} disabled={bloqueado} onArchivo={elegirPortada} />
                 </div>
               </div>
             </Section>
+            <Section title="Tus redes" hint="Si te animás: el link o tu usuario. Las ve el estudio en tu perfil.">
+              <RedesEditor perfil={perfil} guardar={guardar} disabled={bloqueado} />
+            </Section>
+          </div>
+          <div className="grid min-w-0 grid-cols-1 content-start gap-4">
             <Section title="Fechas para festejar" hint="Las ve el estudio: en tu perfil, en el Inicio y en el Calendario, para saludarte.">
               <FechasEditor
                 perfil={perfil}
@@ -189,9 +206,6 @@ export function PerfilShell() {
                       : null
                 }
               />
-            </Section>
-            <Section title="Tus redes" hint="Si te animás: el link o tu usuario. Las ve el estudio en tu perfil.">
-              <RedesEditor perfil={perfil} guardar={guardar} disabled={bloqueado} />
             </Section>
             {yo && (
               <Section title="Avisos por Slack" hint="Lo que te llega por privado. Lo que sea de una marca va a su canal.">

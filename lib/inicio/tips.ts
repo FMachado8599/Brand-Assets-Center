@@ -17,7 +17,7 @@ export const TIPS: Tip[] = [
   { texto: "En el Board, arrastrar una tarjeta dentro de su columna cambia la prioridad; a otra columna, la etapa.", href: "/board", accion: "Ir al Board" },
   { texto: "El modo noche se prende desde tu foto, arriba a la derecha, y te sigue a cualquier computadora.", href: "/perfil", accion: "Ver tu perfil" },
   { texto: "Si soltás un archivo en el Inicio, te pregunta qué hacer: convertirlo, comprimirlo, quitarle el fondo o verlo en Ads.", href: "/", accion: "Probalo acá" },
-  { texto: "Con el modo marca elegís una marca en el Inicio y Redacción, Tarjetas, Ads y Presentaciones arrancan con ella.", href: "/", accion: "Elegir una marca" },
+  { texto: "Fijá una marca con el pin 📌 de su card en el Inicio y Redacción, Tarjetas, Ads y Presentaciones arrancan con ella.", href: "/#marcas", accion: "Fijar una marca" },
   { texto: "La ficha de cada cliente tiene sus logos en todos los formatos: se bajan de a uno o todos juntos en un .zip.", href: "/clientes", accion: "Ir a Clientes" },
   { texto: "En Rest el ranking arranca de cero cada lunes: siempre hay revancha.", href: "/rest", accion: "Ir a Rest" },
 ];

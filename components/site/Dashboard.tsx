@@ -25,9 +25,9 @@ import { cn } from "@/lib/utils";
 
 
 /**
- * Inicio con sesión del estudio: un panel de cada uno. Arriba el saludo (y la marca en foco); después
- * tus marcas, tu día, tus herramientas (por cuánto las usás), lo que dejaste a medias, el estudio y un
- * respiro. Se acomoda: cada sección se puede esconder y las herramientas y las marcas se mueven.
+ * Inicio con sesión del estudio: un panel de cada uno. Arriba el saludo, la marca en foco y el resumen
+ * del día; justo abajo lo que dejaste a medias; después tus marcas, tu día, tus herramientas (por cuánto
+ * las usás), el estudio y un respiro. Se acomoda: cada sección se puede esconder y las herramientas y las marcas se mueven.
  * La presentación (app/page.tsx) es para quien llega sin sesión.
  */
 export function Dashboard({ name }: { name: string | null }) {
@@ -137,10 +137,10 @@ function Panel({ nombreServidor, acomodando, setAcomodando }: { nombreServidor: 
         )}
 
         <div className="mt-8 space-y-10">
+          <Seguir d={d} />
           <TusMarcas d={d} />
           <TuDia d={d} />
           <Herramientas d={d} />
-          <Seguir d={d} />
           <Estudio d={d} />
           <Recreo d={d} />
         </div>

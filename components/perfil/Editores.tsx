@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Loader2, Pipette, Plane, Smile, Trash2, Upload, X } from "lucide-react";
+import { Check, ImagePlus, Loader2, Pipette, Plane, Smile, Trash2, Upload, X } from "lucide-react";
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -20,6 +20,7 @@ import {
   hoyISO,
   linkDeRed,
   recortarFoto,
+  recortarPortada,
   REDES_PERFIL,
   textoDeRed,
   textoVence,
@@ -124,7 +125,7 @@ export function EstadoEditor({ perfil, guardar, disabled }: { perfil: Perfil; gu
   const venceValor = !perfil.estado_vence ? "nunca" : "";
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <div className="flex items-center gap-2">
         <Popover>
           <PopoverTrigger asChild>
@@ -183,7 +184,7 @@ export function EstadoEditor({ perfil, guardar, disabled }: { perfil: Perfil; gu
         )}
       </div>
 
-      <div className="flex flex-wrap gap-1.5">
+      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5 no-scrollbar sm:flex-wrap">
         {ESTADOS_RAPIDOS.map((r) => {
           const activo = emoji === r.emoji && texto === r.texto;
           return (
@@ -193,7 +194,7 @@ export function EstadoEditor({ perfil, guardar, disabled }: { perfil: Perfil; gu
               disabled={disabled}
               onClick={() => rapido(r)}
               className={cn(
-                "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors disabled:opacity-50",
+                "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors disabled:opacity-50",
                 activo ? "border-foreground bg-foreground text-background" : "bg-card hover:border-foreground/30"
               )}
             >
@@ -228,33 +229,21 @@ export function EstadoEditor({ perfil, guardar, disabled }: { perfil: Perfil; gu
         </div>
       )}
 
-      <div className={cn("rounded-2xl border p-4 transition-colors", fueraAbierto ? "border-amber-300 bg-amber-50 dark:border-amber-400/40 dark:bg-amber-400/10" : "bg-card")}>
-        <div className="flex items-center gap-3">
-          <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-full", fueraAbierto ? "bg-amber-400 text-amber-950" : "bg-secondary text-muted-foreground")}>
-            <Plane className="h-4 w-4" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium">Fuera de oficina</p>
-            <p className="text-xs text-muted-foreground">
-              {fuera
-                ? `Hasta el ${fechaCorta(fuera)} inclusive. Tus compañeros lo ven en Status, antes de pasarte una tarea.`
-                : "Vacaciones, licencia, un viaje: tus compañeros lo ven en Status, al lado de tu nombre."}
-            </p>
-          </div>
-          <Switch
-            checked={fueraAbierto}
-            disabled={disabled}
-            aria-label="Fuera de oficina"
-            onCheckedChange={(on) => {
-              setFueraAbierto(on);
-              if (on) abrirCalendario();
-              else if (perfil.fuera_hasta) guardar({ fuera_hasta: null }, "Volviste a la oficina");
-            }}
-          />
-        </div>
+      <div
+        className={cn(
+          "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border px-3 py-2 transition-colors",
+          fueraAbierto ? "border-amber-300 bg-amber-50 dark:border-amber-400/40 dark:bg-amber-400/10" : "bg-card"
+        )}
+      >
+        <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-full", fueraAbierto ? "bg-amber-400 text-amber-950" : "bg-secondary text-muted-foreground")}>
+          <Plane className="h-4 w-4" />
+        </span>
+        <Hint label="Vacaciones, licencia, un viaje: tus compañeros lo ven en Status, al lado de tu nombre, antes de pasarte una tarea.">
+          <span className="text-sm font-medium">Fuera de oficina</span>
+        </Hint>
         {fueraAbierto && (
-          <label className="mt-3 flex flex-wrap items-center gap-2 pl-12 text-[13px]">
-            <span className="text-muted-foreground">Hasta el</span>
+          <label className="flex items-center gap-1.5 text-[13px]">
+            <span className="text-muted-foreground">hasta el</span>
             <input
               ref={fecha}
               type="date"
@@ -262,14 +251,56 @@ export function EstadoEditor({ perfil, guardar, disabled }: { perfil: Perfil; gu
               value={fuera ?? ""}
               disabled={disabled}
               onChange={(e) => e.target.value && guardar({ fuera_hasta: e.target.value }, `Fuera de oficina hasta el ${fechaCorta(e.target.value)}`)}
-              className="h-9 rounded-full border bg-card px-3 text-[13px] outline-none focus:border-foreground/40"
+              className="h-8 rounded-full border bg-card px-2.5 text-[13px] outline-none focus:border-foreground/40"
             />
-            {!fuera && <span className="text-xs text-amber-800 dark:text-amber-300">Elegí el día para que se vea.</span>}
           </label>
         )}
+        <Switch
+          className="ml-auto"
+          checked={fueraAbierto}
+          disabled={disabled}
+          aria-label="Fuera de oficina"
+          onCheckedChange={(on) => {
+            setFueraAbierto(on);
+            if (on) abrirCalendario();
+            else if (perfil.fuera_hasta) guardar({ fuera_hasta: null }, "Volviste a la oficina");
+          }}
+        />
+        {fueraAbierto && !fuera && <span className="w-full pl-11 text-xs text-amber-800 dark:text-amber-300">Elegí el día para que se vea.</span>}
       </div>
     </div>
   );
+}
+
+/* ───────────── Arrastrar y soltar una imagen ───────────── */
+
+/** Los handlers para soltar una imagen sobre un bloque (con el aviso mientras se arrastra encima). */
+function soltarImagen({ disabled, setEncima, alSoltar }: { disabled?: boolean; setEncima: (v: boolean) => void; alSoltar: (f: File) => void }) {
+  const conArchivo = (e: React.DragEvent) => Array.from(e.dataTransfer.types).includes("Files");
+  return {
+    onDragEnter: (e: React.DragEvent) => {
+      if (disabled || !conArchivo(e)) return;
+      e.preventDefault();
+      setEncima(true);
+    },
+    onDragOver: (e: React.DragEvent) => {
+      if (disabled || !conArchivo(e)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+    },
+    onDragLeave: (e: React.DragEvent) => {
+      // Solo al salir del bloque, no al pasar entre sus hijos.
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setEncima(false);
+    },
+    onDrop: (e: React.DragEvent) => {
+      if (disabled || !conArchivo(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setEncima(false);
+      const file = Array.from(e.dataTransfer.files).find((f) => f.type.startsWith("image/")) ?? e.dataTransfer.files[0];
+      if (file) alSoltar(file);
+    },
+  };
 }
 
 /* ───────────── Foto ───────────── */
@@ -294,6 +325,7 @@ export function FotoEditor({
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [subiendo, setSubiendo] = useState(false);
+  const [encima, setEncima] = useState(false);
   const subida = perfil.foto_path ? urlFotoSubida(perfil.foto_path) : null;
 
   const subir = async (file: File) => {
@@ -331,11 +363,21 @@ export function FotoEditor({
   const opciones: { origen: FotoOrigen; label: string; url: string | null; vacio: string }[] = [
     { origen: "google", label: "Google", url: google, vacio: "Sin foto en Google" },
     { origen: "basecamp", label: "Basecamp", url: basecamp, vacio: "Sin foto en Basecamp" },
-    { origen: "subida", label: "Subida", url: subida, vacio: "Subí una" },
+    { origen: "subida", label: "Subida", url: subida, vacio: "Subí una o soltala acá" },
   ];
 
+  // Una imagen soltada en cualquier parte del bloque se sube (y queda como tu foto).
+  const arrastre = soltarImagen({ disabled: disabled || subiendo, setEncima, alSoltar: subir });
+
   return (
-    <div className="space-y-3">
+    <div {...arrastre} className="relative space-y-3">
+      {encima && (
+        <div className="pointer-events-none absolute -inset-2 z-10 grid place-items-center rounded-2xl border-2 border-dashed border-foreground/40 bg-background/85 text-sm font-medium backdrop-blur-[2px]">
+          <span className="flex items-center gap-2">
+            <Upload className="h-4 w-4" /> Soltala para usarla de foto
+          </span>
+        </div>
+      )}
       <div className="grid grid-cols-3 gap-2">
         {opciones.map((o) => {
           const activa = perfil.foto_origen === o.origen;
@@ -397,7 +439,7 @@ export function FotoEditor({
       />
       <p className="text-xs text-muted-foreground">
         {perfil.foto_origen
-          ? "Es la que se ve en toda la app: tu cuenta, tu perfil y Status."
+          ? "Es la que se ve en toda la app: tu cuenta, tu perfil y Status. Para subir otra, soltala acá."
           : "Todavía no elegiste: tu cuenta muestra la de Google y Status, la de Basecamp. Elegí una y se ve igual en todos lados."}
       </p>
     </div>
@@ -493,34 +535,289 @@ export function AcentoEditor({ perfil, guardar, disabled }: { perfil: Perfil; gu
 
 /* ───────────── Portada ───────────── */
 
-/** La portada: la del estudio (por defecto) o un degradé con tu color. */
-export function PortadaEditor({ perfil, guardar, disabled }: { perfil: Perfil; guardar: Guardar; disabled?: boolean }) {
-  const actual = perfil.portada === "color" && perfil.acento ? "color" : "estudio";
+const MAX_PORTADA = 20 * 1024 * 1024;
+
+/** Revisa que sirva para portada; si no, avisa y devuelve false. */
+function sirvePortada(file: File) {
+  if (!file.type.startsWith("image/")) {
+    toast("Tiene que ser una imagen (JPG, PNG o WEBP)", "error");
+    return false;
+  }
+  if (file.size > MAX_PORTADA) {
+    toast("La imagen pesa más de 20 MB", "error");
+    return false;
+  }
+  return true;
+}
+
+/**
+ * La portada: la del estudio (por defecto), un degradé con tu color o una imagen tuya. La imagen se
+ * sube y se encuadra arriba, en la portada misma (PortadaEditable): `onArchivo` se la pasa.
+ */
+export function PortadaEditor({
+  perfil,
+  guardar,
+  disabled,
+  onArchivo,
+}: {
+  perfil: Perfil;
+  guardar: Guardar;
+  disabled?: boolean;
+  onArchivo: (f: File) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const actual = perfil.portada === "imagen" && perfil.portada_path ? "imagen" : perfil.portada === "color" && perfil.acento ? "color" : "estudio";
   const opciones = [
     { value: "estudio", label: "La del estudio" },
     { value: "color", label: "Tu color" },
+    { value: "imagen", label: "Tu imagen" },
   ] as const;
+  const elegir = (v: (typeof opciones)[number]["value"]) => {
+    if (v === "imagen" && !perfil.portada_path) return input.current?.click();
+    guardar({ portada: v });
+  };
+  const borrarImagen = async () => {
+    const path = perfil.portada_path;
+    const ok = await guardar({ portada: actual === "imagen" ? null : perfil.portada, portada_path: null }, "Imagen de portada borrada");
+    if (ok) borrarFoto(path);
+  };
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <div role="radiogroup" aria-label="Portada" className="flex rounded-full border bg-card p-0.5">
-        {opciones.map((o) => (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <div role="radiogroup" aria-label="Portada" className="flex rounded-full border bg-card p-0.5">
+          {opciones.map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              role="radio"
+              aria-checked={actual === o.value}
+              disabled={disabled || (o.value === "color" && !perfil.acento)}
+              onClick={() => elegir(o.value)}
+              className={cn(
+                "h-8 rounded-full px-3 text-[13px] font-medium transition-colors disabled:opacity-40",
+                actual === o.value ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+        <Hint label={perfil.portada_path ? "Subir otra imagen" : "Subir una imagen"}>
           <button
-            key={o.value}
             type="button"
-            role="radio"
-            aria-checked={actual === o.value}
-            disabled={disabled || (o.value === "color" && !perfil.acento)}
-            onClick={() => guardar({ portada: o.value })}
+            disabled={disabled}
+            onClick={() => input.current?.click()}
+            aria-label="Subir una imagen de portada"
+            className="grid h-9 w-9 place-items-center rounded-full border bg-card text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground disabled:opacity-50"
+          >
+            <Upload className="h-4 w-4" />
+          </button>
+        </Hint>
+        {perfil.portada_path && (
+          <Hint label="Borrar la imagen de portada">
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={borrarImagen}
+              aria-label="Borrar la imagen de portada"
+              className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-destructive disabled:opacity-50"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </Hint>
+        )}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {!perfil.acento && actual !== "color" ? "Elegí un color para usarlo de portada. " : ""}
+        También podés soltar una imagen arriba, en tu portada, y encuadrarla ahí.
+      </p>
+      <input
+        ref={input}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file && sirvePortada(file)) onArchivo(file);
+        }}
+      />
+    </div>
+  );
+}
+
+/**
+ * La portada de arriba de tu perfil, editable: un botón (o soltar una imagen encima) para cambiarla.
+ * Con una imagen nueva, se encuadra arrastrándola ahí mismo y se guarda ya recortada.
+ */
+export function PortadaEditable({
+  perfil,
+  guardar,
+  disabled,
+  archivo,
+  setArchivo,
+  children,
+}: {
+  perfil: Perfil;
+  guardar: Guardar;
+  disabled?: boolean;
+  archivo: File | null;
+  setArchivo: (f: File | null) => void;
+  /** La portada de siempre (la pieza Portada). */
+  children: React.ReactNode;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const caja = useRef<HTMLDivElement>(null);
+  const [encima, setEncima] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [pos, setPos] = useState({ x: 50, y: 50 });
+  const [medida, setMedida] = useState<{ w: number; h: number } | null>(null);
+  const arrastre = useRef<{ x0: number; y0: number; px: number; py: number } | null>(null);
+  const [previa, setPrevia] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!archivo) {
+      setPrevia(null);
+      return;
+    }
+    const url = URL.createObjectURL(archivo);
+    setPrevia(url);
+    setPos({ x: 50, y: 50 });
+    setMedida(null);
+    return () => URL.revokeObjectURL(url);
+  }, [archivo]);
+
+  const soltar = soltarImagen({
+    disabled: disabled || guardando,
+    setEncima,
+    alSoltar: (f) => sirvePortada(f) && setArchivo(f),
+  });
+
+  /** Cuánto sobra de la imagen (en px de pantalla) para moverla, en cada eje. */
+  const sobra = () => {
+    const r = caja.current?.getBoundingClientRect();
+    if (!r || !medida) return { x: 0, y: 0 };
+    const esc = Math.max(r.width / medida.w, r.height / medida.h);
+    return { x: medida.w * esc - r.width, y: medida.h * esc - r.height };
+  };
+  const limitar = (v: number) => Math.max(0, Math.min(100, v));
+
+  const guardarPortada = async () => {
+    if (!archivo) return;
+    setGuardando(true);
+    try {
+      const blob = await recortarPortada(archivo, pos.x, pos.y);
+      const { path } = await subirFoto(blob, "portada-");
+      const anterior = perfil.portada_path;
+      const ok = await guardar({ portada: "imagen", portada_path: path }, "Portada nueva");
+      borrarFoto(ok ? anterior : path);
+      if (ok) setArchivo(null);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "No se pudo subir la portada", "error");
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const boton = "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold shadow-sm transition-colors disabled:opacity-60";
+
+  return (
+    <div {...soltar} className="group/portada relative">
+      {previa ? (
+        <div
+          ref={caja}
+          role="slider"
+          tabIndex={0}
+          aria-label="Encuadre de la portada: arrastrá la imagen o usá las flechas"
+          aria-valuenow={Math.round(pos.y)}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            arrastre.current = { x0: e.clientX, y0: e.clientY, px: pos.x, py: pos.y };
+          }}
+          onPointerMove={(e) => {
+            const a = arrastre.current;
+            if (!a) return;
+            const s = sobra();
+            setPos({
+              x: s.x > 0 ? limitar(a.px - ((e.clientX - a.x0) / s.x) * 100) : 50,
+              y: s.y > 0 ? limitar(a.py - ((e.clientY - a.y0) / s.y) * 100) : 50,
+            });
+          }}
+          onPointerUp={() => (arrastre.current = null)}
+          onPointerCancel={() => (arrastre.current = null)}
+          onKeyDown={(e) => {
+            const paso = e.shiftKey ? 10 : 3;
+            if (e.key === "ArrowUp") setPos((p) => ({ ...p, y: limitar(p.y - paso) }));
+            else if (e.key === "ArrowDown") setPos((p) => ({ ...p, y: limitar(p.y + paso) }));
+            else if (e.key === "ArrowLeft") setPos((p) => ({ ...p, x: limitar(p.x - paso) }));
+            else if (e.key === "ArrowRight") setPos((p) => ({ ...p, x: limitar(p.x + paso) }));
+            else if (e.key === "Enter") guardarPortada();
+            else if (e.key === "Escape") setArchivo(null);
+            else return;
+            e.preventDefault();
+          }}
+          className="aspect-[1128/191] w-full cursor-move touch-none overflow-hidden bg-secondary outline-none"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={previa}
+            alt=""
+            draggable={false}
+            onLoad={(e) => setMedida({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
+            className="pointer-events-none h-full w-full select-none object-cover"
+            style={{ objectPosition: `${pos.x}% ${pos.y}%` }}
+          />
+        </div>
+      ) : (
+        children
+      )}
+
+      {previa ? (
+        <div className="absolute bottom-2 right-2 flex flex-wrap items-center justify-end gap-1.5 sm:bottom-3 sm:right-3">
+          <span className="hidden rounded-full bg-ink/70 px-3 py-1.5 text-[12px] font-medium text-cream backdrop-blur sm:inline">Arrastrá para encuadrar</span>
+          <button type="button" onClick={() => setArchivo(null)} disabled={guardando} className={cn(boton, "bg-card text-foreground hover:bg-secondary")}>
+            Cancelar
+          </button>
+          <button type="button" onClick={guardarPortada} disabled={guardando} className={cn(boton, "bg-foreground text-background hover:bg-foreground/90")}>
+            {guardando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />} Guardar portada
+          </button>
+        </div>
+      ) : (
+        !disabled && (
+          <button
+            type="button"
+            onClick={() => input.current?.click()}
             className={cn(
-              "h-8 rounded-full px-3 text-[13px] font-medium transition-colors disabled:opacity-40",
-              actual === o.value ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
+              boton,
+              "absolute right-2 top-2 bg-ink/65 text-cream backdrop-blur hover:bg-ink/80 sm:right-3 sm:top-3",
+              "opacity-100 sm:opacity-0 sm:focus-visible:opacity-100 sm:group-hover/portada:opacity-100"
             )}
           >
-            {o.label}
+            <ImagePlus className="h-3.5 w-3.5" /> Cambiar portada
           </button>
-        ))}
-      </div>
-      {!perfil.acento && <span className="text-xs text-muted-foreground">Elegí un color para usarlo de portada.</span>}
+        )
+      )}
+
+      {encima && (
+        <div className="pointer-events-none absolute inset-0 grid place-items-center border-2 border-dashed border-foreground/50 bg-background/75 text-sm font-medium backdrop-blur-[2px]">
+          <span className="flex items-center gap-2">
+            <ImagePlus className="h-4 w-4" /> Soltala para tu portada
+          </span>
+        </div>
+      )}
+      <input
+        ref={input}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file && sirvePortada(file)) setArchivo(file);
+        }}
+      />
     </div>
   );
 }

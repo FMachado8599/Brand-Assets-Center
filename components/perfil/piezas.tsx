@@ -5,7 +5,7 @@ import { Plane } from "lucide-react";
 import { SocialIcon } from "@/components/clients/SocialIcon";
 import { Hint } from "@/components/ui/tooltip";
 import { initials } from "@/lib/clients/color";
-import { conAlfa, estadoVigente, fueraDeOficina, REDES_PERFIL, textoDeRed, textoFuera, type Perfil, type RedPerfil, type Redes } from "@/lib/perfil";
+import { conAlfa, estadoVigente, fueraDeOficina, REDES_PERFIL, textoDeRed, textoFuera, urlFotoSubida, type Perfil, type RedPerfil, type Redes } from "@/lib/perfil";
 import { cn } from "@/lib/utils";
 import portadaEstudio from "./portada.webp";
 
@@ -13,11 +13,20 @@ import portadaEstudio from "./portada.webp";
 const FONDO_PORTADA = "#E5E5DD";
 
 /**
- * La portada de un perfil: la del estudio (por defecto) o, si eligió "Tu color", un degradé con su
- * acento. La imagen se ve entera (es ancha y tiene texto: recortarla lo cortaría).
+ * La portada de un perfil: la del estudio (por defecto), un degradé con su acento ("Tu color") o una
+ * imagen que subió (ya recortada a esta proporción). La del estudio se ve entera (es ancha y tiene
+ * texto: recortarla lo cortaría).
  */
 export function Portada({ perfil, className }: { perfil: Perfil | null | undefined; className?: string }) {
   const acento = perfil?.acento;
+  if (perfil?.portada === "imagen" && perfil.portada_path) {
+    return (
+      <div aria-hidden className={cn("aspect-[1128/191] w-full overflow-hidden bg-secondary", className)}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={urlFotoSubida(perfil.portada_path)} alt="" className="h-full w-full object-cover" />
+      </div>
+    );
+  }
   if (perfil?.portada === "color" && acento) {
     return (
       <div

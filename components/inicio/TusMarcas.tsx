@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState, type DragEvent } from "react";
+import { useEffect, useMemo, useState, type DragEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, Check, Copy, Crosshair, Download, GripVertical, PenLine, Pin, Plus, Search, SquareKanban, X } from "lucide-react";
+import { ArrowUpRight, Check, Copy, Download, GripVertical, PenLine, Pin, Plus, Search, SquareKanban, X } from "lucide-react";
 import { ClientMark } from "@/components/clients/ClientMark";
 import { SocialIcon } from "@/components/clients/SocialIcon";
 import { abrirPerfil } from "@/components/perfil/abrir";
@@ -29,7 +29,9 @@ import type { DatosInicio, MiMarca } from "./useInicio";
 
 /**
  * Tus marcas: las que te designaron en el Board y las que sumaste. La de más movimiento va grande
- * ("en foco"); cada una con sus colores, sus acciones rápidas, su gente y lo próximo que se viene.
+ * ("en foco"); cada una con sus colores (todos, abajo, y se copian al pasar), sus acciones rápidas, su
+ * gente y lo próximo que se viene. El pin de arriba a la derecha la fija: Redacción, Tarjetas, Ads y
+ * Presentaciones arrancan con esa marca.
  */
 export function TusMarcas({ d }: { d: DatosInicio }) {
   const { ajustes, cambiar, acomodando } = useAjustesInicio();
@@ -126,10 +128,6 @@ function useAcciones(m: MiMarca) {
   return {
     hex,
     activa,
-    copiarHex: async () => {
-      await copyPlain(hex);
-      toast(`${hex} copiado`);
-    },
     bajarLogo: logo.url
       ? async () => {
           await downloadLogoFile(logo.url!, logo.nombre);
@@ -138,19 +136,18 @@ function useAcciones(m: MiMarca) {
       : null,
     redaccion: () => router.push(`/redaccion?cliente=${b.id}`),
     board: () => router.push(`/board?marca=${b.id}`),
-    modoMarca: () => {
+    fijar: () => {
       setMarca(activa ? null : b.id);
-      toast(activa ? "Modo marca apagado" : `Modo marca: ${b.name}. Redacción, Tarjetas, Ads y Presentaciones arrancan con ella.`);
+      toast(activa ? `${b.name} ya no está fijada` : `📌 ${b.name} fijada: Redacción, Tarjetas, Ads y Presentaciones arrancan con ella.`);
     },
   };
 }
 
 const ICONO = "grid h-9 w-9 place-items-center rounded-full border border-foreground/[0.12] bg-card transition-colors hover:border-foreground/30 disabled:opacity-40";
 
-function Acciones({ m, grande = false }: { m: MiMarca; grande?: boolean }) {
+function Acciones({ m }: { m: MiMarca }) {
   const a = useAcciones(m);
   const botones = [
-    { label: `Copiar ${a.hex}`, icono: Copy, onClick: a.copiarHex },
     { label: a.bajarLogo ? "Bajar el logo" : "Sin logo cargado", icono: Download, onClick: a.bajarLogo ?? undefined, disabled: !a.bajarLogo },
     { label: "Escribir en Redacción", icono: PenLine, onClick: a.redaccion },
     { label: "Sus tareas en el Board", icono: SquareKanban, onClick: a.board },
@@ -167,42 +164,83 @@ function Acciones({ m, grande = false }: { m: MiMarca; grande?: boolean }) {
           </Hint>
         );
       })}
-      <Hint label={a.activa ? "Apagar el modo marca" : "Modo marca: toda la app arranca con esta marca"}>
-        <button
-          type="button"
-          onClick={a.modoMarca}
-          className={cn(
-            "inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-medium transition-colors",
-            a.activa ? "border-transparent bg-primary text-primary-foreground" : "border-foreground/[0.12] bg-card hover:border-foreground/30",
-            !grande && "px-2.5"
-          )}
-        >
-          {a.activa ? <Check className="h-4 w-4" /> : <Crosshair className="h-4 w-4" />}
-          {grande || a.activa ? (a.activa ? "Modo marca" : "Modo marca") : null}
-        </button>
-      </Hint>
     </div>
   );
 }
 
-function Colores({ m, max = 6 }: { m: MiMarca; max?: number }) {
-  const colores = coloresDe(m.brand).slice(0, max);
+/**
+ * El pin: fija la marca (lo que antes era el "modo marca"). `sobre`: el color de fondo, si va arriba
+ * de la franja de color de la marca grande.
+ */
+function Fijar({ m, sobre }: { m: MiMarca; sobre?: string }) {
+  const a = useAcciones(m);
+  const tinta = sobre ? inkOn(sobre) : null;
+  const label = a.activa ? `Desfijar ${m.brand.name}` : "Fijar: Redacción, Tarjetas, Ads y Presentaciones arrancan con esta marca";
   return (
-    <div className="flex items-center gap-1">
-      {colores.map((c) => (
-        <Hint key={c.hex} label={`${c.name ? `${c.name} · ` : ""}${c.hex} · copiar`}>
+    <Hint label={label}>
+      <button
+        type="button"
+        onClick={a.fijar}
+        aria-label={label}
+        aria-pressed={a.activa}
+        className={cn(
+          "grid h-9 w-9 shrink-0 place-items-center rounded-full transition-all",
+          !tinta && (a.activa ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground"),
+          tinta && "hover:scale-105"
+        )}
+        style={tinta ? (a.activa ? { background: tinta, color: sobre } : { background: `${tinta}1f`, color: tinta }) : undefined}
+      >
+        <Pin className={cn("h-4 w-4 transition-transform", a.activa ? "fill-current" : "rotate-45")} />
+      </button>
+    </Hint>
+  );
+}
+
+/**
+ * Todos los colores de la marca, en una franja al pie de la card (en el orden de su paleta: el
+ * principal primero). Al pasar por uno se abre y muestra el HEX; con un click se copia.
+ */
+function Colores({ m }: { m: MiMarca }) {
+  const colores = coloresDe(m.brand);
+  const [copiado, setCopiado] = useState<string | null>(null);
+  useEffect(() => {
+    if (!copiado) return;
+    const t = window.setTimeout(() => setCopiado(null), 1400);
+    return () => window.clearTimeout(t);
+  }, [copiado]);
+  if (!colores.length) return null;
+  return (
+    <div className="flex h-8 w-full shrink-0 overflow-hidden border-t border-foreground/[0.07]" role="list" aria-label={`Colores de ${m.brand.name}`}>
+      {colores.map((c) => {
+        const tinta = inkOn(c.hex);
+        const listo = copiado === c.hex;
+        return (
           <button
+            key={c.hex}
             type="button"
+            role="listitem"
             onClick={async () => {
               await copyPlain(c.hex);
+              setCopiado(c.hex);
               toast(`${c.hex} copiado`);
             }}
-            aria-label={`Copiar ${c.hex}`}
-            className="h-6 w-6 rounded-full ring-1 ring-inset ring-foreground/15 transition-transform hover:scale-110"
-            style={{ background: c.hex }}
-          />
-        </Hint>
-      ))}
+            title={c.name ? `${c.name} · ${c.hex}` : c.hex}
+            aria-label={`Copiar ${c.name ? `${c.name}, ` : ""}${c.hex}`}
+            className="group/color flex min-w-0 flex-1 items-center justify-center overflow-hidden whitespace-nowrap transition-[flex-grow] duration-300 ease-out hover:flex-[4] focus-visible:flex-[4] focus-visible:outline-none"
+            style={{ background: c.hex, color: tinta }}
+          >
+            <span
+              className={cn(
+                "flex items-center gap-1 text-[11px] font-semibold tracking-wide transition-opacity duration-200",
+                listo ? "opacity-100" : "opacity-0 group-hover/color:opacity-100 group-focus-visible/color:opacity-100"
+              )}
+            >
+              {listo ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+              {listo ? "Copiado" : c.hex}
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -281,14 +319,20 @@ function MarcaGrande({ m, motivo }: { m: MiMarca; motivo: string }) {
           <h3 className="mt-1 truncate font-display text-[2.6rem] leading-none tracking-[-0.02em]">{b.name}</h3>
           {m.sectores.length > 0 && <p className="mt-1 truncate text-[13px] opacity-75">Sos {m.sectores.join(" y ").toLowerCase()}</p>}
         </div>
-        <Link href={`/clientes/${b.id}`} aria-label={`La ficha de ${b.name}`} className="grid h-10 w-10 shrink-0 place-items-center rounded-full transition-transform hover:rotate-45" style={{ background: `${tinta}1f` }}>
-          <ArrowUpRight className="h-5 w-5" />
-        </Link>
+        <div className="flex shrink-0 items-center gap-1.5 self-start">
+          <Fijar m={m} sobre={hex} />
+          <Link href={`/clientes/${b.id}`} aria-label={`La ficha de ${b.name}`} className="grid h-9 w-9 shrink-0 place-items-center rounded-full transition-transform hover:rotate-45" style={{ background: `${tinta}1f` }}>
+            <ArrowUpRight className="h-5 w-5" />
+          </Link>
+        </div>
       </div>
       <div className="flex flex-1 flex-col gap-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Colores m={m} max={8} />
-          <Acciones m={m} grande />
+          <div className="flex flex-wrap items-center gap-2">
+            <Contadores m={m} />
+            <ProximaFecha m={m} />
+          </div>
+          <Acciones m={m} />
         </div>
         {m.tareas.length > 0 && (
           <ul className="divide-y divide-foreground/[0.07] rounded-xl border border-foreground/[0.07]">
@@ -306,17 +350,14 @@ function MarcaGrande({ m, motivo }: { m: MiMarca; motivo: string }) {
             ))}
           </ul>
         )}
-        <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <Contadores m={m} />
-            <ProximaFecha m={m} />
-          </div>
-          <div className="flex items-center gap-3">
+        {(m.companeros.length > 0 || (m.brand.socials ?? []).length > 0) && (
+          <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
             <Redes m={m} />
             <Gente m={m} />
           </div>
-        </div>
+        )}
       </div>
+      <Colores m={m} />
     </article>
   );
 }
@@ -342,44 +383,47 @@ function Redes({ m }: { m: MiMarca }) {
 function MarcaChica({ m, acomodando, onSacar }: { m: MiMarca; acomodando: boolean; onSacar: () => void }) {
   const b = m.brand;
   return (
-    <article className={cn(CAJA, "flex h-full flex-col gap-3 p-4", acomodando && "cursor-grab active:cursor-grabbing")}>
-      <div className="flex items-start gap-3">
-        {acomodando && <GripVertical className="mt-3 h-4 w-4 shrink-0 text-muted-foreground" />}
-        <Link href={`/clientes/${b.id}`} className="shrink-0">
-          <ClientMark brand={b} className="h-12 w-12 rounded-xl text-xs" pad="p-[14%]" />
-        </Link>
-        <div className="min-w-0 flex-1">
-          <Link href={`/clientes/${b.id}`} className="block truncate font-display text-[1.6rem] leading-tight hover:underline">
-            {b.name}
+    <article className={cn(CAJA, "flex h-full flex-col overflow-hidden", acomodando && "cursor-grab active:cursor-grabbing")}>
+      <div className="flex flex-1 flex-col gap-3 p-4 pb-3">
+        <div className="flex items-start gap-3">
+          {acomodando && <GripVertical className="mt-3 h-4 w-4 shrink-0 text-muted-foreground" />}
+          <Link href={`/clientes/${b.id}`} className="shrink-0">
+            <ClientMark brand={b} className="h-12 w-12 rounded-xl text-xs" pad="p-[14%]" />
           </Link>
-          <p className="truncate text-xs text-muted-foreground">
-            {m.fijada ? (
-              <span className="inline-flex items-center gap-1">
-                <Pin className="h-3 w-3" /> La sumaste vos
-              </span>
-            ) : (
-              m.sectores.join(" · ")
-            )}
-          </p>
+          <div className="min-w-0 flex-1">
+            <Link href={`/clientes/${b.id}`} className="block truncate font-display text-[1.6rem] leading-tight hover:underline">
+              {b.name}
+            </Link>
+            <p className="truncate text-xs text-muted-foreground">
+              {m.fijada ? (
+                <span className="inline-flex items-center gap-1">
+                  <Plus className="h-3 w-3" /> La sumaste vos
+                </span>
+              ) : (
+                m.sectores.join(" · ")
+              )}
+            </p>
+          </div>
+          {acomodando ? (
+            <Hint label="Sacarla del Inicio">
+              <button type="button" onClick={onSacar} aria-label={`Sacar ${b.name}`} className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground hover:bg-foreground/5">
+                <X className="h-4 w-4" />
+              </button>
+            </Hint>
+          ) : (
+            <Fijar m={m} />
+          )}
         </div>
-        {acomodando ? (
-          <Hint label="Sacarla del Inicio">
-            <button type="button" onClick={onSacar} aria-label={`Sacar ${b.name}`} className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground hover:bg-foreground/5">
-              <X className="h-4 w-4" />
-            </button>
-          </Hint>
-        ) : (
-          <Colores m={m} max={3} />
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <Contadores m={m} />
+          <ProximaFecha m={m} />
+        </div>
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
+          <Acciones m={m} />
+          <Gente m={m} max={3} />
+        </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Contadores m={m} />
-        <ProximaFecha m={m} />
-      </div>
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
-        <Acciones m={m} />
-        <Gente m={m} max={3} />
-      </div>
+      <Colores m={m} />
     </article>
   );
 }

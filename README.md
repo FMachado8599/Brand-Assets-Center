@@ -302,7 +302,7 @@ En **/perfil** (desde la cuenta, arriba a la derecha: tocá tu nombre) cada uno 
 - **Estado**: emoji + texto, o uno de los rápidos (En foco, En reunión, Almorzando, Desde casa, En rodaje, De licencia, De vacaciones). Se puede borrar solo: en 1 hora, en 4, a la noche, el viernes o nunca.
 - **Fuera de oficina hasta…** (inclusive): se ve en Status al lado de tu nombre, en el organigrama y, si tenés una tarea, en su detalle ("si no puede esperar, pasásela a otra persona").
 - **Color de acento**: el aro de tu foto y la píldora de tu puesto.
-- **Portada**: la del estudio (por defecto) o un degradé con tu color.
+- **Portada**: la del estudio (por defecto), un degradé con tu color o una imagen tuya: se sube (o se suelta arriba, sobre la portada) y se encuadra ahí mismo, arrastrándola.
 - **Fechas para festejar**: tu cumpleaños (día y mes, sin el año) y el día que entraste al estudio. El cumpleaños es uno solo para toda la app: lo ve el estudio en tu perfil y en el Calendario, ese día el Inicio te festeja y Slack les avisa a tus compañeros. Un admin también lo puede cargar desde Ajustes → Organización (ver "Cumpleaños"). El ingreso es para los aniversarios y la bienvenida (ver "Inicio").
 - **Tus redes** (si te animás): LinkedIn, Behance, Instagram y Facebook. Se pega el link o el usuario solo; se guarda el link completo y la base revisa que sea de esa red.
 - **En el estudio** (de Status): puesto, sector, hub o equipo, de quién dependés, tu gente a cargo y tus marcas **principales** y **secundarias**. Puesto, hub y jefes los carga un admin; tus marcas las elegís vos desde ahí, con **Principales y secundarias** (ver "Marcas principales y secundarias").
@@ -320,6 +320,7 @@ En Supabase → SQL Editor, correr `supabase/migracion-perfil.sql` (en el histor
 - Suma a `profiles` la foto elegida, el nombre para mostrar, el estado, "fuera de oficina hasta", el acento, la portada y las redes, y crea el bucket público `avatares` (cada uno sube y borra solo en su carpeta).
 - Todo el estudio lee los perfiles; cada uno edita solo el suyo. El mail, el nombre y la foto de Google no se pueden cambiar desde la app (el mail es lo que cruza el perfil con el equipo) y se actualizan solos en cada ingreso.
 - Sin la migración, la página se ve pero avisa que falta y no guarda nada.
+- La portada con imagen propia necesita además `supabase/migracion-perfil-portada.sql` (en el historial de migraciones: `feature_perfil_portada`), después de `migracion-perfil.sql`: suma `portada_path` y deja elegir "Tu imagen". Se puede repetir: no mueve datos.
 
 ---
 

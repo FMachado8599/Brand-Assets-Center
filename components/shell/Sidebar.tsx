@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import Link from "next/link";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ChevronDown, ChevronUp, Plus, Settings2, X } from "lucide-react";
@@ -24,8 +24,8 @@ const FADE = 44;
  * La lista de módulos: si no entra en el alto del panel, se scrollea (sin barra a la vista). Una flecha
  * abajo baja de a un módulo y, cuando ya se bajó, otra arriba sube. Al abrir, el módulo actual queda a la vista.
  */
-function ScrollingNav({ children }: { children: ReactNode }) {
-  const ref = useRef<HTMLElement>(null);
+function ScrollingNav({ children, navRef }: { children: ReactNode; navRef?: MutableRefObject<HTMLElement | null> }) {
+  const ref = useRef<HTMLElement | null>(null);
   const [edges, setEdges] = useState({ up: false, down: false });
 
   const measure = useCallback(() => {
@@ -70,7 +70,12 @@ function ScrollingNav({ children }: { children: ReactNode }) {
   const arrow = "pointer-events-auto grid h-8 w-8 place-items-center rounded-full bg-cream/10 text-cream/80 transition-colors hover:bg-cream/20 hover:text-cream";
   return (
     <div className="relative -mx-1 min-h-0 flex-1">
-      <nav ref={ref} onScroll={measure} className="no-scrollbar relative flex h-full flex-col gap-1 overflow-y-auto overscroll-contain px-1" aria-label="Módulos">
+      <nav
+        ref={(el) => {
+          ref.current = el;
+          if (navRef) navRef.current = el;
+        }}
+        onScroll={measure} className="no-scrollbar relative flex h-full flex-col gap-1 overflow-y-auto overscroll-contain px-1" aria-label="Módulos">
         {children}
       </nav>
       {/* Con el mouse; con el teclado, el foco ya trae a la vista cada módulo. */}
@@ -109,6 +114,21 @@ export function Sidebar({
   useEffect(() => {
     if (open) refrescarNoLeidos(yo);
   }, [open, yo]);
+
+  // Los ajustes (solo admins) van al final de la lista, cerrados: no compiten con las herramientas. Se
+  // abren desde su título o desde el engranaje de arriba, que además baja hasta ellos. Si estás en uno,
+  // arrancan abiertos.
+  const enAjustes = AJUSTES.includes(current);
+  const [ajustesAbiertos, setAjustesAbiertos] = useState(enAjustes);
+  useEffect(() => {
+    if (open) setAjustesAbiertos(enAjustes);
+  }, [open, enAjustes]);
+  const navRef = useRef<HTMLElement | null>(null);
+  const irAAjustes = () => {
+    setAjustesAbiertos(true);
+    // Después de que se abran: bajar hasta el final.
+    window.setTimeout(() => navRef.current?.scrollTo({ top: navRef.current.scrollHeight, behavior: "smooth" }), 60);
+  };
 
   const item = (m: AppModule) => {
     const active = m.href === current.href;
@@ -203,15 +223,32 @@ export function Sidebar({
               </DialogPrimitive.Description>
               <DialogPrimitive.Title className="mt-2 font-display text-[2rem] leading-none">Herramientas</DialogPrimitive.Title>
             </div>
-            <DialogPrimitive.Close
-              aria-label="Cerrar"
-              className="grid h-9 w-9 place-items-center rounded-full text-cream/60 transition-colors hover:bg-cream/10 hover:text-cream"
-            >
-              <X className="h-4 w-4" />
-            </DialogPrimitive.Close>
+            <div className="flex items-center gap-1">
+              {admin && (
+                <Hint label={`${AJUSTES_LABEL} (solo admins)`}>
+                  <button
+                    type="button"
+                    aria-label={`Ir a ${AJUSTES_LABEL}`}
+                    onClick={irAAjustes}
+                    className={cn(
+                      "grid h-9 w-9 place-items-center rounded-full transition-colors",
+                      enAjustes ? "bg-primary text-primary-foreground" : "text-cream/60 hover:bg-cream/10 hover:text-cream"
+                    )}
+                  >
+                    <Settings2 className="h-4 w-4" />
+                  </button>
+                </Hint>
+              )}
+              <DialogPrimitive.Close
+                aria-label="Cerrar"
+                className="grid h-9 w-9 place-items-center rounded-full text-cream/60 transition-colors hover:bg-cream/10 hover:text-cream"
+              >
+                <X className="h-4 w-4" />
+              </DialogPrimitive.Close>
+            </div>
           </div>
 
-          <ScrollingNav>
+          <ScrollingNav navRef={navRef}>
             {MODULES.filter((m) => !m.seccion).map(item)}
             {/* Por sección: Trabajo, Crear, Archivos, Librerías y Recreo. El título de Librerías lleva a
                 /library, que abre la última que usaste. */}
@@ -236,38 +273,51 @@ export function Sidebar({
               ),
               ...s.modulos.map(item),
             ])}
+            {/* Los ajustes del estudio (solo admins): no son una herramienta más, por eso van al final y
+                cerrados; abiertos, en amarillo. */}
+            {admin && (
+              <div key="ajustes" className="mt-3 border-t border-cream/10 pt-3">
+                <button
+                  type="button"
+                  onClick={() => (ajustesAbiertos ? setAjustesAbiertos(false) : irAAjustes())}
+                  aria-expanded={ajustesAbiertos}
+                  className={cn(
+                    "flex w-full items-center gap-2 rounded-2xl px-2 py-2 text-left transition-colors",
+                    ajustesAbiertos ? "bg-primary text-primary-foreground rounded-b-none" : "text-cream/55 hover:bg-cream/10 hover:text-cream"
+                  )}
+                >
+                  <Settings2 className="h-3.5 w-3.5" />
+                  <span className="site-label flex-1">{AJUSTES_LABEL} · solo admins</span>
+                  <ChevronDown className={cn("h-4 w-4 transition-transform", ajustesAbiertos && "rotate-180")} />
+                </button>
+                {ajustesAbiertos && (
+                  <div className="rounded-b-2xl bg-primary p-1.5 pt-0 text-primary-foreground duration-200 animate-in fade-in-0 slide-in-from-top-1">
+                    {AJUSTES.map((m) => {
+                      const active = m.href === current.href;
+                      return (
+                        <Link
+                          key={m.href}
+                          href={m.href}
+                          aria-current={active ? "page" : undefined}
+                          onClick={() => onOpenChange(false)}
+                          title={m.description}
+                          className={cn("flex items-center gap-2.5 rounded-xl px-1.5 py-1 transition-colors hover:bg-ink/10", active && "bg-ink/15")}
+                        >
+                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-ink/10">
+                            <m.icon className="h-4 w-4" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-sm font-semibold leading-tight">{m.label}</span>
+                            <span className="block truncate text-[11px] leading-tight text-primary-foreground/60">{m.description}</span>
+                          </span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </ScrollingNav>
-
-          {/* Los ajustes del estudio (solo admins): no son una herramienta más, por eso van aparte, abajo
-              de todo y en amarillo. */}
-          {admin && (
-            <nav aria-label={AJUSTES_LABEL} className="mt-2 shrink-0 rounded-2xl bg-primary p-1.5 text-primary-foreground">
-              <p className="site-label flex items-center gap-1.5 px-2 pb-1 pt-1 text-primary-foreground/60">
-                <Settings2 className="h-3.5 w-3.5" /> {AJUSTES_LABEL} · solo admins
-              </p>
-              {AJUSTES.map((m) => {
-                const active = m.href === current.href;
-                return (
-                  <Link
-                    key={m.href}
-                    href={m.href}
-                    aria-current={active ? "page" : undefined}
-                    onClick={() => onOpenChange(false)}
-                    title={m.description}
-                    className={cn("flex items-center gap-2.5 rounded-xl px-1.5 py-1 transition-colors hover:bg-ink/10", active && "bg-ink/15")}
-                  >
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-ink/10">
-                      <m.icon className="h-4 w-4" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold leading-tight">{m.label}</span>
-                      <span className="block truncate text-[11px] leading-tight text-primary-foreground/60">{m.description}</span>
-                    </span>
-                  </Link>
-                );
-              })}
-            </nav>
-          )}
 
           <div className="flex shrink-0 items-center justify-between px-2 pb-1 pt-3">
             <div className="flex items-center gap-3">

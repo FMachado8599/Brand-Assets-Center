@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
+  AtSign,
   Cloud,
   CloudDrizzle,
   CloudFog,
@@ -18,14 +20,17 @@ import {
   Sun,
 } from "lucide-react";
 import { ClientMark } from "@/components/clients/ClientMark";
+import { TONO } from "@/lib/board/flujo";
 import { inkOn } from "@/lib/clients/color";
 import { cuentasRegresivas, hoyISO } from "@/lib/inicio/fechas";
 import { colorPrincipal } from "@/lib/inicio/marcas";
 import { fechaLarga, saludoDe } from "@/lib/inicio/saludo";
+import { fechaCorta } from "@/lib/perfil";
 import { STUDIO } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { Confeti } from "./Confeti";
 import { BarraRapida } from "./Rapido";
+import { abrirGrupo } from "./TuDia";
 import { primerNombre, useAjustesInicio } from "./piezas";
 import type { DatosInicio } from "./useInicio";
 
@@ -189,49 +194,259 @@ function Clima({ viernes }: { viernes: boolean }) {
   );
 }
 
-/* ───────────── Resumen con IA ───────────── */
+/* ───────────── Resumen del día ───────────── */
 
-/** Lo que se le pasa a la IA: lo mismo que ya muestra el Inicio, en frases cortas. */
+type MiTareaInicio = DatosInicio["misTareas"][number];
+const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
+const nombreDePersona = (p: { nombre: string; perfil?: { nombre_visible?: string | null } | null }) =>
+  primerNombre(p.perfil?.nombre_visible || p.nombre);
+
+/** Lo que se le pasa a la IA: lo mismo que ya muestra el resumen, en frases cortas. */
 function hechosDe(d: DatosInicio) {
   const hechos: string[] = [];
   const nombreMarca = (id: string | null) => (id ? (d.marcaPorId.get(id)?.name ?? null) : null);
-  for (const m of d.misTareas.slice(0, 6)) {
+  for (const m of d.misTareas.slice(0, 8)) {
     const marca = nombreMarca(m.t.brand_id) ?? m.t.proyecto;
     const cuando = m.tono === "vencida" ? "vencida" : m.tono === "pronto" ? "vence hoy o mañana" : m.fecha ? `entrega ${m.fecha}` : "sin fecha";
     hechos.push(`${m.valida ? "Tenés que validar" : "Tarea tuya"}: «${m.t.titulo}» (${marca}), ${cuando}.`);
   }
-  if (d.misTareas.length > 6) hechos.push(`En total tenés ${d.misTareas.length} tareas abiertas.`);
+  if (d.misTareas.length > 8) hechos.push(`En total tenés ${d.misTareas.length} tareas abiertas.`);
   const menciones = d.avisos.grupos.filter((g) => g.noLeidas && g.menciones);
-  if (menciones.length) hechos.push(`Tenés ${menciones.length} ${menciones.length === 1 ? "mención" : "menciones"} sin leer en Basecamp.`);
+  if (menciones.length) hechos.push(`Tenés ${menciones.length} ${menciones.length === 1 ? "mención" : "menciones"} sin leer.`);
   for (const c of d.celebraciones.filter((x) => x.dias === 0)) {
-    const n = primerNombre(c.persona.perfil?.nombre_visible || c.persona.nombre);
+    const n = nombreDePersona(c.persona);
     if (c.tipo === "cumple") hechos.push(`Hoy cumple años ${n}.`);
     if (c.tipo === "aniversario") hechos.push(`Hoy ${n} cumple ${c.anios} ${c.anios === 1 ? "año" : "años"} en el estudio.`);
   }
-  for (const f of d.fuera.slice(0, 4)) hechos.push(`${primerNombre(f.persona.perfil?.nombre_visible || f.persona.nombre)} está fuera de oficina hasta el ${f.hasta}.`);
-  if (d.foco && d.foco.motivo !== "La marca del día") hechos.push(`La marca con más movimiento hoy es ${d.foco.marca.brand.name} (${d.foco.motivo}).`);
+  for (const f of d.fuera.slice(0, 4)) hechos.push(`${nombreDePersona(f.persona)} está fuera de oficina hasta el ${f.hasta}.`);
   return hechos;
 }
 
+/** Las tareas, en grupos de lo más urgente a lo menos. */
+function gruposDeTareas(d: DatosInicio) {
+  const de = (f: (m: MiTareaInicio) => boolean) => d.misTareas.filter(f);
+  return [
+    { clave: "vencida", texto: (n: number) => plural(n, "vencida", "vencidas"), color: TONO.vencida.fg, tareas: de((m) => !m.valida && m.tono === "vencida") },
+    { clave: "pronto", texto: (n: number) => `${plural(n, "vence", "vencen")} hoy o mañana`, color: TONO.pronto.fg, tareas: de((m) => !m.valida && m.tono === "pronto") },
+    { clave: "validar", texto: (n: number) => plural(n, "para validar", "para validar"), color: TONO.esperando.fg, tareas: de((m) => m.valida) },
+    {
+      clave: "resto",
+      texto: (n: number) => plural(n, "en curso o por empezar", "en curso o por empezar"),
+      color: TONO.curso.fg,
+      tareas: de((m) => !m.valida && m.tono !== "vencida" && m.tono !== "pronto"),
+    },
+  ].filter((g) => g.tareas.length > 0);
+}
+
+/** El resumen del día, ordenado: tus tareas, quién te busca y el equipo. La IA, si se la pide, dice por dónde arrancar. */
 function Resumen({ d, viernes }: { d: DatosInicio; viernes: boolean }) {
-  const clave = `inicio:resumen:${hoyISO()}`;
-  const [texto, setTexto] = useState<string | null>(null);
+  const router = useRouter();
+  const listo = d.equipo.loaded && d.flujo.loaded;
+  const sinBoard = d.equipo.sinMigracion || d.flujo.sinMigracion;
+
+  const tenue = viernes ? "text-ink/60" : "text-cream/55";
+  const texto = viernes ? "text-ink/85" : "text-cream/85";
+  const enlace = cn("underline-offset-2 hover:underline", viernes ? "text-ink" : "text-cream");
+
+  const grupos = useMemo(() => gruposDeTareas(d), [d]);
+  const menciones = d.avisos.grupos.filter((g) => g.noLeidas > 0 && (g.menciones > 0 || g.nivel === "ahora"));
+  const sinLeer = d.avisos.grupos.filter((g) => g.noLeidas > 0).length;
+
+  const hoy = d.celebraciones.filter((c) => c.dias === 0 && c.tipo !== "bienvenida");
+  const pronto = d.celebraciones.filter((c) => c.tipo === "cumple" && c.dias > 0 && c.dias <= 7);
+  const bienvenidas = d.celebraciones.filter((c) => c.tipo === "bienvenida" && c.dias >= -7);
+  const fechas = d.misMarcas
+    .filter((m) => m.proximaFecha && diasHasta(m.proximaFecha.cuando) <= 7)
+    .map((m) => ({ marca: m.brand.name, titulo: m.proximaFecha!.titulo, cuando: m.proximaFecha!.cuando }))
+    .sort((a, b) => a.cuando.localeCompare(b.cuando))
+    .slice(0, 2);
+
+  const equipo: { clave: string; emoji: string; contenido: ReactNode }[] = [
+    ...hoy.map((c) => ({
+      clave: `hoy-${c.persona.id}-${c.tipo}`,
+      emoji: c.tipo === "cumple" ? "🎂" : "🎉",
+      contenido:
+        c.tipo === "cumple" ? (
+          <>Hoy cumple años {nombreDePersona(c.persona)}</>
+        ) : (
+          <>
+            {nombreDePersona(c.persona)} cumple {plural(c.anios ?? 1, "año", "años")} en el estudio
+          </>
+        ),
+    })),
+    ...bienvenidas.map((c) => ({ clave: `bienvenida-${c.persona.id}`, emoji: "👋", contenido: <>Bienvenida a {nombreDePersona(c.persona)}</> })),
+    ...pronto.map((c) => ({
+      clave: `pronto-${c.persona.id}`,
+      emoji: "🎈",
+      contenido: (
+        <>
+          Cumple {nombreDePersona(c.persona)} <span className={tenue}>· {c.dias === 1 ? "mañana" : `en ${c.dias} días`}</span>
+        </>
+      ),
+    })),
+    ...d.fuera.map((f) => ({
+      clave: `fuera-${f.persona.id}`,
+      emoji: "🌴",
+      contenido: (
+        <>
+          {nombreDePersona(f.persona)} fuera <span className={tenue}>· vuelve después del {fechaCorta(f.hasta)}</span>
+        </>
+      ),
+    })),
+    ...fechas.map((f) => ({
+      clave: `fecha-${f.marca}-${f.titulo}`,
+      emoji: "📅",
+      contenido: (
+        <>
+          {f.titulo} <span className={tenue}>· {f.marca}, {fechaCorta(f.cuando)}</span>
+        </>
+      ),
+    })),
+  ];
+
+  return (
+    <div className={cn("mt-5 border-t pt-4", viernes ? "border-ink/15" : "border-cream/10")}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className={cn("site-label", tenue)}>Resumen del día</p>
+        <PorDondeArranco d={d} viernes={viernes} listo={listo} />
+      </div>
+
+      {!listo ? (
+        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className={cn("h-20 animate-pulse rounded-xl", viernes ? "bg-ink/10" : "bg-cream/[0.06]")} />
+          ))}
+        </div>
+      ) : (
+        <div className={cn("mt-3 grid gap-x-8 gap-y-5 text-[14px] leading-snug sm:grid-cols-2 lg:grid-cols-[1.35fr_1fr_1fr]", texto)}>
+          {/* Tus tareas */}
+          <section aria-label="Tus tareas">
+            <h3 className="mb-2 text-[12px] font-semibold uppercase tracking-[0.08em]">
+              Tus tareas {d.misTareas.length > 0 && <span className={tenue}>· {d.misTareas.length}</span>}
+            </h3>
+            {sinBoard ? (
+              <p className={tenue}>El Board todavía no está conectado en este entorno.</p>
+            ) : !d.yo ? (
+              <p className={tenue}>Tu cuenta todavía no está en el equipo del Board.</p>
+            ) : !grupos.length ? (
+              <p>✅ Nada abierto a tu nombre.</p>
+            ) : (
+              <ul className="space-y-2">
+                {grupos.map((g) => (
+                  <li key={g.clave}>
+                    <span className="flex items-center gap-2 font-medium">
+                      <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: g.color }} />
+                      {g.texto(g.tareas.length)}
+                    </span>
+                    {g.clave !== "resto" && (
+                      <ul className="ml-4 mt-1 space-y-0.5">
+                        {g.tareas.slice(0, 2).map(({ t }) => (
+                          <li key={t.id} className="flex min-w-0 gap-1.5">
+                            <span aria-hidden className={tenue}>–</span>
+                            <Link href={`/board?tarea=${t.id}`} className={cn("min-w-0 truncate", enlace)}>
+                              {t.titulo}
+                              <span className={tenue}> · {(t.brand_id && d.marcaPorId.get(t.brand_id)?.name) || t.proyecto}</span>
+                            </Link>
+                          </li>
+                        ))}
+                        {g.tareas.length > 2 && (
+                          <li className={cn("pl-3", tenue)}>
+                            <a href="#dia" className="hover:underline">
+                              y {g.tareas.length - 2} más
+                            </a>
+                          </li>
+                        )}
+                      </ul>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {/* Te buscan */}
+          <section aria-label="Te buscan">
+            <h3 className="mb-2 text-[12px] font-semibold uppercase tracking-[0.08em]">
+              Te buscan {menciones.length > 0 && <span className={tenue}>· {menciones.length}</span>}
+            </h3>
+            {!menciones.length ? (
+              <p>🙌 Nadie te mencionó.{sinLeer > 0 && <span className={tenue}> {plural(sinLeer, "aviso", "avisos")} sin leer en la campanita.</span>}</p>
+            ) : (
+              <ul className="space-y-1.5">
+                {menciones.slice(0, 3).map((g) => (
+                  <li key={g.clave} className="flex min-w-0 gap-2">
+                    <AtSign className={cn("mt-[3px] h-3.5 w-3.5 shrink-0", tenue)} />
+                    <button type="button" onClick={() => abrirGrupo(g, router.push)} className={cn("min-w-0 truncate text-left", enlace)}>
+                      {g.principal.autor ? `${primerNombre(g.principal.autor)}: ` : ""}
+                      {g.principal.titulo || g.principal.texto || "Una mención"}
+                    </button>
+                  </li>
+                ))}
+                {menciones.length > 3 && (
+                  <li className={cn("pl-5", tenue)}>
+                    <a href="#dia" className="hover:underline">
+                      y {menciones.length - 3} más
+                    </a>
+                  </li>
+                )}
+                {sinLeer > menciones.length && <li className={cn("pl-5", tenue)}>{plural(sinLeer - menciones.length, "aviso más", "avisos más")} sin leer</li>}
+              </ul>
+            )}
+          </section>
+
+          {/* El estudio */}
+          <section aria-label="En el estudio">
+            <h3 className="mb-2 text-[12px] font-semibold uppercase tracking-[0.08em]">En el estudio</h3>
+            {!equipo.length ? (
+              <p>Está todo el equipo. Nada que festejar (todavía).</p>
+            ) : (
+              <ul className="space-y-1.5">
+                {equipo.slice(0, 5).map((e) => (
+                  <li key={e.clave} className="flex min-w-0 gap-2">
+                    <span aria-hidden className="w-4 shrink-0 text-center">
+                      {e.emoji}
+                    </span>
+                    <span className="min-w-0">{e.contenido}</span>
+                  </li>
+                ))}
+                {equipo.length > 5 && <li className={cn("pl-6", tenue)}>y {equipo.length - 5} más</li>}
+              </ul>
+            )}
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Días desde hoy hasta una fecha ISO (negativo si ya pasó). */
+function diasHasta(iso: string) {
+  const [y, m, dd] = iso.split("-").map(Number);
+  const hoy = new Date();
+  hoy.setHours(0, 0, 0, 0);
+  return Math.round((new Date(y, m - 1, dd).getTime() - hoy.getTime()) / 86_400_000);
+}
+
+/** Con la IA: dos o tres viñetas con por dónde arrancar. Se guarda en la sesión por el día. */
+function PorDondeArranco({ d, viernes, listo }: { d: DatosInicio; viernes: boolean; listo: boolean }) {
+  const clave = `inicio:arranco:${hoyISO()}`;
+  const [puntos, setPuntos] = useState<string[] | null>(null);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     try {
-      setTexto(sessionStorage.getItem(clave));
+      const guardado = sessionStorage.getItem(clave);
+      if (guardado) setPuntos(JSON.parse(guardado));
     } catch {
       /* sin almacenamiento */
     }
   }, [clave]);
 
-  const listo = d.equipo.loaded && d.flujo.loaded;
   const pedir = async () => {
     const hechos = hechosDe(d);
     if (!hechos.length) {
-      setTexto("Hoy no hay nada urgente a tu nombre. Buen día para adelantar algo (o para un dino en Rest).");
+      setPuntos(["Hoy no hay nada urgente a tu nombre: buen día para adelantar algo (o para un dino en Rest)."]);
       return;
     }
     setCargando(true);
@@ -242,11 +457,11 @@ function Resumen({ d, viernes }: { d: DatosInicio; viernes: boolean }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ hechos, nombre: primerNombre(d.nombre) }),
       });
-      const j = (await r.json().catch(() => ({}))) as { texto?: string; error?: string };
-      if (!r.ok || !j.texto) throw new Error(j.error ?? "No se pudo armar el resumen");
-      setTexto(j.texto);
+      const j = (await r.json().catch(() => ({}))) as { puntos?: string[]; error?: string };
+      if (!r.ok || !j.puntos?.length) throw new Error(j.error ?? "No se pudo armar");
+      setPuntos(j.puntos);
       try {
-        sessionStorage.setItem(clave, j.texto);
+        sessionStorage.setItem(clave, JSON.stringify(j.puntos));
       } catch {
         /* sin almacenamiento */
       }
@@ -258,46 +473,35 @@ function Resumen({ d, viernes }: { d: DatosInicio; viernes: boolean }) {
   };
 
   return (
-    <div className={cn("mt-5 border-t pt-4", viernes ? "border-ink/15" : "border-cream/10")}>
-      {texto ? (
-        <div className="flex items-start gap-3">
-          <Sparkles className={cn("mt-1 h-4 w-4 shrink-0", viernes ? "text-ink" : "text-primary")} />
-          <p className={cn("max-w-3xl text-[15px] leading-relaxed", viernes ? "text-ink/80" : "text-cream/80")}>{texto}</p>
-          <button
-            type="button"
-            onClick={pedir}
-            disabled={cargando}
-            aria-label="Volver a resumir"
-            title="Volver a resumir"
-            className={cn("ml-auto grid h-8 w-8 shrink-0 place-items-center rounded-full transition-colors", viernes ? "hover:bg-ink/10" : "text-cream/50 hover:bg-cream/10 hover:text-cream")}
-          >
-            {cargando ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-          </button>
-        </div>
-      ) : (
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={pedir}
-            disabled={cargando || !listo}
-            className={cn(
-              "inline-flex h-9 items-center gap-2 rounded-full px-4 text-[13px] font-semibold transition-transform hover:scale-[1.02] disabled:opacity-50",
-              viernes ? "bg-ink text-cream" : "bg-primary text-primary-foreground"
-            )}
-          >
-            {cargando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-            {listo ? "Resumime el día" : "Mirando tu día…"}
-          </button>
-          <span className={cn("text-[13px]", viernes ? "text-ink/60" : "text-cream/50")}>
-            {error ?? "Tus tareas, las menciones y quién está, en dos frases."}
-          </span>
-          {d.equipo.sinMigracion && (
-            <Link href="/board" className="text-[13px] underline underline-offset-2">
-              Sin el Board todavía
-            </Link>
+    <>
+      <button
+        type="button"
+        onClick={pedir}
+        disabled={cargando || !listo}
+        className={cn(
+          "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold transition-transform hover:scale-[1.02] disabled:opacity-50",
+          viernes ? "bg-ink text-cream" : "bg-primary text-primary-foreground"
+        )}
+      >
+        {cargando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : puntos ? <RefreshCw className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}
+        {puntos ? "Volver a priorizar" : "¿Por dónde arranco?"}
+      </button>
+      {(puntos || error) && (
+        <div className={cn("order-last mt-1 w-full rounded-xl px-4 py-3", viernes ? "bg-ink/10" : "bg-cream/[0.06]")}>
+          {error ? (
+            <p className={cn("text-[13px]", viernes ? "text-ink/70" : "text-cream/60")}>{error}</p>
+          ) : (
+            <ol className={cn("space-y-1 text-[14px] leading-snug", viernes ? "text-ink/85" : "text-cream/85")}>
+              {puntos!.map((p, i) => (
+                <li key={i} className="flex gap-2">
+                  <span className={cn("w-4 shrink-0 font-semibold", viernes ? "text-ink" : "text-primary")}>{i + 1}.</span>
+                  <span>{p}</span>
+                </li>
+              ))}
+            </ol>
           )}
         </div>
       )}
-    </div>
+    </>
   );
 }
