@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 
 /* ───────────── Ajustes del Inicio (en tu cuenta) ───────────── */
 
-export type SeccionId = "marcas" | "dia" | "herramientas" | "seguir" | "estudio" | "recreo";
+export type SeccionId = "marcas" | "dia" | "herramientas" | "seguir" | "estudio" | "recreo" | "kit" | "proximo" | "tablero" | "cliente";
 
 export const SECCIONES_INICIO: { id: SeccionId; label: string }[] = [
   { id: "marcas", label: "Tus marcas" },
@@ -16,6 +16,11 @@ export const SECCIONES_INICIO: { id: SeccionId; label: string }[] = [
   { id: "seguir", label: "Seguí donde dejaste" },
   { id: "estudio", label: "El estudio" },
   { id: "recreo", label: "Un respiro" },
+  // Las del Inicio de un equipo de cliente.
+  { id: "kit", label: "La marca, a mano" },
+  { id: "proximo", label: "Lo próximo" },
+  { id: "tablero", label: "El tablero del equipo" },
+  { id: "cliente", label: "El equipo y el cliente" },
 ];
 
 export type AjustesInicio = {

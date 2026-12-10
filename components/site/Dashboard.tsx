@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Eye, LayoutGrid, Search, Target } from "lucide-react";
+import { ArrowLeft, Check, Eye, LayoutGrid, Search, Target } from "lucide-react";
 import { abrirBuscador } from "@/components/inicio/Buscador";
+import { EquipoYCliente, KitMarca, LoProximo, TableroEquipo, nombreEquipo, useFijarMarcaDelEquipo } from "@/components/inicio/Cliente";
 import { Encabezado } from "@/components/inicio/Encabezado";
 import { Estudio } from "@/components/inicio/Estudio";
 import { Herramientas, useOrdenHerramientas } from "@/components/inicio/Herramientas";
@@ -13,6 +14,7 @@ import { Seguir } from "@/components/inicio/Seguir";
 import { TuDia } from "@/components/inicio/TuDia";
 import { TusMarcas } from "@/components/inicio/TusMarcas";
 import { AjustesProvider, SECCIONES_INICIO, useAjustesInicio, useAjustesInicioState } from "@/components/inicio/piezas";
+import { useEquiposCliente } from "@/components/inicio/useCliente";
 import { useInicio, type DatosInicio } from "@/components/inicio/useInicio";
 import { PerfilHost } from "@/components/perfil/PerfilDialog";
 import { useAccount } from "@/components/shell/AccountProvider";
@@ -28,6 +30,8 @@ import { cn } from "@/lib/utils";
  * Inicio con sesión del estudio: un panel de cada uno. Arriba el saludo, la marca en foco y el resumen
  * del día; justo abajo lo que dejaste a medias; después tus marcas, tu día, tus herramientas (por cuánto
  * las usás), el estudio y un respiro. Se acomoda: cada sección se puede esconder y las herramientas y las marcas se mueven.
+ * Quien es de un equipo de cliente (BBVA, Nuevo Centro…) ve otro Inicio, alrededor de ese cliente: su
+ * marca a mano, lo próximo, el tablero del equipo y lo que llega del cliente (components/inicio/Cliente.tsx).
  * La presentación (app/page.tsx) es para quien llega sin sesión.
  */
 export function Dashboard({ name }: { name: string | null }) {
@@ -63,6 +67,9 @@ function Panel({ nombreServidor, acomodando, setAcomodando }: { nombreServidor: 
   const orden = useOrdenHerramientas(d);
   const { foco } = useFoco();
   const { ajustes, cambiar } = useAjustesInicio();
+  const eq = useEquiposCliente(d);
+  const v = eq.vista;
+  useFijarMarcaDelEquipo(v);
 
   // Las teclas 1 a 9 abren tus herramientas, en el orden en que se ven.
   useEffect(() => {
@@ -117,7 +124,17 @@ function Panel({ nombreServidor, acomodando, setAcomodando }: { nombreServidor: 
   return (
     <div className="bg-background text-foreground">
       <main className="mx-auto max-w-6xl px-4 pb-16 pt-20 sm:px-8 md:pb-24 md:pt-24">
-        <Encabezado d={d} acciones={acciones} />
+        <Encabezado d={d} acciones={acciones} eq={eq} />
+
+        {eq.enClasico && eq.propio && (
+          <button
+            type="button"
+            onClick={() => eq.ver(null)}
+            className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-full border border-foreground/[0.12] bg-card px-3.5 text-[13px] font-medium transition-colors hover:border-foreground/30"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" /> Volver al Inicio del {nombreEquipo(eq.propio)}
+          </button>
+        )}
 
         {acomodando && (
           <div className="mt-4 flex flex-wrap items-center gap-2 rounded-2xl border border-dashed border-foreground/25 px-4 py-3 text-[13px] duration-300 animate-in fade-in-0">
@@ -136,14 +153,37 @@ function Panel({ nombreServidor, acomodando, setAcomodando }: { nombreServidor: 
           </div>
         )}
 
-        <div className="mt-8 space-y-10">
-          <Seguir d={d} />
-          <TusMarcas d={d} />
-          <TuDia d={d} />
-          <Herramientas d={d} />
-          <Estudio d={d} />
-          <Recreo d={d} />
-        </div>
+        {v ? (
+          <div className="mt-8 space-y-10">
+            <Seguir d={d} />
+            <div className="grid gap-x-6 gap-y-10 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+              <KitMarca d={d} v={v} />
+              <LoProximo d={d} v={v} />
+            </div>
+            <TableroEquipo d={d} v={v} />
+            <EquipoYCliente d={d} v={v} />
+            <Herramientas d={d} />
+            <Estudio d={d} />
+            <Recreo d={d} />
+          </div>
+        ) : eq.esperando ? (
+          <div className="mt-8 space-y-6" aria-busy>
+            <div className="grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+              <div className="h-72 animate-pulse rounded-2xl bg-foreground/[0.05]" />
+              <div className="h-72 animate-pulse rounded-2xl bg-foreground/[0.05]" />
+            </div>
+            <div className="h-56 animate-pulse rounded-2xl bg-foreground/[0.05]" />
+          </div>
+        ) : (
+          <div className="mt-8 space-y-10">
+            <Seguir d={d} />
+            <TusMarcas d={d} />
+            <TuDia d={d} />
+            <Herramientas d={d} />
+            <Estudio d={d} />
+            <Recreo d={d} />
+          </div>
+        )}
       </main>
 
       <div className="mx-auto max-w-6xl px-4 sm:px-8">

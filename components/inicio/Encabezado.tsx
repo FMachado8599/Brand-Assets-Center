@@ -20,26 +20,32 @@ import {
   Sun,
 } from "lucide-react";
 import { ClientMark } from "@/components/clients/ClientMark";
-import { TONO } from "@/lib/board/flujo";
+import { TONO, etapaDe, tonoDe } from "@/lib/board/flujo";
 import { inkOn } from "@/lib/clients/color";
+import { useMailsInicio } from "@/lib/inicio/correoCliente";
 import { cuentasRegresivas, hoyISO } from "@/lib/inicio/fechas";
 import { colorPrincipal } from "@/lib/inicio/marcas";
+import { proximaVez } from "@/lib/inicio/repo";
 import { fechaLarga, saludoDe } from "@/lib/inicio/saludo";
 import { fechaCorta } from "@/lib/perfil";
 import { STUDIO } from "@/lib/site";
 import { cn } from "@/lib/utils";
+import { PestanasMarca, SelectorEquipo } from "./Cliente";
 import { Confeti } from "./Confeti";
 import { BarraRapida } from "./Rapido";
 import { abrirGrupo } from "./TuDia";
 import { primerNombre, useAjustesInicio } from "./piezas";
+import type { Equipos, VistaCliente } from "./useCliente";
 import type { DatosInicio } from "./useInicio";
 
 /**
  * Arriba de todo: el saludo (cambia con la hora y el día), la fecha, el clima de Montevideo y las
  * cuentas regresivas. Lo tiñe el color de la marca en foco; los viernes después de las 17 se pone
  * amarillo. Abajo, la barra rápida (pegar un link, un HEX o soltar un archivo) y el resumen del día.
+ * En el Inicio de un equipo de cliente (`eq.vista`) lo tiñe el color del cliente, arriba se elige el
+ * equipo, abajo del saludo van las pestañas de sus marcas y el resumen mira al cliente y al equipo.
  */
-export function Encabezado({ d, acciones }: { d: DatosInicio; acciones: (viernes: boolean) => ReactNode }) {
+export function Encabezado({ d, acciones, eq }: { d: DatosInicio; acciones: (viernes: boolean) => ReactNode; eq?: Equipos }) {
   const { ajustes } = useAjustesInicio();
   // La hora es la del navegador: se arma después de montar (el servidor no la sabe).
   const [ahora, setAhora] = useState<Date | null>(null);
@@ -53,7 +59,8 @@ export function Encabezado({ d, acciones }: { d: DatosInicio; acciones: (viernes
   const saludo = ahora ? saludoDe(nombre || null, ahora, { cumple: d.cumpleHoy }) : null;
   const viernes = Boolean(saludo?.viernes);
   const cuentas = useMemo(() => (ahora ? cuentasRegresivas(ahora, ajustes.vacaciones) : []), [ahora, ajustes.vacaciones]);
-  const foco = d.foco?.marca.brand ?? null;
+  const v = eq?.vista ?? null;
+  const foco = v ? v.principal : (d.foco?.marca.brand ?? null);
   const tinte = foco ? colorPrincipal(foco) : null;
 
   return (
@@ -74,9 +81,13 @@ export function Encabezado({ d, acciones }: { d: DatosInicio; acciones: (viernes
       {d.cumpleHoy && <Confeti />}
 
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <p className={cn("site-label", viernes ? "text-ink/60" : "text-cream/55")}>
-          {STUDIO} <span className={viernes ? "text-ink" : "text-primary"}>\</span> {viernes ? "Modo viernes" : "Herramientas"}
-        </p>
+        {eq ? (
+          <SelectorEquipo eq={eq} viernes={viernes} />
+        ) : (
+          <p className={cn("site-label", viernes ? "text-ink/60" : "text-cream/55")}>
+            {STUDIO} <span className={viernes ? "text-ink" : "text-primary"}>\</span> {viernes ? "Modo viernes" : "Herramientas"}
+          </p>
+        )}
         <div className="flex items-center gap-2">
           <span className={cn("site-label h-[11px]", viernes ? "text-ink/60" : "text-cream/55")}>{ahora ? fechaLarga(ahora) : ""}</span>
           <Clima viernes={viernes} />
@@ -86,7 +97,7 @@ export function Encabezado({ d, acciones }: { d: DatosInicio; acciones: (viernes
       <h1 className="mt-6 max-w-4xl text-balance font-display text-[clamp(2.5rem,6.5vw,5.25rem)] leading-[0.92] tracking-[-0.02em]">
         {saludo ? (
           <span className="duration-700 animate-in fade-in-0">
-            {saludo.titulo} <em className={viernes ? "text-ink/45" : "text-cream/45"}>{saludo.bajada}</em>
+            {saludo.titulo} <em className={viernes ? "text-ink/45" : "text-cream/45"}>{v && !d.cumpleHoy ? `Hoy, ${v.hub.nombre}.` : saludo.bajada}</em>
           </span>
         ) : (
           <span className="opacity-0">Hola.</span>
@@ -95,7 +106,7 @@ export function Encabezado({ d, acciones }: { d: DatosInicio; acciones: (viernes
 
       {/* La marca en foco y las cuentas regresivas. */}
       <div className="mt-5 flex flex-wrap items-center gap-2">
-        {d.foco && (
+        {!v && d.foco && (
           <a
             href="#marcas"
             className="inline-flex h-9 items-center gap-2 rounded-full py-1 pl-1 pr-3 text-[13px] font-medium transition-transform hover:scale-[1.02]"
@@ -128,12 +139,14 @@ export function Encabezado({ d, acciones }: { d: DatosInicio; acciones: (viernes
         ))}
       </div>
 
+      {v && <PestanasMarca v={v} viernes={viernes} />}
+
       <div className="mt-6 grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
         <BarraRapida oscuro={!viernes} />
         <div className="flex flex-wrap items-center gap-2">{acciones(viernes)}</div>
       </div>
 
-      <Resumen d={d} viernes={viernes} />
+      <Resumen d={d} viernes={viernes} v={v} />
     </header>
   );
 }
@@ -202,9 +215,18 @@ const nombreDePersona = (p: { nombre: string; perfil?: { nombre_visible?: string
   primerNombre(p.perfil?.nombre_visible || p.nombre);
 
 /** Lo que se le pasa a la IA: lo mismo que ya muestra el resumen, en frases cortas. */
-function hechosDe(d: DatosInicio) {
+function hechosDe(d: DatosInicio, v: VistaCliente | null, mailsSinLeer: number) {
   const hechos: string[] = [];
   const nombreMarca = (id: string | null) => (id ? (d.marcaPorId.get(id)?.name ?? null) : null);
+  if (v) {
+    const ids = new Set(v.enVista.map((b) => b.id));
+    const delEquipo = d.flujo.tareas.filter((t) => t.brand_id && ids.has(t.brand_id) && !t.completada && etapaDe(t) !== "finalizada" && !t.pausada);
+    const vencidas = delEquipo.filter((t) => tonoDe(t) === "vencida").length;
+    const enCliente = delEquipo.filter((t) => etapaDe(t) === "cliente").length;
+    hechos.push(`Trabajás en el equipo de ${v.hub.nombre} (un cliente): ${v.enVista.map((b) => b.name).join(", ")}.`);
+    hechos.push(`El equipo tiene ${delEquipo.length} tareas abiertas${vencidas ? `, ${vencidas} vencidas` : ""}${enCliente ? `, ${enCliente} esperando al cliente` : ""}.`);
+    if (mailsSinLeer) hechos.push(`Tenés ${mailsSinLeer} ${mailsSinLeer === 1 ? "mail" : "mails"} del cliente sin leer.`);
+  }
   for (const m of d.misTareas.slice(0, 8)) {
     const marca = nombreMarca(m.t.brand_id) ?? m.t.proyecto;
     const cuando = m.tono === "vencida" ? "vencida" : m.tono === "pronto" ? "vence hoy o mañana" : m.fecha ? `entrega ${m.fecha}` : "sin fecha";
@@ -239,7 +261,7 @@ function gruposDeTareas(d: DatosInicio) {
 }
 
 /** El resumen del día, ordenado: tus tareas, quién te busca y el equipo. La IA, si se la pide, dice por dónde arrancar. */
-function Resumen({ d, viernes }: { d: DatosInicio; viernes: boolean }) {
+function Resumen({ d, viernes, v }: { d: DatosInicio; viernes: boolean; v: VistaCliente | null }) {
   const router = useRouter();
   const listo = d.equipo.loaded && d.flujo.loaded;
   const sinBoard = d.equipo.sinMigracion || d.flujo.sinMigracion;
@@ -252,12 +274,28 @@ function Resumen({ d, viernes }: { d: DatosInicio; viernes: boolean }) {
   const menciones = d.avisos.grupos.filter((g) => g.noLeidas > 0 && (g.menciones > 0 || g.nivel === "ahora"));
   const sinLeer = d.avisos.grupos.filter((g) => g.noLeidas > 0).length;
 
-  const hoy = d.celebraciones.filter((c) => c.dias === 0 && c.tipo !== "bienvenida");
-  const pronto = d.celebraciones.filter((c) => c.tipo === "cumple" && c.dias > 0 && c.dias <= 7);
-  const bienvenidas = d.celebraciones.filter((c) => c.tipo === "bienvenida" && c.dias >= -7);
-  const fechas = d.misMarcas
-    .filter((m) => m.proximaFecha && diasHasta(m.proximaFecha.cuando) <= 7)
-    .map((m) => ({ marca: m.brand.name, titulo: m.proximaFecha!.titulo, cuando: m.proximaFecha!.cuando }))
+  // En el Inicio de un equipo de cliente: lo del cliente (sus mails, los avisos de sus marcas) y solo su gente.
+  const idsCliente = useMemo(() => (v ? v.enVista.map((b) => b.id) : []), [v]);
+  const mails = useMailsInicio(idsCliente, Boolean(v));
+  const mailsSinLeer = mails.estado === "listo" ? mails.mails.filter((m) => !m.leido && !m.enviado).length : 0;
+  const avisosCliente = v ? d.avisos.grupos.filter((g) => g.noLeidas > 0 && g.ultima.brand_id && idsCliente.includes(g.ultima.brand_id)).length : 0;
+  const gente = v ? new Set(v.gente.map((p) => p.id)) : null;
+  const delEquipo = (id: string) => !gente || gente.has(id);
+
+  const hoy = d.celebraciones.filter((c) => c.dias === 0 && c.tipo !== "bienvenida" && delEquipo(c.persona.id));
+  const pronto = d.celebraciones.filter((c) => c.tipo === "cumple" && c.dias > 0 && c.dias <= 7 && delEquipo(c.persona.id));
+  const bienvenidas = d.celebraciones.filter((c) => c.tipo === "bienvenida" && c.dias >= -7 && delEquipo(c.persona.id));
+  const fuera = d.fuera.filter((f) => delEquipo(f.persona.id));
+  const fechas = (
+    v
+      ? d.fechas
+          .filter((f) => idsCliente.includes(f.brand_id))
+          .map((f) => ({ marca: d.marcaPorId.get(f.brand_id)?.name ?? "", titulo: f.titulo, cuando: proximaVez(f, hoyISO()) }))
+          .filter((f): f is { marca: string; titulo: string; cuando: string } => Boolean(f.cuando) && diasHasta(f.cuando!) <= 7)
+      : d.misMarcas
+          .filter((m) => m.proximaFecha && diasHasta(m.proximaFecha.cuando) <= 7)
+          .map((m) => ({ marca: m.brand.name, titulo: m.proximaFecha!.titulo, cuando: m.proximaFecha!.cuando }))
+  )
     .sort((a, b) => a.cuando.localeCompare(b.cuando))
     .slice(0, 2);
 
@@ -284,7 +322,7 @@ function Resumen({ d, viernes }: { d: DatosInicio; viernes: boolean }) {
         </>
       ),
     })),
-    ...d.fuera.map((f) => ({
+    ...fuera.map((f) => ({
       clave: `fuera-${f.persona.id}`,
       emoji: "🌴",
       contenido: (
@@ -308,7 +346,7 @@ function Resumen({ d, viernes }: { d: DatosInicio; viernes: boolean }) {
     <div className={cn("mt-5 border-t pt-4", viernes ? "border-ink/15" : "border-cream/10")}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className={cn("site-label", tenue)}>Resumen del día</p>
-        <PorDondeArranco d={d} viernes={viernes} listo={listo} />
+        <PorDondeArranco d={d} viernes={viernes} listo={listo} v={v} mailsSinLeer={mailsSinLeer} />
       </div>
 
       {!listo ? (
@@ -364,13 +402,41 @@ function Resumen({ d, viernes }: { d: DatosInicio; viernes: boolean }) {
             )}
           </section>
 
-          {/* Te buscan */}
-          <section aria-label="Te buscan">
+          {/* Te buscan (en un equipo de cliente: lo del cliente, y quién te busca) */}
+          <section aria-label={v ? "Del cliente y para vos" : "Te buscan"}>
             <h3 className="mb-2 text-[12px] font-semibold uppercase tracking-[0.08em]">
-              Te buscan {menciones.length > 0 && <span className={tenue}>· {menciones.length}</span>}
+              {v ? "Del cliente y para vos" : "Te buscan"} {menciones.length > 0 && <span className={tenue}>· {menciones.length}</span>}
             </h3>
+            {v && (mailsSinLeer > 0 || avisosCliente > 0) && (
+              <ul className="mb-1.5 space-y-1.5">
+                {mailsSinLeer > 0 && (
+                  <li className="flex min-w-0 gap-2">
+                    <span aria-hidden className="w-4 shrink-0 text-center">
+                      ✉️
+                    </span>
+                    <a href="#cliente" className={enlace}>
+                      {plural(mailsSinLeer, "mail", "mails")} del cliente sin leer
+                    </a>
+                  </li>
+                )}
+                {avisosCliente > 0 && (
+                  <li className="flex min-w-0 gap-2">
+                    <span aria-hidden className="w-4 shrink-0 text-center">
+                      🔔
+                    </span>
+                    <span>
+                      {plural(avisosCliente, "aviso", "avisos")} de {v.hub.nombre} sin leer
+                    </span>
+                  </li>
+                )}
+              </ul>
+            )}
             {!menciones.length ? (
+              v && (mailsSinLeer > 0 || avisosCliente > 0) ? null : v ? (
+                <p>🙌 Nada nuevo del cliente ni para vos.</p>
+              ) : (
               <p>🙌 Nadie te mencionó.{sinLeer > 0 && <span className={tenue}> {plural(sinLeer, "aviso", "avisos")} sin leer en la campanita.</span>}</p>
+              )
             ) : (
               <ul className="space-y-1.5">
                 {menciones.slice(0, 3).map((g) => (
@@ -395,10 +461,10 @@ function Resumen({ d, viernes }: { d: DatosInicio; viernes: boolean }) {
           </section>
 
           {/* El estudio */}
-          <section aria-label="En el estudio">
-            <h3 className="mb-2 text-[12px] font-semibold uppercase tracking-[0.08em]">En el estudio</h3>
+          <section aria-label={v ? `El equipo ${v.hub.nombre} hoy` : "En el estudio"}>
+            <h3 className="mb-2 text-[12px] font-semibold uppercase tracking-[0.08em]">{v ? `El equipo ${v.hub.nombre} hoy` : "En el estudio"}</h3>
             {!equipo.length ? (
-              <p>Está todo el equipo. Nada que festejar (todavía).</p>
+              <p>{v ? "Está todo el equipo y no se viene ninguna fecha del cliente esta semana." : "Está todo el equipo. Nada que festejar (todavía)."}</p>
             ) : (
               <ul className="space-y-1.5">
                 {equipo.slice(0, 5).map((e) => (
@@ -428,23 +494,25 @@ function diasHasta(iso: string) {
 }
 
 /** Con la IA: dos o tres viñetas con por dónde arrancar. Se guarda en la sesión por el día. */
-function PorDondeArranco({ d, viernes, listo }: { d: DatosInicio; viernes: boolean; listo: boolean }) {
-  const clave = `inicio:arranco:${hoyISO()}`;
+function PorDondeArranco({ d, viernes, listo, v, mailsSinLeer }: { d: DatosInicio; viernes: boolean; listo: boolean; v: VistaCliente | null; mailsSinLeer: number }) {
+  const clave = `inicio:arranco:${hoyISO()}${v ? `:${v.hub.id}:${v.marcaId ?? "todo"}` : ""}`;
   const [puntos, setPuntos] = useState<string[] | null>(null);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Al cambiar de equipo o de marca, lo de ese Inicio (o nada).
   useEffect(() => {
+    setError(null);
     try {
       const guardado = sessionStorage.getItem(clave);
-      if (guardado) setPuntos(JSON.parse(guardado));
+      setPuntos(guardado ? JSON.parse(guardado) : null);
     } catch {
       /* sin almacenamiento */
     }
   }, [clave]);
 
   const pedir = async () => {
-    const hechos = hechosDe(d);
+    const hechos = hechosDe(d, v, mailsSinLeer);
     if (!hechos.length) {
       setPuntos(["Hoy no hay nada urgente a tu nombre: buen día para adelantar algo (o para un dino en Rest)."]);
       return;

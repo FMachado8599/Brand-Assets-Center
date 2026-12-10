@@ -22,6 +22,7 @@ import { colorPrincipal, coloresDe, logoParaBajar } from "@/lib/inicio/marcas";
 import { tipoFecha } from "@/lib/inicio/repo";
 import { fechaCorta, fotoElegida, fueraDeOficina, nombreDe } from "@/lib/perfil";
 import { fold } from "@/lib/redaccion/text";
+import type { Brand } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useMarcaActiva } from "./MarcaActiva";
 import { BOTON_CHICO, CAJA, Seccion, useAjustesInicio } from "./piezas";
@@ -200,8 +201,8 @@ function Fijar({ m, sobre }: { m: MiMarca; sobre?: string }) {
  * Todos los colores de la marca, en una franja al pie de la card (en el orden de su paleta: el
  * principal primero). Al pasar por uno se abre y muestra el HEX; con un click se copia.
  */
-function Colores({ m }: { m: MiMarca }) {
-  const colores = coloresDe(m.brand);
+export function Colores({ brand, alto = "h-8" }: { brand: Brand; alto?: string }) {
+  const colores = coloresDe(brand);
   const [copiado, setCopiado] = useState<string | null>(null);
   useEffect(() => {
     if (!copiado) return;
@@ -210,7 +211,7 @@ function Colores({ m }: { m: MiMarca }) {
   }, [copiado]);
   if (!colores.length) return null;
   return (
-    <div className="flex h-8 w-full shrink-0 overflow-hidden border-t border-foreground/[0.07]" role="list" aria-label={`Colores de ${m.brand.name}`}>
+    <div className={cn("flex w-full shrink-0 overflow-hidden border-t border-foreground/[0.07]", alto)} role="list" aria-label={`Colores de ${brand.name}`}>
       {colores.map((c) => {
         const tinta = inkOn(c.hex);
         const listo = copiado === c.hex;
@@ -357,7 +358,7 @@ function MarcaGrande({ m, motivo }: { m: MiMarca; motivo: string }) {
           </div>
         )}
       </div>
-      <Colores m={m} />
+      <Colores brand={m.brand} />
     </article>
   );
 }
@@ -423,7 +424,7 @@ function MarcaChica({ m, acomodando, onSacar }: { m: MiMarca; acomodando: boolea
           <Gente m={m} max={3} />
         </div>
       </div>
-      <Colores m={m} />
+      <Colores brand={m.brand} />
     </article>
   );
 }

@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { Slack, SlackError } from "@/lib/integraciones/slack";
 import type { MensajeSlack, RespuestaSlack } from "@/lib/notificaciones/fuentes";
 import { createSupabaseServer, faltaSupabase, hasSupabaseEnv } from "@/lib/supabase-server";
@@ -12,10 +12,11 @@ const POR_CANAL = 6;
 
 /**
  * GET /api/notificaciones/slack → lo último que se habló en los canales de Slack de tus marcas (las que
- * tenés designadas), para la campanita. Lo lee el bot del estudio: necesita el permiso channels:history
+ * tenés designadas), para la campanita. Con ?marcas=id,id (hasta 8), las de esas marcas: el Inicio de un
+ * equipo de cliente pide las del equipo. Lo lee el bot del estudio: necesita el permiso channels:history
  * (si la conexión es de antes, un admin la vuelve a conectar en Ajustes → Slack). No escribe nada.
  */
-export async function GET() {
+export async function GET(request: NextRequest) {
   if (!hasSupabaseEnv) return faltaSupabase();
   const db = createSupabaseServer();
   const {
@@ -26,15 +27,21 @@ export async function GET() {
   const slack: Slack | null = await Slack.desde(db).catch(() => null);
   if (!slack) return NextResponse.json({ conectado: false } satisfies RespuestaSlack);
 
+  const pedidas = (request.nextUrl.searchParams.get("marcas") ?? "")
+    .split(",")
+    .map((x) => x.trim())
+    .filter((x) => /^[0-9a-f-]{36}$/i.test(x))
+    .slice(0, MAX_CANALES);
+
   const { data: yo } = await db.rpc("board_yo");
   const equipoId = (yo as { equipo_id: string | null } | null)?.equipo_id ?? null;
-  if (!equipoId) return NextResponse.json({ conectado: true, vinculado: false, mensajes: [] } satisfies RespuestaSlack);
+  if (!equipoId && !pedidas.length) return NextResponse.json({ conectado: true, vinculado: false, mensajes: [] } satisfies RespuestaSlack);
 
   const [{ data: designaciones }, { data: personas }] = await Promise.all([
-    db.from("marca_equipo").select("brand_id").eq("persona_id", equipoId),
+    pedidas.length || !equipoId ? Promise.resolve({ data: [] as { brand_id: string }[] }) : db.from("marca_equipo").select("brand_id").eq("persona_id", equipoId),
     db.from("slack_personas").select("persona_id, slack_id, slack_nombre"),
   ]);
-  const marcas = [...new Set((designaciones ?? []).map((d: { brand_id: string }) => d.brand_id))];
+  const marcas = pedidas.length ? pedidas : [...new Set((designaciones ?? []).map((d: { brand_id: string }) => d.brand_id))];
   const gente = (personas ?? []) as { persona_id: string; slack_id: string; slack_nombre: string | null }[];
   const miSlack = gente.find((p) => p.persona_id === equipoId)?.slack_id ?? null;
   if (!marcas.length) return NextResponse.json({ conectado: true, vinculado: Boolean(miSlack), mensajes: [] } satisfies RespuestaSlack);
