@@ -7,7 +7,7 @@ import { borrarConexion, esAdminApp, guardarConexion, leerPublicas } from "@/lib
 import { createSupabaseServer, faltaSupabase, hasSupabaseEnv } from "@/lib/supabase-server";
 
 export const dynamic = "force-dynamic";
-// La sesión se prueba con node:crypto (la cookie csrftoken) antes de guardarla.
+// La sesión se prueba (desde la PC de la oficina, con node:crypto para la cookie csrftoken) antes de guardarla.
 export const runtime = "nodejs";
 
 const SIN_MIGRACION = "Falta correr supabase/migracion-instagram.sql en Supabase";
@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
       accessToken: probada.sesion.sessionid,
       datos: probada.usuario ? {} : { sin_confirmar: true },
     });
-    return NextResponse.json({ ok: true, usuario: probada.usuario });
+    return NextResponse.json({ ok: true, usuario: probada.usuario, aviso: probada.aviso ?? null });
   } catch (e) {
     if (e instanceof DownloadError) return NextResponse.json({ error: e.message }, { status: e.status });
     const message = (e as Error).message;

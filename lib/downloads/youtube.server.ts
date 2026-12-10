@@ -16,7 +16,8 @@ const TOKEN_HOURS = 6;
 /** Donde el servicio anota su dirección pública cada vez que arranca (worker/youtube/server.mjs). */
 const BLOB_PATH = "descargas/servicio-youtube.json";
 
-async function config() {
+/** La dirección del servicio de la PC y la clave compartida. También lo usa la cuenta de Instagram. */
+export async function servicioPc() {
   const secret = process.env.YOUTUBE_WORKER_SECRET?.trim();
   if (!secret) {
     throw new DownloadError("YouTube todavía no está configurado: falta el servicio de la PC (ver README, Descargas).", 501);
@@ -69,7 +70,7 @@ async function announcedUrl() {
 export async function youtubeStatus(): Promise<YoutubeStatus> {
   let worker: string;
   try {
-    ({ worker } = await config());
+    ({ worker } = await servicioPc());
   } catch (err) {
     if (!(err instanceof DownloadError)) throw err;
     return { disponible: false, motivo: err.status === 501 ? "sin-configurar" : "apagado", mensaje: err.message };
@@ -98,7 +99,7 @@ type WorkerInfo = {
 export type Requester = { name: string | null; email: string };
 
 export async function getYoutubeInfo(link: Link, requester?: Requester | null): Promise<MediaInfo> {
-  const { worker, secret } = await config();
+  const { worker, secret } = await servicioPc();
   const id = link.id!;
   const cover = bestCover(id);
 

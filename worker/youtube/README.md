@@ -7,6 +7,7 @@ YouTube no deja bajar videos en buena calidad desde servidores en la nube como V
 - El navegador le pide el archivo con un permiso firmado por la app, que sirve para un solo video y vence a las 6 horas. Sin clave o sin permiso no responde nada.
 - Lo bajado queda una hora en la carpeta temporal: si otra persona pide el mismo video, sale al instante.
 - yt-dlp se actualiza solo al arrancar y una vez por día (YouTube cambia seguido).
+- **Instagram**: también le hace a Instagram los pedidos de la app con la cuenta del estudio (los posteos de marcas de bebidas, que piden ser mayor de edad), porque Instagram no los acepta desde Vercel. La app arma el pedido (con la cookie de la cuenta, que acá no se guarda) y el servicio solo lo hace desde la conexión de la oficina (`POST /instagram`, con la misma clave; solo acepta la API de Instagram). Si la PC está apagada, solo fallan esos posteos: los públicos no pasan por acá.
 - Se publica solo con un túnel gratis de Cloudflare, sin cuenta. La dirección cambia en cada arranque: el servicio la anota en el Blob store de Vercel y la app la lee de ahí. Si el túnel se cae, lo reabre y anota la nueva.
 
 ## Instalar en una PC nueva
@@ -66,6 +67,10 @@ Mantiene corriendo `server.mjs` sin ventana de consola y queda junto al reloj. E
 | `YTDLP_ARGS` | Opciones extra para yt-dlp (ej: `--cookies-from-browser chrome`, ver abajo) | — |
 | `YTDLP_AUTO_UPDATE` | `0` para no actualizar yt-dlp solo | activado |
 | `TMP_DIR` | Dónde quedan los archivos mientras tanto | carpeta temporal del sistema |
+
+## Actualizar el servicio
+
+Cuando cambia `server.mjs` (por ejemplo, para sumar Instagram), reemplazar el de la carpeta de la PC por el nuevo del repositorio (`worker/youtube/server.mjs`) y tocar **Reiniciar** en la app de la bandeja (o cerrar y volver a abrir `iniciar.cmd`). El `.env` y `bin/` quedan como están. Si en Descargas un posteo de Instagram dice que el servicio está desactualizado, es esto.
 
 ## Si algo falla
 

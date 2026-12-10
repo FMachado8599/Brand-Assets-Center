@@ -8,6 +8,9 @@
 // Para que la app y los navegadores lo alcancen, abre solo un túnel gratis de Cloudflare (sin cuenta). Esa
 // dirección cambia en cada arranque, así que la anota en el Blob store de Vercel, de donde la lee la app.
 //
+// También le hace a Instagram los pedidos de la app con la cuenta del estudio (los posteos que piden ser
+// mayor de edad): Instagram no los acepta desde Vercel, pero sí desde la conexión de la oficina.
+//
 // Uso: node server.mjs   (o iniciar.cmd). La configuración está en .env, al lado de este archivo.
 
 import http from "node:http";
@@ -374,6 +377,41 @@ function event(data) {
   if (process.env.SERVICIO_APP === "1") console.log("@@" + JSON.stringify({ hora: Date.now(), ...data }));
 }
 
+/* ───────────── Instagram ───────────── */
+
+/** Lo único que se le pide a Instagram desde acá: su API (los datos de un posteo o de la cuenta). */
+const INSTAGRAM_API = /^https:\/\/(i|www)\.instagram\.com\/api\/v1\/[\w/.-]+$/;
+const HOP_HEADERS = /^(host|connection|content-length|transfer-encoding|keep-alive|upgrade|te|trailer)$/i;
+
+/**
+ * La app arma el pedido (la dirección y los encabezados, con la cookie de la cuenta, que no se guarda acá) y
+ * este servicio solo lo hace desde la conexión de la oficina y devuelve lo que contestó Instagram, tal cual:
+ * qué hacer con eso lo decide la app (lib/downloads/instagram-cuenta.server.ts). Así, si Instagram cambia lo
+ * que pide, alcanza con actualizar la app.
+ */
+async function instagram(body) {
+  const target = String(body?.url ?? "");
+  if (!INSTAGRAM_API.test(target)) throw Object.assign(new Error("Solo se pueden pedir datos de la API de Instagram."), { status: 400 });
+  const headers = {};
+  for (const [name, value] of Object.entries(body?.headers ?? {})) {
+    if (typeof value === "string" && /^[\w-]+$/.test(name) && !/[\r\n]/.test(value) && !HOP_HEADERS.test(name)) headers[name] = value;
+  }
+  const what = new URL(target).pathname.split("/")[3] === "media" ? "un posteo" : "la cuenta";
+  let res;
+  try {
+    // Sin seguir redirecciones: si Instagram manda al login, la app lo lee como "la sesión se cerró".
+    res = await fetch(target, { headers, redirect: "manual", signal: AbortSignal.timeout(15_000) });
+  } catch (err) {
+    log(`Instagram · ${what} → no respondió`);
+    throw Object.assign(new Error(err?.name === "TimeoutError" ? "Instagram tardó demasiado en responder." : "No me pude conectar con Instagram desde la PC."), {
+      status: 504,
+    });
+  }
+  const text = await res.text().catch(() => "");
+  log(`Instagram · ${what} → ${res.status}`);
+  return { status: res.status, location: res.headers.get("location"), type: res.headers.get("content-type"), body: text.slice(0, 2_000_000) };
+}
+
 /* ───────────── HTTP ───────────── */
 
 const server = http.createServer(async (req, res) => {
@@ -390,6 +428,12 @@ const server = http.createServer(async (req, res) => {
       const id = videoId(url.searchParams.get("v"));
       if (!id) return json(res, 400, { error: "Falta el video" });
       return json(res, 200, await getInfo(id));
+    }
+
+    // Un pedido a la API de Instagram con la cuenta del estudio: solo la app (con la clave).
+    if (req.method === "POST" && url.pathname === "/instagram") {
+      if (!safeEqual(req.headers.authorization ?? "", `Bearer ${SECRET}`)) return json(res, 401, { error: "Sin permiso" });
+      return json(res, 200, await instagram(await readJson(req)));
     }
 
     if (req.method === "POST" && url.pathname === "/jobs") {

@@ -45,6 +45,7 @@ export const NOVEDADES: Novedad[] = [
     bajada: "Descargas baja los posteos que Instagram solo muestra a mayores de edad, como los de marcas de cerveza.",
     puntos: [
       "Pegás el link como siempre: si el posteo no se ve sin una cuenta, lo pide con la cuenta de Instagram del estudio.",
+      "Esos posteos salen desde la PC de la oficina (la misma de YouTube): tiene que estar prendida. Los demás andan igual sin ella.",
       "Un admin conecta la cuenta desde el ícono de Instagram en la barra de Descargas.",
     ],
     href: "/descargas",

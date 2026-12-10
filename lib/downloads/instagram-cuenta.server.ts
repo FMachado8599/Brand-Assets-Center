@@ -5,6 +5,7 @@ import { ReconectarError } from "@/lib/integraciones/reconectar";
 import { guardarDatos, leerConexion } from "@/lib/integraciones/store";
 import { BROWSER_UA, DownloadError } from "./http.server";
 import type { InstagramCuenta } from "./types";
+import { servicioPc } from "./youtube.server";
 
 /**
  * La cuenta de Instagram del estudio, para lo que Instagram no muestra sin iniciar sesión: los posteos de
@@ -14,6 +15,11 @@ import type { InstagramCuenta } from "./types";
  * servidor. Un admin entra a la cuenta en su navegador y pega la cookie `sessionid`, que queda cifrada en
  * integraciones como los tokens de Basecamp o Influencity. Se usa solo cuando el embed no alcanza
  * (ver instagram.server.ts): cuantos menos pedidos haga la cuenta, menos chances de que Instagram la frene.
+ *
+ * Los pedidos con la cuenta salen desde la PC de la oficina (el mismo servicio que baja YouTube,
+ * worker/youtube): desde Vercel, Instagram no los acepta (www.instagram.com contesta 429 con la página
+ * vacía e i.instagram.com, "Se produjo un error"). Acá se arma el pedido y la PC solo lo hace. Si la PC
+ * está apagada, solo fallan estos posteos: los públicos no pasan por ella.
  */
 
 export type SesionInstagram = { sessionid: string; userId: string };
@@ -77,9 +83,7 @@ export function mediaPk(code: string) {
 
 /**
  * La API se puede pedir en dos direcciones: la de las apps (la que usa yt-dlp) y la de la web (gallery-dl).
- * Desde Vercel, www.instagram.com contesta 429 con la página vacía (desconfía de los servidores en la nube)
- * e i.instagram.com contesta normal: va primero. Si Instagram no deja hacer el pedido en una, se prueba
- * una vez en la otra.
+ * Si Instagram no deja hacer el pedido en una, se prueba una vez en la otra.
  */
 const HOSTS = ["i.instagram.com", "www.instagram.com"];
 
@@ -102,14 +106,11 @@ const esFrenado = (err: CuentaError) => !err.estado && (err.status === 429 || er
 /**
  * Un pedido a la API que usa instagram.com, con la sesión de la cuenta y los encabezados de la web (los
  * mismos que usan yt-dlp y gallery-dl). La cookie csrftoken va inventada: en los GET no se revisa, pero la
- * web siempre la manda.
+ * web siempre la manda. Lo hace la PC de la oficina.
  */
 async function pedirEn(host: string, path: string, s: SesionInstagram) {
   const csrf = randomBytes(24).toString("base64url").slice(0, 32);
-  let res: Response;
-  try {
-    res = await fetch(`https://${host}/api/v1/${path}`, {
-      headers: {
+  const res = await porLaPc(`https://${host}/api/v1/${path}`, {
         "User-Agent": BROWSER_UA,
         Accept: "*/*",
         "Accept-Language": "es-AR,es;q=0.9,en;q=0.8",
@@ -121,29 +122,66 @@ async function pedirEn(host: string, path: string, s: SesionInstagram) {
         Referer: "https://www.instagram.com/",
         "Sec-Fetch-Dest": "empty",
         "Sec-Fetch-Site": "same-origin",
-        Cookie: `sessionid=${s.sessionid}; ds_user_id=${s.userId}; csrftoken=${csrf}`,
-      },
-      // Con la sesión cerrada, Instagram redirige al login: se trata como "vencida", no se sigue.
-      redirect: "manual",
-      cache: "no-store",
-      signal: AbortSignal.timeout(10_000),
-    });
-  } catch (err) {
-    if ((err as Error).name === "TimeoutError") throw new DownloadError("Instagram tardó demasiado en responder. Probá de nuevo.", 504);
-    throw new DownloadError("No me pude conectar con Instagram. Probá de nuevo en un rato.");
-  }
-  const texto = await res.text().catch(() => "");
+    Cookie: `sessionid=${s.sessionid}; ds_user_id=${s.userId}; csrftoken=${csrf}`,
+  });
   let data: Record<string, unknown> | null = null;
   try {
-    data = JSON.parse(texto);
+    data = JSON.parse(res.body);
   } catch {}
-  if (res.ok && data && data.status !== "fail") return data;
+  if (res.status >= 200 && res.status < 300 && data && data.status !== "fail") return data;
   // Lo que contestó, para entender qué pasó en los logs de Vercel (sin la cookie: solo la respuesta).
   console.warn(
     `[descargas/instagram] ${host} ${path.split("/")[0]} → ${res.status}`,
-    JSON.stringify({ location: res.headers.get("location"), tipo: res.headers.get("content-type"), respuesta: texto.slice(0, 400) })
+    JSON.stringify({ location: res.location, tipo: res.type, respuesta: res.body.slice(0, 400) })
   );
   throw problema(res.status, data);
+}
+
+/** La PC de la oficina no está: apagada, sin el servicio abierto o sin configurar. */
+class PcApagada extends DownloadError {}
+
+type RespuestaPc = { status: number; location: string | null; type: string | null; body: string };
+
+/**
+ * Le pide a la PC de la oficina que haga el pedido a Instagram (POST /instagram del servicio, con la clave
+ * compartida). Devuelve lo que contestó Instagram, tal cual.
+ */
+async function porLaPc(url: string, headers: Record<string, string>): Promise<RespuestaPc> {
+  let pc: { worker: string; secret: string };
+  try {
+    pc = await servicioPc();
+  } catch (err) {
+    if (!(err instanceof DownloadError)) throw err;
+    throw err.status === 501
+      ? new PcApagada("Este posteo necesita la cuenta, que se usa desde la PC de la oficina, y el servicio no está configurado.", 501)
+      : pcNoResponde();
+  }
+  let res: Response;
+  try {
+    res = await fetch(`${pc.worker}/instagram`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${pc.secret}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ url, headers }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(25_000),
+    });
+  } catch {
+    throw pcNoResponde();
+  }
+  const data = (await res.json().catch(() => null)) as (RespuestaPc & { error?: string }) | null;
+  if (res.status === 401) throw new DownloadError("La clave del servicio de la PC no coincide con la de la app.", 502);
+  // Un servicio de antes de que existiera /instagram.
+  if (res.status === 404) {
+    throw new DownloadError("El servicio de la PC de la oficina está desactualizado: hay que reemplazar server.mjs por el nuevo y tocar Reiniciar.", 502);
+  }
+  if (!res.ok || !data || typeof data.status !== "number") {
+    throw new DownloadError(data?.error ?? `El servicio de la PC respondió ${res.status}.`, res.status === 504 ? 504 : 502);
+  }
+  return { status: data.status, location: data.location ?? null, type: data.type ?? null, body: String(data.body ?? "") };
+}
+
+function pcNoResponde() {
+  return new PcApagada("Este posteo necesita la cuenta, que se usa desde la PC de la oficina: no responde. ¿Está prendida?", 503);
 }
 
 /** Lo que contestó Instagram cuando no dio el dato, en algo que se pueda decir (y anotar en la conexión). */
@@ -161,17 +199,20 @@ function problema(status: number, data: Record<string, unknown> | null) {
   if (status === 404 || /not found|unavailable|does not exist|not authorized/i.test(message)) {
     return new CuentaError("No está disponible: puede estar borrado o ser de una cuenta privada que la cuenta no sigue.", null, 404);
   }
-  if (status === 403) return new CuentaError("Instagram no dejó hacer el pedido. Probá de nuevo en un rato.", null, 403);
+  // Un 403, o un 200 con "Se produjo un error": Instagram no dejó hacer el pedido, sin decir por qué.
+  if (status === 403 || (status === 200 && data?.status === "fail")) {
+    return new CuentaError("Instagram no dejó hacer el pedido. Probá de nuevo en un rato.", null, 403);
+  }
   return new CuentaError(`Instagram respondió ${status}. Probá de nuevo en un rato.`, null);
 }
 
 /**
  * Prueba lo que pegó un admin antes de guardarlo: si Instagram no lo acepta, no se guarda. Devuelve la
- * cuenta, para mostrar cuál quedó conectada. Si Instagram solo frenó el pedido (no dijo que la sesión no
- * sirve), se guarda igual sin saber cuál es (usuario null): se prueba con el primer posteo. Pasa desde
- * Vercel: este pedido (users/<id>/info) da 403 en i.instagram.com y 429 en www.
+ * cuenta, para mostrar cuál quedó conectada. Si no se pudo saber (Instagram frenó el pedido sin decir que
+ * la sesión no sirve, o la PC de la oficina no responde), se guarda igual sin saber cuál es (usuario null,
+ * con el motivo en `aviso`): se prueba con el primer posteo.
  */
-export async function probarSesion(raw: string): Promise<{ sesion: SesionInstagram; usuario: string | null }> {
+export async function probarSesion(raw: string): Promise<{ sesion: SesionInstagram; usuario: string | null; aviso?: string }> {
   const sesion = leerSessionid(raw);
   if (!sesion) {
     throw new DownloadError("Eso no parece la cookie sessionid de Instagram: es un texto largo que empieza con números y un %3A.", 400);
@@ -189,7 +230,12 @@ export async function probarSesion(raw: string): Promise<{ sesion: SesionInstagr
       );
     }
     if (err instanceof CuentaError && err.estado === "verificar") throw new DownloadError(mensajeVerificar(null), 400);
-    if (err instanceof CuentaError && esFrenado(err)) return { sesion, usuario: null };
+    if (err instanceof CuentaError && esFrenado(err)) {
+      return { sesion, usuario: null, aviso: "Cuenta guardada. Instagram no dejó confirmar cuál es: se prueba con el primer posteo." };
+    }
+    if (err instanceof PcApagada) {
+      return { sesion, usuario: null, aviso: "Cuenta guardada. La PC de la oficina no responde: se confirma con el primer posteo que la necesite." };
+    }
     throw err;
   }
 }

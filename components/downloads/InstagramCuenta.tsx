@@ -61,7 +61,7 @@ export function InstagramCuentaPanel({ estado, onCambio }: { estado: InstagramEs
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) throw new Error(data?.error ?? `El servidor respondió ${res.status}.`);
-      toast(data.usuario ? `Cuenta @${data.usuario} conectada` : "Cuenta conectada. Instagram no dejó confirmar cuál es: se prueba con el primer posteo.");
+      toast(data.usuario ? `Cuenta @${data.usuario} conectada` : (data.aviso ?? "Cuenta guardada: se prueba con el primer posteo."));
       setSesion("");
       setCambiando(false);
       onCambio();
@@ -92,7 +92,7 @@ export function InstagramCuentaPanel({ estado, onCambio }: { estado: InstagramEs
     <div className="text-sm">
       <PanelTitle
         title="Cuenta de Instagram"
-        hint="Para los posteos que Instagram solo muestra a una cuenta mayor de edad, como los de marcas de bebidas con alcohol. Se usa solo cuando el posteo no se ve sin ella."
+        hint="Para los posteos que Instagram solo muestra a una cuenta mayor de edad, como los de marcas de bebidas con alcohol. Se usa solo cuando el posteo no se ve sin ella, desde la PC de la oficina (la misma de YouTube)."
       />
 
       {!estado.listo ? (

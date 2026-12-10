@@ -439,7 +439,7 @@ export function DownloadsShell({ drive, metricas = false }: { drive: DriveConfig
               icon: <PlatformIcon platform="instagram" />,
               title: "Instagram",
               text: cuentaIg
-                ? "Reels, videos, fotos y carruseles enteros, también los de marcas de bebidas con alcohol (con la cuenta del estudio)."
+                ? "Reels, videos, fotos y carruseles enteros. Los de marcas de bebidas, con la cuenta del estudio desde la PC de la oficina."
                 : "Reels, videos, fotos y carruseles enteros, de cuentas públicas.",
             },
             { icon: <PlatformIcon platform="pinterest" />, title: "Pinterest", text: "Videos e imágenes en su tamaño original, también con links pin.it." },
