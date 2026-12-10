@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, CircleAlert, Loader2, Plus, X } from "lucide-react";
+import { Check, CircleAlert, Copy, Loader2, Pencil, Plus, X } from "lucide-react";
 import { toast } from "@/components/ui/toaster";
 import { Hint } from "@/components/ui/tooltip";
 import {
@@ -18,6 +18,7 @@ import type { BrandPatch } from "@/lib/repos/brands";
 import type { Brand } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { SocialIcon } from "../SocialIcon";
+import { copyWithToast } from "./Section";
 
 /** La foto de perfil de una cuenta, a través de la app (las redes no dejan pedirla desde el navegador). */
 export const profilePhotoUrl = ({ network, handle }: BrandSocial) =>
@@ -37,9 +38,20 @@ export async function fetchProfilePhoto(account: BrandSocial): Promise<File> {
 
 /* ───────── las cuentas ───────── */
 
+/** El color de cada red, para su ícono (Instagram, su degradé). */
+const NETWORK_BG: Record<SocialNetwork, string> = {
+  instagram: "radial-gradient(circle at 30% 107%, #fdf497 0%, #fd5949 45%, #d6249f 60%, #285AEB 90%)",
+  tiktok: "#000000",
+  facebook: "#1877F2",
+  youtube: "#FF0000",
+  x: "#000000",
+  linkedin: "#0A66C2",
+};
+
 /**
- * Las redes del cliente: se suman pegando el link al perfil (la red sale del link) o escribiendo el
- * usuario y eligiendo la red. Se guardan al toque.
+ * Las redes del cliente: el ícono de cada una, con su color, abre el perfil; al pasar el mouse se
+ * desliza al costado el botón que copia el link. Con el lápiz se suman (pegando el link al perfil
+ * o escribiendo el usuario) y se quitan. Se guardan al toque.
  */
 export function SocialsField({
   brand,
@@ -52,7 +64,7 @@ export function SocialsField({
   missing: boolean;
 }) {
   const socials = brand.socials ?? [];
-  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState(false);
 
   const add = async (account: BrandSocial) => {
     if (socials.some((s) => socialKey(s) === socialKey(account))) {
@@ -65,57 +77,112 @@ export function SocialsField({
   const remove = (account: BrandSocial) =>
     save({ socials: socials.filter((s) => socialKey(s) !== socialKey(account)) }, `${socialLabel(account)} quitada de sus redes`);
 
-  return (
-    <div className="mt-6">
-      <p className="eyebrow mb-2">Redes</p>
-      {missing ? (
+  if (missing) {
+    return (
+      <div className="mt-6">
+        <p className="eyebrow mb-2">Redes</p>
         <p className="text-sm text-muted-foreground">
           Para guardar sus redes falta correr <code className="rounded bg-foreground/10 px-1 text-[13px]">supabase/migracion-redes.sql</code> en Supabase.
         </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-6">
+      <p className="eyebrow mb-2">Redes</p>
+      {editing ? (
+        <div className="rounded-2xl border border-foreground/[0.06] bg-card/80 p-2">
+          {socials.length > 0 && (
+            <ul className="mb-2 flex flex-wrap items-center gap-1.5 px-1 pt-1" aria-label="Sus redes">
+              {socials.map((s) => (
+                <li
+                  key={socialKey(s)}
+                  className="inline-flex h-8 max-w-full items-center gap-1.5 rounded-full border border-foreground/[0.06] bg-card pl-2.5 pr-1 text-sm shadow-sm"
+                >
+                  <SocialIcon network={s.network} className="h-3.5 w-3.5" />
+                  <span className="min-w-0 truncate">
+                    {socialLabel(s)}
+                    <span className="sr-only"> en {socialName(s.network)}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => remove(s)}
+                    aria-label={`Quitar ${socialLabel(s)} de ${socialName(s.network)}`}
+                    className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <AddSocial onAdd={add} onClose={() => setEditing(false)} />
+        </div>
       ) : (
-        <ul className="flex flex-wrap items-center gap-1.5" aria-label="Sus redes">
+        <ul className="flex flex-wrap items-center gap-2" aria-label="Sus redes">
           {socials.map((s) => (
-            <li
-              key={socialKey(s)}
-              className="inline-flex h-8 max-w-full items-center gap-1.5 rounded-full border border-foreground/[0.06] bg-card pl-2.5 pr-1 text-sm shadow-sm"
-            >
-              <SocialIcon network={s.network} className="h-3.5 w-3.5" />
-              <a
-                href={socialUrl(s)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="min-w-0 truncate underline-offset-2 hover:underline"
-                title={`Abrir en ${socialName(s.network)}`}
-              >
-                {socialLabel(s)}
-                <span className="sr-only"> en {socialName(s.network)}</span>
-              </a>
-              <button
-                type="button"
-                onClick={() => remove(s)}
-                aria-label={`Quitar ${socialLabel(s)} de ${socialName(s.network)}`}
-                className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </li>
+            <SocialLink key={socialKey(s)} account={s} />
           ))}
-          <li className={cn(adding && "basis-full")}>
-            {adding ? (
-              <AddSocial onAdd={add} onClose={() => setAdding(false)} />
+          <li>
+            {socials.length ? (
+              <Hint label="Sumar o quitar redes">
+                <button
+                  type="button"
+                  onClick={() => setEditing(true)}
+                  aria-label="Sumar o quitar redes"
+                  className="grid h-9 w-9 place-items-center rounded-full border border-dashed border-foreground/20 text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+              </Hint>
             ) : (
               <button
                 type="button"
-                onClick={() => setAdding(true)}
-                className="inline-flex h-8 items-center gap-1 rounded-full border border-dashed border-foreground/20 px-3 text-sm text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground"
+                onClick={() => setEditing(true)}
+                className="inline-flex h-9 items-center gap-1 rounded-full border border-dashed border-foreground/20 px-3 text-sm text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground"
               >
-                <Plus className="h-3.5 w-3.5" /> {socials.length ? "Sumar otra" : "Sumar una red"}
+                <Plus className="h-3.5 w-3.5" /> Sumar una red
               </button>
             )}
           </li>
         </ul>
       )}
     </div>
+  );
+}
+
+/** Una cuenta: su ícono abre el perfil y, al costado, se desliza el botón que copia el link. */
+function SocialLink({ account }: { account: BrandSocial }) {
+  const url = socialUrl(account);
+  const label = socialLabel(account);
+  const name = socialName(account.network);
+  return (
+    <li className="group/red flex items-center rounded-full bg-card shadow-sm ring-1 ring-foreground/[0.08]">
+      <Hint label={`${label} en ${name}`}>
+        <a
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Abrir ${label} en ${name}`}
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white ring-1 ring-inset ring-white/10 transition-transform hover:scale-105"
+          style={{ background: NETWORK_BG[account.network] }}
+        >
+          <SocialIcon network={account.network} className="h-[18px] w-[18px]" />
+        </a>
+      </Hint>
+      <span className="grid w-0 overflow-hidden opacity-0 transition-[width,opacity] duration-200 ease-smooth group-focus-within/red:w-9 group-focus-within/red:opacity-100 group-hover/red:w-9 group-hover/red:opacity-100 [@media(hover:none)]:w-9 [@media(hover:none)]:opacity-100">
+        <button
+          type="button"
+          onClick={() => copyWithToast(url, `Link copiado: ${url}`)}
+          aria-label={`Copiar el link de ${label} en ${name}`}
+          title="Copiar el link"
+          className="grid h-9 w-9 -translate-x-3 place-items-center rounded-full text-muted-foreground transition-[transform,color] duration-200 ease-smooth hover:text-foreground group-focus-within/red:translate-x-0 group-hover/red:translate-x-0 [@media(hover:none)]:translate-x-0"
+        >
+          <Copy className="h-3.5 w-3.5" />
+        </button>
+      </span>
+    </li>
   );
 }
 
@@ -232,63 +299,11 @@ function AddSocial({ onAdd, onClose }: { onAdd: (account: BrandSocial) => Promis
 
 /* ───────── la foto de perfil como logo ───────── */
 
-/**
- * Debajo del logo: cada cuenta con su foto de perfil, para usarla como logo con un click (como un
- * checkbox). La marcada es la que es el logo ahora; desmarcarla quita el logo.
- */
-export function LogoFromSocials({
-  brand,
-  picking,
-  onPick,
-  onClear,
-}: {
-  brand: Brand;
-  /** La cuenta cuya foto se está subiendo. */
-  picking: string | null;
-  onPick: (account: BrandSocial) => void;
-  onClear: () => void;
-}) {
-  const socials = brand.socials ?? [];
-  // Sin redes no hay fotos para elegir: se avisa que existe la opción (también si ya tiene logo).
-  if (!socials.length) {
-    return (
-      <p className="mt-2 text-xs text-muted-foreground">
-        {brand.logo_url
-          ? "¿Preferís su foto de perfil? Sumá sus redes y elegila acá."
-          : "¿No tenés el logo? Sumá sus redes y usá su foto de perfil."}
-      </p>
-    );
-  }
-
-  return (
-    <div className="mt-4" role="group" aria-labelledby="logo-de-redes">
-      <p id="logo-de-redes" className="eyebrow mb-2">
-        {brand.logo_url ? "O su foto de perfil" : "Usar su foto de perfil"}
-      </p>
-      <ul className="grid gap-1.5">
-        {socials.map((s) => {
-          const key = socialKey(s);
-          return (
-            <li key={key}>
-              <PhotoOption
-                account={s}
-                checked={brand.logo_from === key}
-                busy={picking === key}
-                disabled={!!picking}
-                onToggle={() => (brand.logo_from === key ? onClear() : onPick(s))}
-              />
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
-
 /** Menos que esto se ve borroso en la ficha. */
 const SMALL = 200;
 
-function PhotoOption({
+/** Una cuenta con su foto de perfil, para usarla como logo (en el selector del logo de la ficha). */
+export function PhotoOption({
   account,
   checked,
   busy,

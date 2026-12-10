@@ -7,9 +7,12 @@ import { ChevronDown, ChevronUp, Plus, Settings2, X } from "lucide-react";
 import { openNewClient } from "@/components/clients/newClient";
 import { Hint } from "@/components/ui/tooltip";
 import { useEsAdmin } from "@/hooks/useEsAdmin";
+import { refrescarNoLeidos, useNoLeidosCorreo } from "@/lib/correo/noLeidos";
 import { AJUSTES, AJUSTES_LABEL, LIBRARY_HUB, MODULES, NAV, type AppModule } from "@/lib/modules";
 import { STUDIO } from "@/lib/site";
 import { cn } from "@/lib/utils";
+import { useAccount } from "./AccountProvider";
+import { NovedadesLink } from "./Novedades";
 
 /** El título de cada sección de la lista. */
 const SECCION_CLASE = "site-label mt-3 flex items-center gap-2 border-t border-cream/10 px-2 pb-1 pt-4 text-cream/45";
@@ -100,8 +103,16 @@ export function Sidebar({
   current: AppModule;
 }) {
   const admin = useEsAdmin();
+  // Los mails sin leer de Recibidos van al lado de Correo: se pregunta al abrir (como mucho, una vez por minuto).
+  const yo = useAccount()?.user?.id ?? null;
+  const noLeidos = useNoLeidosCorreo(yo);
+  useEffect(() => {
+    if (open) refrescarNoLeidos(yo);
+  }, [open, yo]);
+
   const item = (m: AppModule) => {
     const active = m.href === current.href;
+    const sinLeer = m.href === "/correo" && noLeidos ? noLeidos : 0;
     const body = (
       <>
         <span
@@ -115,7 +126,7 @@ export function Sidebar({
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2 font-display text-[1.35rem] leading-tight">
             {m.label}
-            {m.soon && (
+            {(m.soon || m.soloAdmins) && (
               <span className="rounded-full bg-cream/10 px-1.5 py-px font-ui text-[10px] font-medium text-cream/50">
                 pronto
               </span>
@@ -123,6 +134,15 @@ export function Sidebar({
           </span>
           <span className="block truncate text-xs text-cream/45">{m.description}</span>
         </span>
+        {sinLeer > 0 && (
+          <span
+            title={`${sinLeer} ${sinLeer === 1 ? "mail sin leer" : "mails sin leer"} en Recibidos`}
+            className="mr-1 shrink-0 rounded-full bg-primary px-2 py-0.5 text-xs font-semibold tabular-nums text-primary-foreground"
+          >
+            {sinLeer > 99 ? "99+" : sinLeer}
+            <span className="sr-only"> sin leer</span>
+          </span>
+        )}
       </>
     );
 
@@ -195,7 +215,9 @@ export function Sidebar({
             {MODULES.filter((m) => !m.seccion).map(item)}
             {/* Por sección: Trabajo, Crear, Archivos, Librerías y Recreo. El título de Librerías lleva a
                 /library, que abre la última que usaste. */}
-            {NAV.filter((s) => s.modulos.length).map((s) => [
+            {NAV.map((s) => ({ ...s, modulos: s.modulos.filter((m) => admin || !m.soloAdmins) }))
+              .filter((s) => s.modulos.length)
+              .map((s) => [
               s.id === "librerias" ? (
                 <Link
                   key={`s-${s.id}`}
@@ -248,9 +270,12 @@ export function Sidebar({
           )}
 
           <div className="flex shrink-0 items-center justify-between px-2 pb-1 pt-3">
-            <Link href="/privacidad" onClick={() => onOpenChange(false)} className="site-label text-cream/40 transition-colors hover:text-cream">
-              Privacidad
-            </Link>
+            <div className="flex items-center gap-3">
+              <NovedadesLink onClick={() => onOpenChange(false)} className="site-label text-cream/40 transition-colors hover:text-cream" />
+              <Link href="/privacidad" onClick={() => onOpenChange(false)} className="site-label text-cream/40 transition-colors hover:text-cream">
+                Privacidad
+              </Link>
+            </div>
             <p className="text-[11px] text-cream/40">
               <kbd className="rounded border border-cream/20 bg-cream/5 px-1 font-ui">Esc</kbd> para cerrar
             </p>

@@ -1,12 +1,14 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Archive, Download, FileUp, Play, Plus, RefreshCw, Settings, ShieldCheck, Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { BarAction, BarButton, BarDivider, BarPopover, BarSegmented, ContextBar } from "@/components/shell/ContextBar";
 import { isBusy, useConverterQueue, type QueueSettings } from "@/hooks/useConverterQueue";
 import { useStoredState } from "@/hooks/useStoredState";
+import { tomarArchivos } from "@/lib/inicio/entrega";
 import { outputName, type FormatTarget, type Operation, type Targets } from "@/lib/converter/catalog";
+import { anotarUso } from "@/lib/uso/registrar";
 import { cn } from "@/lib/utils";
 import { ConverterSettings } from "./ConverterSettings";
 import { FileRow } from "./FileRow";
@@ -39,6 +41,20 @@ export function ConverterShell({ configured }: { configured: boolean }) {
   const [optionsFor, setOptionsFor] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // Los que se soltaron en el Inicio ("Convertir" o "Comprimir"): se suman al abrir, con esa operación.
+  const [deInicio, setDeInicio] = useState<File[] | null>(null);
+  useEffect(() => {
+    const p = tomarArchivos(["conversor", "compresor"]);
+    if (!p) return;
+    if (p.destino === "compresor") setOperation("compress");
+    setDeInicio(p.archivos);
+  }, []);
+  useEffect(() => {
+    if (!deInicio) return;
+    queue.addFiles(deInicio);
+    setDeInicio(null);
+  }, [deInicio, queue]);
 
   const mode = MODES.find((m) => m.value === operation)!;
   const { items } = queue;
@@ -74,6 +90,7 @@ export function ConverterShell({ configured }: { configured: boolean }) {
       a.target = "_blank";
       a.rel = "noreferrer";
       a.click();
+      anotarUso({ accion: "descarga", tipo: "archivo", formato: i.output });
       await new Promise((r) => setTimeout(r, 400));
     }
   };

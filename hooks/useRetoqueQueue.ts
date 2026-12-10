@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAccount } from "@/components/shell/AccountProvider";
+import { registrarUso } from "@/lib/inicio/uso";
+import { bajarDeMagnific, ErrorDescarga } from "@/lib/magnific/bajar.client";
 import { supabase } from "@/lib/supabase";
 import { prepareImage } from "@/lib/retoque/prepare.client";
 import { inputPath, RETOQUE_BUCKET, storageMessage } from "@/lib/retoque/storage";
@@ -76,13 +78,17 @@ export function useRetoqueQueue() {
         if (!res.ok || typeof body?.file !== "string") throw new Error(body?.error ?? `Error ${res.status}`);
 
         patch(id, { status: "downloading" });
-        const file = await fetch(body.file);
-        if (!file.ok) throw new Error(file.status === 410 ? "El resultado venció antes de bajarlo: reintentá" : "No se pudo bajar el resultado");
-        const result = await file.blob();
+        let result: Blob;
+        try {
+          result = new Blob([await bajarDeMagnific(body.directo, body.file)], { type: "image/png" });
+        } catch (e) {
+          throw new Error(e instanceof ErrorDescarga && e.status === 410 ? "El resultado venció antes de bajarlo: reintentá" : (e as Error).message);
+        }
 
         // Si mientras tanto la sacaron de la lista, no se guarda nada.
         if (!itemsRef.current.some((i) => i.id === id)) return;
         patch(id, { status: "done", result, resultUrl: URL.createObjectURL(result) });
+        registrarUso("retoque", { bytes: itemsRef.current.find((i) => i.id === id)?.file.size ?? null });
       } catch (e) {
         patch(id, { status: "error", error: e instanceof Error ? e.message : "Algo falló" });
       }

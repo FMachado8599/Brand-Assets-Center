@@ -8,10 +8,13 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
 import { useClients } from "@/hooks/useClients";
 import { useStoredState } from "@/hooks/useStoredState";
+import { useAlArrancarConMarca } from "@/components/inicio/MarcaActiva";
+import { tomarArchivos } from "@/lib/inicio/entrega";
 import { pieceInfo, placementInfo } from "@/lib/ads/placements";
 import { ctaText } from "@/lib/ads/text";
 import { initials } from "@/lib/clients/color";
 import { fold } from "@/lib/redaccion/text";
+import { anotarUso } from "@/lib/uso/registrar";
 import { cn } from "@/lib/utils";
 import { AddPieceDialog } from "./AddPieceDialog";
 import { SlidesDialog } from "./SlidesDialog";
@@ -62,7 +65,7 @@ function pieceFolder(piece: Piece, index: number) {
 }
 
 export function AdsShell() {
-  const [stored, setOpts] = useStoredState<AdOptions>("ads:opciones", DEFAULT_OPTIONS);
+  const [stored, setOpts, optsListos] = useStoredState<AdOptions>("ads:opciones", DEFAULT_OPTIONS);
   const opts = { ...DEFAULT_OPTIONS, ...stored };
   const set = (patch: Partial<AdOptions>) => setOpts((o) => ({ ...o, ...patch }));
   const [pieces, setPieces] = useState<Piece[]>([]);
@@ -118,6 +121,20 @@ export function AdsShell() {
     },
     [addPiece]
   );
+
+  // Lo que se soltó en el Inicio ("Verlo en Ads") arma la pieza sola.
+  useEffect(() => {
+    const p = tomarArchivos("ads");
+    if (p) quickAdd(p.archivos);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Con el modo marca prendido, arranca con esa marca (su Instagram, si lo tiene en la ficha).
+  useAlArrancarConMarca((c) => {
+    if (opts.clientId === c.id) return;
+    const instagram = c.socials?.find((s) => s.network === "instagram")?.handle;
+    set({ clientId: c.id, account: instagram ?? handleOf(c.name) });
+  }, { listo: optsListos });
 
   /** Abre el orden de los slides; si se suman archivos, quedan al final, marcados como nuevos. */
   const openOrder = async (piece: Piece, files?: File[]) => {
@@ -280,6 +297,10 @@ export function AdsShell() {
 
   const sourceOf = (t: MockupTarget) => shown.current.get(`${t.piece.id}:${t.card.id}:${t.placement}`);
 
+  /** Para el registro de uso (Ajustes → Uso): cuántos mockups y de qué cliente. */
+  const anotar = (accion: "copia" | "descarga", cantidad: number, formato: "png" | "zip") =>
+    anotarUso({ accion, tipo: "mockup", formato, cantidad, item: client?.name ?? null });
+
   const run = async (job: () => Promise<void>) => {
     setExporting(true);
     try {
@@ -295,6 +316,7 @@ export function AdsShell() {
     run(async () => {
       const index = pieces.findIndex((p) => p.id === t.piece.id);
       saveFile(await buildImage(t, sourceOf(t)), `${pieceFolder(t.piece, index)} - ${mockupFile(t)}.png`);
+      anotar("descarga", 1, "png");
     });
 
   const copyOne = async (t: MockupTarget) => {
@@ -305,6 +327,7 @@ export function AdsShell() {
     try {
       // La promesa va directo al portapapeles: Safari solo deja copiar si el pedido sale del mismo click.
       await navigator.clipboard.write([new ClipboardItem({ "image/png": buildImage(t, sourceOf(t)) })]);
+      anotar("copia", 1, "png");
       toast("Imagen copiada: pegala donde quieras");
     } catch (err) {
       toast(err instanceof DOMException ? "El navegador no dejó copiar la imagen: usá Descargar." : err instanceof Error ? err.message : "No se pudo copiar.", "error");
@@ -322,6 +345,7 @@ export function AdsShell() {
     const zip = new JSZip();
     for (const e of entries) zip.file(e.name, await buildImage(e.target));
     saveFile(await zip.generateAsync({ type: "blob" }), zipName);
+    anotar("descarga", entries.length, "zip");
     toast(`${entries.length} imágenes en un .zip`);
   };
 
@@ -330,7 +354,10 @@ export function AdsShell() {
       const index = pieces.findIndex((p) => p.id === piece.id);
       const folder = pieceFolder(piece, index);
       const targets = targetsOf(piece);
-      if (targets.length === 1) return saveFile(await buildImage(targets[0]), `${folder} - ${mockupFile(targets[0])}.png`);
+      if (targets.length === 1) {
+        saveFile(await buildImage(targets[0]), `${folder} - ${mockupFile(targets[0])}.png`);
+        return anotar("descarga", 1, "png");
+      }
       await zipOf(
         targets.map((target) => ({ name: `${mockupFile(target)}.png`, target })),
         `${folder}.zip`
@@ -343,7 +370,10 @@ export function AdsShell() {
       const entries = pieces.flatMap((piece, i) =>
         targetsOf(piece).map((target) => ({ name: `${pieceFolder(piece, i)}/${mockupFile(target)}.png`, target }))
       );
-      if (entries.length === 1) return saveFile(await buildImage(entries[0].target), entries[0].name.replace("/", " - "));
+      if (entries.length === 1) {
+        saveFile(await buildImage(entries[0].target), entries[0].name.replace("/", " - "));
+        return anotar("descarga", 1, "png");
+      }
       const account = (opts.account || "anuncios").replace(/[^\w.-]+/g, "-");
       await zipOf(entries, `mockups-${account}.zip`);
     });

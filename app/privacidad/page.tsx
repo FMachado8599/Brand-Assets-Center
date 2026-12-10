@@ -77,8 +77,32 @@ const SECTIONS: { id: string; title: string; lang?: string; body: ReactNode }[] 
           <strong>Descargas.</strong> Cuando bajás algo en Descargas queda anotado con tu cuenta: cuándo, de qué
           plataforma y posteo (el link, el título y la cuenta que lo publicó), qué bajaste (video, foto, portada o
           audio), a dónde lo guardaste y si fue desde la red de la oficina. Para saber eso comparamos tu IP con la de la
-          oficina en el momento; tu IP no se guarda. Lo ve solo quien administra Descargas, para las estadísticas del
-          estudio. En YouTube, tu nombre también se ve en la PC de la oficina que baja los videos, mientras lo baja.
+          oficina en el momento; tu IP no se guarda. Lo ven quien administra Descargas y los admins de la app, para las
+          estadísticas del estudio. En YouTube, tu nombre también se ve en la PC de la oficina que baja los videos,
+          mientras lo baja.
+        </li>
+        <li>
+          <strong>Uso de las herramientas.</strong> Con tu cuenta queda anotado cuándo entrás a cada herramienta (las
+          recargas no cuentan), cuándo copiás algo al portapapeles y cuándo bajás algo: en qué herramienta, qué tipo de
+          cosa (un emoji, un ícono, un texto, un logo…), cuántas y si fue desde la red de la oficina. A veces también el
+          nombre de lo que era (el emoji, el ícono, el cliente). <strong>Lo que copiás no se guarda</strong>: ni el texto
+          ni la imagen. Lo ven solo los admins de la app, para saber quién usa cada herramienta y cuándo.
+        </li>
+        <li>
+          <strong>Qué días entrás.</strong> Con tu cuenta queda anotado cada día en que entrás a la app: a qué hora fue la
+          primera y la última página y cuántas abriste. Sirve para mostrarte las novedades una vez, la primera vez que
+          entrás en el día, y para contar en el uso cuántos días entró cada uno. Lo ves vos y los admins de la app; si se
+          borra tu cuenta, se borra.
+        </li>
+        <li>
+          <strong>Tu cumpleaños.</strong> Si lo cargás (es opcional), solo el día y el mes: el año no se pide. Lo ve todo
+          el estudio, en tu perfil, en Inicio, en el Calendario y en el saludo de Slack del día.
+        </li>
+        <li>
+          <strong>Tu correo.</strong> Si conectás tu casilla @{STUDIO_DOMAIN} en Correo, guardamos tu usuario y la
+          contraseña de esa casilla, cifrados. La app no copia tus mails: cada vez que abrís la bandeja se conecta al
+          servidor de correo del estudio con esos datos, así que lo que hacés acá se ve en Outlook y al revés. Las fotos y
+          los nombres de los contactos que se cargan a mano los ve todo el estudio.
         </li>
         <li>
           <strong>En tu navegador.</strong> Una copia de tus preferencias y redacciones, para que todo cargue al
@@ -93,7 +117,7 @@ const SECTIONS: { id: string; title: string; lang?: string; body: ReactNode }[] 
     body: (
       <>
         <p>
-          {APP_NAME} usa servicios de Google de tres formas, y en cada una pide solo el permiso que necesita esa función:
+          {APP_NAME} usa servicios de Google de estas formas, y en cada una pide solo el permiso que necesita esa función:
         </p>
         <ul>
           <li>
@@ -113,6 +137,12 @@ const SECTIONS: { id: string; title: string; lang?: string; body: ReactNode }[] 
             que él elige, crear subcarpetas y subir ahí el material de cada pieza. La app solo trabaja dentro de esa
             carpeta. El acceso se guarda cifrado en el servidor y se puede desconectar desde la app en cualquier momento.
             Es la cuenta del estudio: con esto no se entra al Drive de nadie más.
+          </li>
+          <li>
+            <strong>El calendario del estudio (Calendario).</strong> Con esa misma cuenta del estudio, permiso de Calendar
+            (<code>calendar</code>): la app lee las reuniones y los feriados del calendario que elige un administrador para
+            mostrarlos en el Calendario, y crea reuniones con invitados (con link de Meet si se pide). Es el calendario del
+            estudio: no se lee el de ninguna persona.
           </li>
         </ul>
         <p>
@@ -159,7 +189,7 @@ const SECTIONS: { id: string; title: string; lang?: string; body: ReactNode }[] 
       <ul>
         <li>
           <strong>Supabase:</strong> la base de datos y el inicio de sesión. Ahí se guardan tu cuenta, tu perfil (con la
-          foto que subas), tus preferencias, tus redacciones, las visitas y el registro de descargas. Las imágenes de
+          foto que subas), tus preferencias, tus redacciones, las visitas y los registros de uso y de descargas. Las imágenes de
           Retoque pasan por ahí solo mientras se procesan: se borran apenas termina.
         </li>
         <li>
@@ -174,6 +204,19 @@ const SECTIONS: { id: string; title: string; lang?: string; body: ReactNode }[] 
           conexión que hace un administrador. De ahí vienen las tareas, las personas asignadas y, si la elegís, tu foto.
         </li>
         <li>
+          <strong>Slack:</strong> el bot del estudio, que conecta un administrador. Cruza a cada persona por su mail para
+          mandarle por privado los avisos que elige en su perfil (menciones, asignaciones, el resumen del día) y publica
+          en el canal de cada marca. El acceso se guarda cifrado en el servidor.
+        </li>
+        <li>
+          <strong>El servidor de correo del estudio:</strong> si conectás tu casilla, la app lee y manda tus mails
+          conectándose ahí (IMAP y SMTP), igual que Outlook.
+        </li>
+        <li>
+          <strong>Influencity:</strong> los datos de las campañas con influencers (publicaciones, métricas y perfiles
+          públicos) se traen de Influencity para verlos por cliente. Solo lo usan los admins.
+        </li>
+        <li>
           <strong>Spotify:</strong> en el Jam del estudio, quien hace de DJ conecta su cuenta de Spotify para mostrar qué
           suena y sumar canciones a la cola. El acceso se guarda cifrado en el servidor.
         </li>
@@ -183,7 +226,9 @@ const SECTIONS: { id: string; title: string; lang?: string; body: ReactNode }[] 
         </li>
         <li>
           <strong>OpenAI:</strong> cuando buscás en Emojis, el texto que escribís puede enviarse para encontrar emojis por
-          significado. Solo viaja la búsqueda.
+          significado. En Redacción, el texto que pedís completar o mejorar. En Inicio, para redactar el resumen del día
+          se mandan los títulos de tus tareas, las menciones, quién está fuera y los cumpleaños: solo eso, y no se guarda.
+          Nada de esto incluye datos de Google.
         </li>
         <li>
           <strong>FreeConvert:</strong> los archivos que convertís o comprimís en el Conversor van directo a FreeConvert
@@ -216,13 +261,14 @@ const SECTIONS: { id: string; title: string; lang?: string; body: ReactNode }[] 
     body: (
       <>
         <p>
-          Lo de tu cuenta, mientras la cuenta exista. Las conexiones con Google, Basecamp y Spotify, hasta que se
-          desconectan. Las visitas y el registro de descargas, para las estadísticas internas del estudio.
+          Lo de tu cuenta, mientras la cuenta exista. Las conexiones con Google, Basecamp, Slack, Spotify y tu correo,
+          hasta que se desconectan. Las visitas y los registros de uso y de descargas, para las estadísticas internas del
+          estudio.
         </p>
         <p>
-          Si pedís que borremos tu cuenta, se borran también tu perfil, tus preferencias, tus redacciones y lo que
-          recibimos de Google. Las tarjetas que creaste siguen en el tablero compartido, y tus visitas y descargas quedan
-          en las estadísticas, pero sin tu nombre.
+          Si pedís que borremos tu cuenta, se borran también tu perfil, tus preferencias, tus redacciones, los datos de tu
+          casilla y lo que recibimos de Google. Las tarjetas que creaste siguen en el tablero compartido, y tus visitas,
+          descargas y lo que usaste quedan en las estadísticas, pero sin tu nombre.
         </p>
       </>
     ),
@@ -233,7 +279,7 @@ const SECTIONS: { id: string; title: string; lang?: string; body: ReactNode }[] 
     body: (
       <p>
         La app funciona solo con HTTPS. Qué datos puede ver cada cuenta lo controla la base de datos. Los accesos a otros
-        servicios (Google Drive, Basecamp, Spotify) se guardan cifrados y solo se usan desde el servidor, y las
+        servicios (Google Drive y Calendar, Basecamp, Slack, Spotify y tu correo) se guardan cifrados y solo se usan desde el servidor, y las
         contraseñas se guardan como huella cifrada.
       </p>
     ),
@@ -273,6 +319,11 @@ const SECTIONS: { id: string; title: string; lang?: string; body: ReactNode }[] 
             <strong>Agency Drive</strong> (scope <code>drive</code>): an administrator connects one agency Google account
             so the app can organize and upload presentation files inside the folder they choose. Its tokens are stored
             encrypted on the server and can be disconnected at any time.
+          </li>
+          <li>
+            <strong>Agency calendar</strong> (scope <code>calendar</code>): with that same agency account, the app reads the
+            meetings and holidays of the calendar an administrator chooses and creates meetings with guests. No
+            individual user&apos;s calendar is read.
           </li>
         </ul>
         <p>

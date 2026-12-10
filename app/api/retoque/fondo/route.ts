@@ -14,7 +14,7 @@ const STALE_MS = 60 * 60 * 1000;
 
 /**
  * Quita el fondo de una imagen que el navegador ya subió a Storage (lib/retoque/storage.ts):
- *   { path: "<id de la cuenta>/<uuid>.jpg" } → { file: "/api/magnific/archivo?…" }
+ *   { path: "<id de la cuenta>/<uuid>.jpg" } → { directo: "https://api.magnific.com/…", file: "/api/magnific/archivo?…" }
  * La imagen subida se borra al terminar, salga bien o mal. El resultado no se guarda: la página lo baja
  * con el link firmado de `file`, que vence a los 5 minutos.
  */
@@ -40,7 +40,8 @@ export async function POST(req: Request) {
       if (error || !signed?.signedUrl) throw new MagnificError(storageMessage(error), 422);
 
       const result = await removeBackground(signed.signedUrl);
-      return NextResponse.json({ file: await signedFilePath(result.url, key) });
+      // directo: el navegador lo baja de Magnific (lib/magnific/bajar.client.ts); file, por si no llega.
+      return NextResponse.json({ directo: result.url, file: await signedFilePath(result.url, key) });
     } finally {
       await Promise.all([bucket.remove([path]), removeStale(bucket, userId)]).catch(() => {});
     }

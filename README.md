@@ -4,7 +4,7 @@ Un solo lugar para las herramientas del día a día del estudio:
 
 | Módulo | Ruta | Qué hace |
 | --- | --- | --- |
-| Inicio | `/` | Portada con todas las herramientas y el ingreso con Google |
+| Inicio | `/` | Sin sesión, la portada y el ingreso. Con sesión, tu panel: tus marcas, tu día, tus herramientas por uso, el estudio y un respiro (ver "Inicio") |
 | **Tarjetas** | `/tarjetas` | Textos con su formato y su tipografía, listos para pegar |
 | **Librerías** | `/library` | Emojis, GIFs e íconos para copiar o bajar, cada uno en su sección. `/library` abre la última que usaste |
 | ↳ **Emojis** | `/library/emojis` | Emojis de Apple en PNG: buscás en español o inglés y copiás con un click |
@@ -14,10 +14,11 @@ Un solo lugar para las herramientas del día a día del estudio:
 | **Conversor** | `/conversor` | Convertir y comprimir archivos con FreeConvert |
 | **Redacción** | `/redaccion` | Escribir textos con formato y con los emojis y hashtags de cada cliente a un click, y copiarlos al toque |
 | **Clientes** | `/clientes` | Cada cliente con su logo, sus colores y sus tipografías, y todo lo que tiene a su nombre |
+| **Calendario** | `/calendario` | El mes del estudio: entregas, reuniones del Google Calendar del estudio, cumpleaños, feriados y quién está fuera de oficina. Se agenda con invitados y Meet, y se ve en Google Calendar u Outlook |
 | **Descargas** | `/descargas` | Bajar videos (o sus portadas) y fotos de YouTube, Instagram y Pinterest con el link, con o sin audio, a la compu o a Drive |
 | **Ads** | `/ads` | Ver cada pieza de una pauta (post, carrusel, reel o historia) en los mockups de Instagram: feed, Reels e historias, con todo lo que tapa la app |
 | **Retoque** | `/retoque` | Quitarle el fondo a una imagen con Magnific: sale en PNG transparente, del mismo tamaño |
-| **Rest** | `/rest` | Un recreo: el dino, el buscaminas, la viborita y Fusión, con ranking semanal del estudio |
+| **Rest** | `/rest` | Un recreo: el dino, el buscaminas, la viborita, Fusión y Paleta, con ranking semanal del estudio |
 | **Spotify** | `/spotify` | El Jam del estudio: qué suena, la cola y sumar canciones, también desde la burbuja flotante en toda la app |
 
 La política de privacidad está en `/privacidad`. Inicio y Privacidad tienen su propia estética, editorial (negro, crema y la serif Instrument Serif): `app/page.tsx`, `app/privacidad/page.tsx` y `components/site/`. El mail de contacto de la política se define en `lib/site.ts`.
@@ -28,11 +29,14 @@ La política de privacidad está en `/privacidad`. Inicio y Privacidad tienen su
 
 - **La píldora negra de arriba a la izquierda** abre la sidebar flotante con los módulos. Ahí se navega; `Esc` la cierra. Las librerías (Emojis, GIFs, Íconos) van aparte, al final, bajo **Librerías**.
 - **Ajustes** (solo admins): abajo de todo en la sidebar, en un bloque amarillo, porque son la configuración del estudio y no una herramienta más: **Organización**, **Basecamp** y **Accesos** (ver "Status y Ajustes").
+- **Lo que todavía está en preparación** (hoy **Influencers**) lo ven solo los admins, en su sección de la sidebar con la etiqueta *pronto*. No sale en Inicio ni en el buscador, y al resto la página le dice que viene pronto. Se marca con `soloAdmins: true` en `lib/modules.ts`.
 - **La barra flotante del centro** cambia según el módulo: es desde donde se hace todo (buscar, filtrar, agregar, exportar, configurar). Al pasar de un módulo a otro se transforma en lugar de recargarse.
 - **La flecha del principio de la barra** vuelve, en cada herramienta: si llegaste navegando por la app, a la pantalla anterior (de la ficha de un cliente a "Nueva tarjeta" y de vuelta a la ficha); si entraste directo (un link, una pestaña nueva), sube un nivel, o a Inicio. Con el mouse encima dice a dónde va ("Volver a Clientes").
 - **Las migas** van al lado de la flecha en las pantallas que tienen niveles: la ficha de un cliente (*Clientes › el cliente*), una presentación (*Presentaciones › el cliente · el mes*, y *› Presentar*), las métricas de Descargas y cada juego de Rest. Los niveles de arriba son links; en el celular se ocultan y queda la flecha.
 - Los botones son íconos; si dejás el mouse un segundo encima aparece su nombre.
 - `/` enfoca el buscador del módulo, en cualquier momento.
+- **⌘K** (o Ctrl+K) abre el buscador de toda la app: herramientas, marcas, personas, tareas y emojis, y algunas acciones (modo foco, modo marca).
+- **Abajo a la izquierda** flotan el modo foco (si está corriendo) y el modo marca (si está prendido). Ver "Inicio".
 - **El avatar de arriba a la derecha** es la cuenta: iniciar sesión con Google o cerrarla (ver "Cuentas y visitas").
 
 ### Diseño
@@ -51,6 +55,16 @@ Se prende y se apaga desde la foto de perfil (arriba a la derecha), debajo de tu
 - Un elemento blanco (`bg-white`) que no sea parte de una imagen necesita su versión de noche (`dark:bg-card` o `dark:bg-secondary`), y si tiene texto, su color propio: si no, hereda la crema y queda blanco sobre blanco. Los colores de estado oscuros (`text-amber-800`, `text-emerald-700`…) van con su versión clara (`dark:text-amber-300`, `dark:text-emerald-400`).
 - Los tonos del Board (`TONO` en `lib/board/flujo.ts`) son variables `--tono-*` de `globals.css`, con un valor de día y otro de noche.
 - Lo que ve el cliente se ve siempre de día: la plani compartida (`/p/…`) y el modo Presentar. Inicio sin sesión y Privacidad también, con la clase `tema-dia` (vuelve a poner las variables de día).
+
+### Novedades
+
+Lo que se sumó, se mejoró o se arregló se anuncia **una sola vez**: un panel que se abre solo en la **primera entrada del día** de cada persona, en la página que sea y aunque tuviera la sesión abierta desde antes, con lo que todavía no vio ("3 cosas nuevas desde ayer") y un botón para ir a probar cada cosa. Al mostrarse queda visto; lo visto se guarda en la cuenta (`user_prefs`, clave `novedades:vistas`): no vuelve a aparecer en otra computadora. Lo de más de 60 días no se anuncia (quien entra al estudio no ve el historial como nuevo).
+
+Para leerlas con calma está **/novedades**: todo el historial por mes y por día, con filtros, lo que no habías visto marcado y un link a cada una (`/novedades#id`). Se llega desde el panel ("Ver todas las novedades"), la cuenta (la foto, arriba a la derecha) → **Novedades**, que dice cuántas hay sin ver, el pie de la sidebar y el buscador (Ctrl K). Un punto amarillo sobre la foto avisa que hay algo sin ver.
+
+**La entrada del día:** con cada página que se abre, `/api/visits` llama a `anotar_entrada()` (tabla `entradas`, en `supabase/migracion-uso.sql`: una fila por persona y por día, en hora de Uruguay) y contesta si es la primera del día y cuándo había entrado antes. `VisitTracker` se lo pasa a `lib/entrada.ts`, que lo guarda en el navegador hasta que el panel lo usa. Uso (Ajustes) cuenta con esa tabla los días que entró cada persona. Si falta la migración, la primera página de cada pestaña cuenta como entrada.
+
+**Cómo se anuncia algo:** cuando una feature o un arreglo llega a producción, se suma su entrada arriba de todo en `lib/novedades.ts`, en el mismo cambio: un `id` único que no se cambia después, la `fecha` en que llega al estudio, el `tipo` (`nuevo`, `mejora` o `arreglo`), la `herramienta` (el `id` de `lib/modules.ts`: pone el ícono y el botón "Ir a…"), el título, una bajada y los puntos de lo que se puede hacer, en criollo. `destacada` la pone grande arriba; `soloAdmins`, solo para admins. El panel está en `components/shell/Novedades.tsx`, la página en `components/novedades/NovedadesView.tsx` y las piezas que comparten (tarjeta, destacada, filtros) en `components/novedades/piezas.tsx`.
 
 La barra está en `components/shell/ContextBar.tsx`: cada página monta `<ContextBar>` con sus controles y estos se "teletransportan" a la barra del layout. Sus piezas (`BarButton`, `BarSearch`, `BarSegmented`…) ya vienen pensadas para fondo negro.
 
@@ -74,14 +88,18 @@ Abrí http://localhost:3000
 | --- | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Tarjetas, cuentas y visitas | Sí, para Tarjetas y para iniciar sesión |
 | `FREECONVERT_API_KEY` | Conversor | Sí, para convertir |
-| `OPENAI_API_KEY` | Emojis | No: sin ella se busca solo por palabras |
+| `OPENAI_API_KEY` | Emojis · Redacción | No: sin ella los emojis se buscan solo por palabras y en Redacción no andan las palabras sugeridas por la IA (el texto predictivo anda igual). `REDACCION_IA_MODEL` (por defecto `gpt-4o-mini`) y `OPENAI_BASE_URL` son opcionales |
 | `EMOJI_STORAGE_BUCKET` | Emojis | No (por defecto `camara-focus.firebasestorage.app`) |
+| `INICIO_IA_MODEL` | Inicio → Resumime el día | No: el modelo de OpenAI del resumen (por defecto el de `BOARD_IA_MODEL`, o `gpt-4o-mini`). Usa `OPENAI_API_KEY` |
 | `RESEND_API_KEY` | Inicio → Sugerencias | No: sin ella no llega el mail, pero las sugerencias igual quedan en el tablero (`FEEDBACK_TO` y `FEEDBACK_FROM` son opcionales) |
 | `YOUTUBE_WORKER_SECRET`, `BLOB_READ_WRITE_TOKEN` | Descargas → YouTube | Sí, para YouTube: la clave del servicio de la PC y el Blob store donde anota su dirección (ver "Descargas"). `YOUTUBE_WORKER_URL` es opcional: una dirección fija (en local, `http://localhost:8787`) |
 | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_PICKER_API_KEY` | Descargas → Drive | Sí, para guardar en Drive (el client id es el mismo de Presentaciones) |
 | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `INTEGRACIONES_SECRET` | Spotify (el Jam) | Sí, para que el DJ conecte su Spotify (ver "Spotify") |
 | `MAGNIFIC_API_KEY` | Retoque y Librerías → Íconos | Sí, para quitar fondos (y correr `supabase/migracion-retoque.sql`, ver "Retoque") y para buscar íconos |
 | `GIPHY_API_KEY` | Librerías → GIFs | Sí, para buscar GIFs (ver "Librerías") |
+| `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET` | Slack | Sí, para conectar el bot del estudio (ver "Slack"). Usa también `INTEGRACIONES_SECRET` |
+| `CRON_SECRET` | Slack (el aviso de cada mañana) | Sí, para que corra la tarea diaria de `vercel.json`: Vercel la manda sola al llamarla. Sin ella, lo demás de Slack anda igual |
+| `APP_TIMEZONE`, `GOOGLE_FERIADOS_CALENDARIO` | Calendario y Slack | No: por defecto `America/Montevideo` y los feriados de Uruguay de Google |
 
 Las que no empiezan con `NEXT_PUBLIC_` viven solo en el servidor. En Vercel se cargan en **Settings → Environment Variables**.
 
@@ -114,7 +132,7 @@ Al final del Inicio hay un formulario para mandar una **idea** o avisar un **err
 
 **Armar una base de testing de cero:**
 
-1. Correr en orden `schema.sql`, `migracion-usuarios.sql`, `migracion-redaccion.sql`, `migracion-clientes.sql`, `migracion-acceso.sql`, `migracion-sugerencias.sql`, `migracion-descargas-registro.sql` y `migracion-juegos.sql`.
+1. Correr en orden `schema.sql`, `migracion-usuarios.sql`, `migracion-redaccion.sql`, `migracion-clientes.sql`, `migracion-acceso.sql`, `migracion-sugerencias.sql`, `migracion-material.sql`, `migracion-descargas-registro.sql` y `migracion-juegos.sql`.
 2. En *Authentication → Sign In / Providers → Google*, activar Google con el mismo cliente OAuth de producción. En Google Cloud, sumar `https://<proyecto>.supabase.co/auth/v1/callback` a los *Authorized redirect URIs* de ese cliente.
 3. En *Authentication → URL Configuration*, poner la URL de testing como *Site URL* y sumar `https://brand-assets-center-testing.vercel.app/**` y `http://localhost:3000/**` a las *Redirect URLs*.
 
@@ -219,6 +237,62 @@ select * from visitas_por_dia;      -- visitas, invitados y usuarios distintos p
 select * from visitas_por_usuario;  -- quién entra y cuándo fue la última vez
 ```
 
+`visits` cuenta todo, también las recargas. Para saber quién usa cada herramienta está el registro de uso (abajo), donde las recargas no cuentan.
+
+### Uso: quién usa qué
+
+Con sesión, queda anotado en `uso_eventos` lo que cada uno hace en cada herramienta: quién, cuándo, en qué herramienta, qué hizo, qué tipo de cosa, cuántas y si fue desde la oficina. Tres acciones:
+
+- **Visita**: abrir una página de una herramienta, llegando desde otra página (de la app o de afuera). **Las recargas no cuentan.** También se anota de qué herramienta venía (o "afuera"). Lo manda `VisitTracker` a `/api/visits`, que ya anotaba las visitas: la primera página de la pestaña dice si fue una entrada, una recarga o atrás/adelante del navegador (Navigation Timing), y las siguientes son navegación dentro de la app.
+- **Copia**: algo copiado al portapapeles (un emoji, un GIF, un ícono, una tarjeta, un texto de Redacción, un color o una tipografía de un cliente, el copy de una pieza, el texto de un posteo en Descargas, un link…).
+- **Descarga**: algo bajado (emojis, GIFs, íconos, tarjetas en .svg o .rtf, el .txt de Redacción, lo convertido en el Conversor, las imágenes de Retoque, los mockups de Ads, los GIF animados, los logos de Clientes, el material y el script de Illustrator de Presentaciones). Un ZIP es una acción con su cantidad (un ZIP de 10 emojis cuenta 10). Lo de **Descargas** no se anota de nuevo: sale de `descargas_registro`, con su historia.
+
+**Cómo se anota:** cada herramienta llama a `anotarUso()` (`lib/uso/registrar.ts`) cuando la acción salió bien. Junta lo de un par de segundos y lo manda de una a `POST /api/uso` (también al cerrar o cambiar de pestaña); si falla, no avisa. La herramienta la saca el servidor de la página donde pasó (`herramientaDe()` en `lib/modules.ts`: cada módulo tiene un `id` que no hay que cambiar, o el historial queda partido). Quién es lo pone la base con la sesión, y si fue desde la oficina se decide como en Descargas (se compara la IP en el momento, no se guarda). **Lo que se copia no se guarda**: solo que se copió y, a veces, el nombre de lo que era (el emoji, el ícono, el cliente), para "lo más usado". Los tipos posibles están en `lib/uso/catalogo.ts`: una cosa nueva que se copia o se baja se suma ahí.
+
+**No confundir con `uso_herramientas`** (`registrarUso()` de `lib/inicio/uso.ts`, ver Inicio): ese es el de cada uno, para "Tus números del mes", el emoji del estudio y el Wrapped, y cada persona ve solo lo suyo. `uso_eventos` es el del estudio, para Ajustes → Uso, y lo ven los admins. Por ahora conviven y algunas herramientas anotan en los dos.
+
+**La página** **Ajustes → Uso** (`/board/uso`), solo para admins de la app: el período (7, 30 o 90 días, o todo, por semana), los totales, personas, visitas, copias o descargas por día (con vista de tabla), cuántas personas usan cada herramienta, cuándo se usa (día de la semana y hora), lo que se hizo en cada herramienta en frases ("copió 10 emojis · bajó 2 videos de Instagram"), por persona (con lo que más usa, cuánto desde la oficina y la última vez), lo más usado y la actividad reciente (con o sin visitas). Tocar una herramienta o una persona filtra todo. **Exportar CSV** baja lo filtrado, por día, persona, herramienta y tipo.
+
+**En el SQL Editor:**
+
+```sql
+select * from uso_por_persona where persona ilike 'naomi%';  -- qué hizo cada uno, en cada herramienta
+select * from uso_por_dia;                                  -- personas, visitas, copias y descargas por día
+select * from uso where creado > now() - interval '1 day';  -- todo junto (uso_eventos + descargas_registro)
+```
+
+**Activarlo:** correr `supabase/migracion-uso.sql` (guardada en el SQL Editor como *Feature \| Uso*; en el historial: `feature_uso`), después de `migracion-usuarios.sql`, `migracion-acceso.sql`, `migracion-equipo.sql` y `migracion-descargas-registro.sql`. Se puede repetir: no mueve datos. Sin la migración no se anota nada (la app no se entera) y la página avisa que falta.
+
+## Inicio
+
+Sin sesión, `/` es la presentación (editorial, negro y crema). Con sesión del estudio es **tu panel**, de arriba hacia abajo (`components/site/Dashboard.tsx` y `components/inicio/`):
+
+- **El saludo**: cambia con la hora y el día ("Lunes. Café primero.", "¿Todavía acá? Andá a casa"); en tu cumple, confeti. Al lado, la fecha y el **clima de Montevideo** (Open-Meteo, sin clave, desde `/api/inicio/clima`, con un aviso tipo "Llevá paraguas"). Debajo, **cuentas regresivas**: al viernes, al próximo feriado de Uruguay (calculados en `lib/inicio/fechas.ts`, Carnaval y Turismo incluidos) y a tus vacaciones, si cargaste la fecha.
+- **Modo viernes**: los viernes desde las 17 el encabezado se pone amarillo y cambia el texto. Para verlo cualquier día: `/?probar=viernes`.
+- **La marca en foco**: la de tus marcas con más movimiento hoy (tareas vencidas o que vencen, avisos sin leer, una fecha que se viene); si ninguna tiene, una distinta cada día. Su color tiñe el encabezado.
+- **La barra rápida**: pegás un link de YouTube, Instagram o Pinterest y te lleva a Descargas con el link cargado (`/descargas?links=`); pegás un HEX y te dice de qué marca es (o a cuál se parece); cualquier otra cosa abre el buscador ⌘K. Ctrl+V en cualquier parte del Inicio hace lo mismo. **Soltar archivos** (o pegar una captura) en el Inicio abre un panel para elegir qué hacer: convertir, comprimir, quitar el fondo, armar un GIF o verlo en Ads; la herramienta los recibe al abrir (`lib/inicio/entrega.ts`, en memoria: si se recarga la página, se pierden).
+- **Resumime el día**: la IA cuenta en dos frases lo urgente (tus tareas, las menciones), quién no está y los cumples (`/api/inicio/resumen`, con `OPENAI_API_KEY`). Solo redacta lo que el Inicio ya muestra: no lee nada más ni escribe nada. Se guarda en la pestaña hasta que la cierres.
+- **Tus marcas**: las que te designaron en el Board, más las que sumes a mano (**Sumar marca**). Cada una con sus colores (click: copia el HEX), acciones rápidas (copiar el color principal, bajar el logo, escribir en Redacción con la marca elegida, ver sus tareas en el Board con `/board?marca=`), sus redes, la gente designada (con quién está fuera de oficina) y su próxima fecha.
+- **Modo marca**: desde una marca (o con Tab en ⌘K) se prende y Redacción, Tarjetas, Ads y Presentaciones arrancan con ella. Se guarda en la cuenta (`app:modo-marca`) y una píldora abajo a la izquierda lo recuerda y lo apaga (`components/inicio/MarcaActiva.tsx`).
+- **Tu día**: tus tareas abiertas (las que tenés o te toca validar), lo urgente primero, con los colores del Board; las menciones sin leer; **tu semana** (tareas que cerraste contra las abiertas) y un **calendario de dos semanas** con tus entregas, las fechas de tus marcas, los feriados y los cumples.
+- **Tus herramientas**: ordenadas por cuánto las usás (tus visitas de los últimos dos meses); si todavía no hay, las de tu puesto primero. Las cuatro primeras van grandes. Las teclas 1 a 9 abren cada una.
+- **Seguí donde dejaste**: tu última redacción, tu última tarjeta (`/tarjetas?abrir=`), tu última presentación y tus últimos banners exportados.
+- **El estudio**: cumples (los del equipo, los mismos del Calendario), aniversarios en el estudio y gente que se sumó (del ingreso de cada perfil), con un botón para **saludar** que le llega a la campanita de esa persona (uno por ocasión por día); quién no está hoy; qué suena en el Jam (y sumar una canción); quién va primero en cada juego de Rest esta semana, con un poco de picante; y **lo último que pasó**: logos subidos, presentaciones y tarjetas nuevas, clientes nuevos y gente que entró por primera vez.
+- **Un respiro**: un día como hoy en la publicidad y el diseño (`lib/inicio/efemerides.ts`), el tip del día (`lib/inicio/tips.ts`), el emoji del estudio (el más copiado ayer) con un buscador para copiar emojis sin salir del Inicio, una pregunta de **Paleta**, **tus números del mes**, el **modo foco** y, de fin de noviembre a mediados de enero, el **Wrapped**.
+- **Acomodar**: esconde secciones y herramientas, y se arrastran las herramientas y las marcas para cambiarlas de lugar. Se guarda en la cuenta (`inicio:ajustes`).
+
+**Modo foco**: un pomodoro (25, 50 o 15 minutos) que sigue corriendo al cambiar de herramienta y al recargar (en este navegador). Se ve abajo a la izquierda, con lo que suena en el Jam y la cuenta en la pestaña; al terminar suena una campanita y ofrece la pausa. Puede poner tu estado en "🎧 En modo foco" hasta que termine.
+
+**Wrapped** (`/wrapped`): tu año en Herramientas, en historias, como el de Spotify: los días que entraste, tu herramienta y tu horario, los emojis, los archivos, los textos, las tareas cerradas y tu marca del año, los juegos y cómo te fue al lado del estudio; al final, el estudio entero. Se avanza tocando o con las flechas; Esc vuelve al Inicio.
+
+**Fechas de las marcas**: en la ficha de cada cliente, la sección **Fechas** (lanzamientos, campañas, eventos y aniversarios, que se repiten cada año). Las ve el estudio en el Inicio de quienes trabajan la marca.
+
+**El uso de las herramientas**: copiar un emoji, un GIF, un ícono, una tarjeta o una redacción, convertir o comprimir un archivo, quitar un fondo y exportar banners queda anotado en `uso_herramientas` (`lib/inicio/uso.ts`, sin esperar y sin frenar nada si falla). Cada uno ve solo lo suyo; lo del estudio sale contado (el emoji del estudio, el Wrapped). Las descargas ya se anotaban en `descargas_registro` y las partidas en `juego_partidas`.
+
+### Activarlo (una sola vez)
+
+En Supabase → SQL Editor, correr `supabase/migracion-inicio.sql` (en el historial de migraciones: `feature_inicio`), después de `migracion-perfil.sql`, `migracion-equipo.sql` y `migracion-notificaciones.sql`. Suma el ingreso al perfil (el cumple no: es el del equipo, ver "Cumpleaños"), crea `marca_fechas` y `uso_herramientas` y las funciones del Inicio (`inicio_herramientas`, `inicio_actividad`, `inicio_numeros`, `inicio_emoji_del_estudio`, `inicio_wrapped`, `inicio_saludar`…). Se puede repetir: no mueve datos. Sin ella el Inicio igual anda: lo que falta se ve vacío. Para Paleta, volver a correr también `migracion-juegos.sql`.
+
 ## Tu perfil
 
 En **/perfil** (desde la cuenta, arriba a la derecha: tocá tu nombre) cada uno arma su perfil, pensado para que el estudio se conozca y se encuentre. Todo se guarda solo, al momento:
@@ -229,9 +303,11 @@ En **/perfil** (desde la cuenta, arriba a la derecha: tocá tu nombre) cada uno 
 - **Fuera de oficina hasta…** (inclusive): se ve en Status al lado de tu nombre, en el organigrama y, si tenés una tarea, en su detalle ("si no puede esperar, pasásela a otra persona").
 - **Color de acento**: el aro de tu foto y la píldora de tu puesto.
 - **Portada**: la del estudio (por defecto) o un degradé con tu color.
+- **Fechas para festejar**: tu cumpleaños (día y mes, sin el año) y el día que entraste al estudio. El cumpleaños es uno solo para toda la app: lo ve el estudio en tu perfil y en el Calendario, ese día el Inicio te festeja y Slack les avisa a tus compañeros. Un admin también lo puede cargar desde Ajustes → Organización (ver "Cumpleaños"). El ingreso es para los aniversarios y la bienvenida (ver "Inicio").
 - **Tus redes** (si te animás): LinkedIn, Behance, Instagram y Facebook. Se pega el link o el usuario solo; se guarda el link completo y la base revisa que sea de esa red.
 - **En el estudio** (de Status): puesto, sector, hub o equipo, de quién dependés, tu gente a cargo y tus marcas **principales** y **secundarias**. Puesto, hub y jefes los carga un admin; tus marcas las elegís vos desde ahí, con **Principales y secundarias** (ver "Marcas principales y secundarias").
 - **Con quién trabajás**: los que trabajan tus mismas marcas, como principal o secundaria (ej: la redactora y el CM de Changan), y la gente de tu hub.
+- **Avisos por Slack**: qué te llega por privado del bot (menciones y tareas que te pasan, tu resumen de la mañana, los cumpleaños de tus compañeros). Ver "Slack".
 
 **El perfil de los compañeros**: tocar a alguien en Status (su fila en Equipo, quien tiene una tarea, quien la valida, los asignados de Basecamp), en el organigrama, en Organización → Personas o en tu perfil abre su ficha: foto, estado, fuera de oficina, **en común con vos** (le reportás, te reporta, comparten tal marca, el mismo hub), lo suyo en el estudio y su mail para escribirle. En el organigrama, los admins pasan de ahí a **Editar** (puestos, hub, jefes, rol).
 
@@ -399,6 +475,19 @@ Las dos burbujas al costado del texto (☺ y #) abren un panel. Arriba del panel
 - **Emojis**: una versión chica del módulo Emojis: buscar, los fijados del cliente, recientes, favoritos (los mismos que en `/library/emojis`, con el mismo tono de piel) y, al final, las categorías. Click inserta donde está el cursor, sin sacarte del texto. Con el **+** de cada emoji queda fijado en el cliente.
 - **Hashtags**: los del cliente (uno o todos de un click: inserta solo los que faltan), los que ya escribiste en este texto (con un botón para guardarlos en el cliente) y los recientes de tus otras redacciones.
 
+### Texto predictivo e IA
+
+Son dos cosas separadas, y las dos aprenden del cliente del texto. No hace falta apretar espacio para que aparezcan: salen mientras escribís la palabra (y, si ya la terminaste, ofrecen lo que sigue).
+
+- **Texto predictivo** (sin IA, instantáneo, no sale del navegador): en gris aparece lo que seguiría, como en Google. Parte de un diccionario base en español y aprende de lo que ya se escribió para ese cliente (o, si el texto no tiene cliente, de las redacciones sin cliente), de los textos de su **material de marca** y de lo que tenés abierto: las palabras del cliente pesan más que las del diccionario. Completa la palabra que estás escribiendo y, cuando el cliente repite siempre la misma frase, también la palabra que sigue. `Tab` (o `→` al final del renglón) lo acepta y `Esc` lo descarta; si movés el cursor, se va solo. Aparece al tipear (no al borrar ni al pegar). Cuantas más redacciones y material tenga el cliente, mejor acierta.
+- **Palabras de la IA**: cuando dejás de escribir ~0,6 s, la IA propone hasta 3 palabras que podrían entrar en ese punto de la frase. Aparecen abajo a la izquierda del texto, en burbujas negras. Se eligen con un click o con `Alt + 1`, `Alt + 2` y `Alt + 3`, y la palabra reemplaza las letras que lleves escritas de la actual (respeta mayúsculas). No completa frases: solo ofrece palabras.
+
+El botón de destellos (✨) de la barra **apaga o enciende las dos a la vez** (queda guardado en el navegador y se lee en `aria-pressed`). Apagado, no se pide nada a la IA ni se muestra lo gris; `Ctrl + Espacio` igual pide las palabras ya, cuando las quieras.
+
+Para las dos conviene cargar en la ficha del cliente cómo habla (voseo, qué evitar, palabras de la marca) y su [material de marca](#material-de-marca).
+
+Las palabras de la IA van por `POST /api/redaccion/ia` (solo con sesión del estudio) y usan `OPENAI_API_KEY`. Cada pedido cuesta del orden de $0,0005 con `gpt-4o-mini`. A OpenAI le llega: el texto hasta el cursor (los últimos ~1500 caracteres), lo que hay después (hasta 200), las letras de la palabra en curso, el nombre y las notas del cliente, hasta 4 textos anteriores suyos y hasta 3 fragmentos de su material de marca (con la nota de cada archivo). Si falta la clave, avisa una vez y deja de pedir sola.
+
 ### Atajos
 
 | Atajo | Qué hace |
@@ -412,6 +501,9 @@ Las dos burbujas al costado del texto (☺ y #) abren un panel. Arriba del panel
 | `#` | Sugiere los hashtags del cliente del texto (si no tiene, los de todos) y los recientes |
 | `Ctrl + E` · `Ctrl + H` | Abren la lista de emojis o de hashtags donde está el cursor |
 | `↑ ↓` · `Enter` / `Tab` · `Esc` | Elegir, insertar, cerrar |
+| `Tab` · `→` · `Esc` (con lo gris a la vista) | Aceptar o descartar el texto predictivo |
+| `Alt + 1` · `Alt + 2` · `Alt + 3` | Insertar la palabra sugerida por la IA (burbujas de abajo) |
+| `Ctrl + Espacio` | Pedirle palabras a la IA ya, desde el cursor (también con ✨ apagado) |
 | `Ctrl + Enter` | Copiar todo el texto |
 
 Si un hashtag ya está escrito entero, `Enter` hace un salto de línea en vez de elegirlo. Las sugerencias de emojis usan `/api/emojis/search?modo=palabras` (sin la búsqueda por significado: tiene que responder letra por letra).
@@ -434,8 +526,11 @@ Todo lo de cada cliente en un solo lugar. Son la tabla `brands` de siempre (en T
   - **Tres vistas**, con los botones de la barra (en el celular, uno solo que pasa a la siguiente): **Fichas** (logo, colores y resumen), **Compacta** (solo logo y nombre, para ver muchos de una) y **Lista** (una fila por cliente, con su resumen y sus colores). Cada uno tiene la suya: se recuerda en la cuenta.
   - **Favoritos**: la estrella de cada cliente (o la de la barra, en su ficha) lo marca. Los favoritos van primero, aparte, arriba de todo. Son de cada uno, no del estudio: se guardan en la cuenta (`clientes:favoritos` en `user_prefs`), como los favoritos de Emojis.
 - **La ficha** (`/clientes/<id>`), donde se edita todo y se guarda solo:
-  - **Logo**: se suelta o se elige (SVG, PNG, JPG, WEBP o GIF, hasta 5 MB). Se elige sobre qué fondo se ve (claro, oscuro o su color: un logo blanco no se ve sobre papel), y se descarga o se cambia desde ahí.
-  - **Foto de perfil como logo**: debajo del logo aparece cada una de sus redes con su foto de perfil; marcar una (como un checkbox) la sube como logo, y desmarcarla lo quita. Una foto de perfil se muestra redonda en toda la app, como en la red. Cada red la da de un tamaño: Facebook 720 px, YouTube 900, X 400, LinkedIn 200, Instagram y TikTok solo 100 (sin iniciar sesión no la dan más grande: se avisa que se puede ver borrosa).
+  - **Logo**: se suelta encima o, sin logo, se elige con un click (SVG, PNG, JPG, WEBP o GIF, hasta 5 MB). Con el mouse encima aparecen dos botones (en el celular están siempre): **Subir** (otro archivo) y **Editar**, que abre:
+    - **Sus logos**: los que ya están subidos en Logos, para que uno pase a ser el de arriba con un click (con su fondo).
+    - **O su foto de perfil**: cada una de sus redes con su foto. Una foto de perfil se muestra redonda en toda la app, como en la red. Cada red la da de un tamaño: Facebook 720 px, YouTube 900, X 400, LinkedIn 200, Instagram y TikTok solo 100 (sin iniciar sesión no la dan más grande: se avisa que se puede ver borrosa).
+    - El fondo sobre el que se ve (claro, oscuro o su color: un logo blanco no se ve sobre papel), descargarlo y quitarlo.
+    - Si el de arriba es una foto de perfil y ya hay logos subidos, debajo se sugieren para cambiarlo de un click. Sin logo y con logos o redes, **Elegir uno de sus logos** abre lo mismo.
   - **Logos** (todos los del cliente, cada uno con sus formatos): se sueltan o se eligen muchos archivos de una vez (SVG, AI, EPS, PDF, PNG, JPG, WEBP o GIF, hasta 50 MB cada uno).
     - **Los que se llaman igual son el mismo logo**: `horizontal.svg`, `horizontal.png` y `horizontal.ai` quedan como un logo «Horizontal» con tres formatos. Sin importar mayúsculas, tildes ni separadores (`Logo_Horizontal` = `logo-horizontal`), y sin el nombre del cliente adelante (`Changan_Isotipo.pdf` → «Isotipo»). Un archivo que se llama como un logo que ya estaba se le suma; si ese logo ya tenía ese formato, lo reemplaza.
     - **Los formatos son etiquetas**: cada una descarga ese archivo (al pasar el mouse dice su medida y su peso). Los vectoriales (SVG, AI, EPS, PDF) van primero y en negro. El **+** suma otro formato al logo, se llame como se llame el archivo (también se le puede soltar encima). Arriba se filtra por formato («solo los SVG») y **Descargar** baja lo que se ve en un .zip, con una carpeta por grupo.
@@ -443,14 +538,34 @@ Todo lo de cada cliente en un solo lugar. Son la tabla `brands` de siempre (en T
     - **Grupos**: se crean con **Nuevo grupo** (un nombre o uno de los de siempre: Principal, Horizontal, Isotipo, Negativo…), se renombran en el lugar y se suben o bajan desde su menú. Los logos se arrastran de un grupo a otro, o antes de otro logo para ordenarlos; también con **Mover a** en el menú de cada logo. Archivos soltados en un grupo entran en ese grupo. Eliminar un grupo deja sus logos sin grupo (o los borra, si se elige así).
     - **Cada logo**: nombre editable, el fondo sobre el que se ve (claro, oscuro o su color; al subirlo se elige solo: un logo blanco con transparencia va sobre oscuro), **Usar como logo del cliente** (pasa a ser el de arriba, su cara en toda la app; lo marca la estrella), **Juntar con** otro logo (para dos archivos con nombres distintos que son el mismo logo), **Quitar un formato**, descargar todos sus formatos en un .zip y eliminarlo.
     - Si el cliente no tenía logo arriba, el primero que se sube con vista previa pasa a serlo. Un logo que se había subido solo arriba se suma a la lista con **Sumarlo**. AI, EPS y PDF no tienen vista previa: se ve el nombre del formato.
-  - **Nombre, color y notas**: el color es el que lo identifica en las listas. Las notas son libres (tono, contactos, links).
-  - **Redes**: Instagram, TikTok, Facebook, YouTube, X y LinkedIn. Se pega el link al perfil (la red sale sola del link) o se escribe el usuario y se elige la red. Cada una abre su perfil. En Ads, elegir el cliente pone su usuario de Instagram.
+  - **Nombre y color**: el color es el que lo identifica en las listas y los filtros. Se elige a mano solo mientras no tenga colores de marca: con la paleta cargada la fila no aparece y el color es el de la estrella de Colores (o el primero, si el de antes no está en la paleta). Lo resuelve `brandColorOf` (`lib/clients/color.ts`) al leer los clientes, así que vale en toda la app, y se guarda cada vez que cambia la paleta.
+  - **Redes**: Instagram, TikTok, Facebook, YouTube, X y LinkedIn, cada una con su ícono y su color: un click abre el perfil y, con el mouse encima, se desliza al costado el botón que copia el link. Con el lápiz se suman (se pega el link al perfil, y la red sale sola del link, o se escribe el usuario y se elige la red) y se quitan. En Ads, elegir el cliente pone su usuario de Instagram.
+  - **Notas**: libres (tono, contactos, links). Son una sección más: se ponen donde cada uno quiera.
   - **Colores**: la paleta, con nombre para cada color. Un click copia el HEX (o el RGB). Si hay logo, sugiere sus colores para sumarlos de un click. La estrella marca el color del cliente.
   - **Tipografías**: se eligen entre las subidas, se suben ahí mismo (quedan en la biblioteca de Tarjetas) o se anota una que todavía no está. Cada peso se copia con su nombre completo, como lo nombran Illustrator e InDesign.
   - **Productos**: se agregan y se quitan ahí.
   - **Tarjetas** y **Redacciones**: las suyas, con atajos para crear una nueva para el cliente. Las redacciones son las tuyas (las de los demás no se ven).
   - **Emojis y hashtags**: los que guardaste para el cliente desde los paneles de Redacción. Un click copia.
-  - **Eliminar cliente**: borra su ficha, sus logos y sus productos. Las tarjetas y las redacciones quedan, sin cliente.
+  - **Material de marca**: una sección compacta con los PDFs, presentaciones, logos y assets del cliente (ver abajo).
+  - **Eliminar cliente**: borra su ficha, sus logos, su material y sus productos. Las tarjetas y las redacciones quedan, sin cliente.
+- **Ordenar la ficha** (el botón de la barra, al lado de la estrella): cada uno acomoda las secciones como le sirve. Un redactor pone Voz de marca y Notas arriba; un diseñador, Colores y Logos.
+  - **Se arrastran desde su nombre** (la pestaña de arriba de cada una). Soltada al lado de otra, se dividen el espacio: en partes iguales si la fila estaba pareja, o a la mitad lo que ocupaba la otra si alguien la había acomodado a mano. Arriba o abajo de una fila, va en una fila nueva. Una línea muestra dónde cae. Cerca del borde de la pantalla, la página se mueve sola.
+  - **El ancho**: el borde entre dos secciones se arrastra (en columnas de 12; doble click: mitad y mitad). **El alto**: el borde de abajo le da a la fila un alto fijo y lo de adentro scrollea (doble click: vuelve a automático). Con el teclado: las flechas en el nombre la mueven de fila o de lugar, y en los bordes cambian el ancho o el alto.
+  - **Mínimos**: cada sección tiene un ancho mínimo (Logos, Correo e Influencers 5 columnas; Notas, Colores, Productos y Emojis 3; el resto 4) y entran hasta 4 por fila. Si no hay lugar, va en una fila nueva y lo avisa.
+  - **Responsive**: el mínimo también es en px. En una pantalla ancha cualquier fila entra entera; en una más angosta, lo que no entra baja a otra línea, y en el celular queda todo apilado (sin altos fijos). Lo de adentro de cada sección se arma según el ancho de su lugar, no el de la pantalla (variantes `ficha-sm`, `ficha-md` y `ficha-lg` en `tailwind.config.ts`: container queries).
+  - **Ocultar**: el ojo de cada una, o arrastrarla a **Ocultas**. De ahí vuelve arrastrándola o con **Mostrar** (al final). Mirando, una sección que con ese cliente no tiene nada (Basecamp sin conectar) tampoco ocupa lugar.
+  - **Es personal y vale para todos los clientes**: se guarda en tus preferencias (`clientes:ficha` en `user_prefs`, y en el navegador), como los favoritos. Pesa menos de 1 KB por persona. **Restablecer** la deja como viene. El modelo (filas, anchos, mínimos, mover y dividir) está en `lib/clients/fichaLayout.ts`; la pantalla, en `components/clients/profile/FichaCanvas.tsx`.
+
+### Material de marca
+
+En la ficha, la sección **Material de marca** (la estadística «archivos de marca» de arriba lleva hasta ahí) junta lo que ayuda a la IA de Redacción a escribir como el cliente. Todo se hace en el mismo lugar:
+
+- **Sumar**: con **Sumar** o arrastrando archivos encima de la sección. Acepta PDFs, presentaciones (`.pptx`), documentos (`.docx`, `.txt`, `.md`, `.csv`), logos y assets (imágenes, SVG, video, etc.), hasta 30 MB cada uno y 60 por cliente. El tipo se detecta solo y se puede cambiar. Se pueden soltar varios a la vez; cada uno muestra su avance y, si falla, por qué.
+- **Qué lee la IA**: de PDFs, presentaciones y documentos se extrae el texto **en tu navegador** al subirlos (no hace falta nada más). Las imágenes, los logos y los videos se guardan y se descargan, pero **no se analizan**: de ellos la IA solo ve el nombre y la nota que les pongas.
+- **Nota para la IA** (hasta 600 caracteres, por archivo): una línea que le explica a la IA qué es o cómo usarlo («manual de voz: hablamos de vos, sin solemnidad»). Es lo que más rinde, sobre todo para los logos y assets.
+- **Interruptor «La IA usa…»**: cada archivo con texto se puede dejar de usar sin borrarlo. El menú **⋯** abre su ficha para editar nombre, tipo y nota, descargarlo o eliminarlo (pide confirmación). Se ve un máximo de 5 filas y el resto con **Ver los N**; los filtros (Todo, Documentos, Presentaciones, Logos, Assets) ayudan cuando hay muchos. El ícono **?** de la sección explica en una frase qué hace la IA con todo esto.
+- **Cómo se usa**: en Redacción, con el cliente del texto, se parte el material en fragmentos y se buscan los 3 más relacionados con lo que estás escribiendo; esos van junto con las notas a la IA. Además, el texto de los documentos alimenta el texto predictivo gris (que no usa IA ni sale del navegador).
+- **Privacidad**: los archivos viven en el bucket privado `material` (solo con sesión del estudio, links firmados de 1 hora). Los fragmentos de texto elegidos (y las notas) sí viajan a OpenAI cuando la IA está encendida; lo demás no sale de Supabase.
 
 ### Activarlo (una sola vez)
 
@@ -459,6 +574,8 @@ En Supabase → SQL Editor, corré `supabase/migracion-clientes.sql`. Suma a `br
 Para los **logos** (varios por cliente, en grupos y con sus formatos), corré `supabase/migracion-logos.sql`: suma a `brands` los logos (`logos`) y sus grupos (`logo_groups`), y deja que el bucket `logos` acepte PDF, AI y EPS de hasta 50 MB. Se puede repetir. Sin ella, la ficha avisa en Logos y todo lo demás (incluido el logo de arriba) anda igual. Cada logo y cada archivo están en `lib/types.ts` (`BrandLogo`, `LogoFile`); cómo se juntan los archivos por nombre, se mueven y se borran los que quedan sin usar, en `lib/clients/logos.ts`; la pantalla, en `components/clients/profile/LogosSection.tsx` y `LogoTile.tsx`.
 
 Para las **redes**, después corré `supabase/migracion-redes.sql`: suma a `brands` las cuentas (`socials`) y de cuál salió el logo (`logo_from`). Se puede repetir. Sin ella, la ficha avisa en Redes y todo lo demás (incluido subir un logo a mano) anda igual. La foto de perfil la busca `GET /api/clientes/foto?red=…&cuenta=…` (solo con sesión del estudio): lee la página pública de cada red y devuelve la imagen, solo si viene del CDN de esa red.
+
+Para el **Material de marca**, después corré `supabase/migracion-material.sql` (necesita que ya estén `migracion-acceso.sql` y `migracion-clientes.sql`): crea la tabla `brand_materials` y el bucket privado `material`, con acceso solo para el estudio. Se puede repetir sin problema. Sin ella, la sección avisa que falta y no deja subir nada; el resto de la ficha funciona igual.
 
 ---
 
@@ -676,13 +793,14 @@ Un recreo: juegos cortos para cortar un rato, con ranking del estudio. `/rest` m
 - **Dino** (`/rest/dino`): el del navegador, con pixel art propio. Espacio o ↑ salta (manteniendo, salta más alto) y ↓ se agacha (en el aire, cae más rápido); en el celular se toca. Los cactus vienen de a uno a tres; desde cierta velocidad aparecen pájaros a tres alturas: bajo (hay que saltarlo), a la altura de la cabeza (agacharse) y alto (pasa por arriba). Cada 700 puntos se hace de noche un rato. Si se cambia de pestaña o de ventana, queda en pausa. HI es tu mejor marca.
 - **Buscaminas** (`/rest/buscaminas`): principiante (9 × 9, 10 minas), intermedio (16 × 16, 40) y experto (30 × 16, 99), cada uno con su ranking por tiempo. El primer click nunca explota. Click abre, click derecho pone o saca la bandera y click sobre un número que ya tiene sus banderas abre lo de alrededor; en el celular, mantener apretado pone la bandera. Con el teclado: flechas, Enter y F. **Nueva partida** (barra de arriba) o F2 arranca otra. En un celular el experto se muestra parado (16 de ancho): es el mismo tablero.
 - **Viborita** (`/rest/viborita`): una grilla de 24 × 16. Flechas o WASD doblan (en el celular, deslizar el dedo; se puede doblar dos veces sin levantarlo) y Espacio pone pausa. Cada fruta suma un punto y la hace crecer; cada fruta va un poco más rápido (de un paso cada 140 ms hasta uno cada 65 ms). Chocar con el borde o con la propia cola termina la partida. Si se cambia de pestaña o de ventana, queda en pausa.
+- **Paleta** (`/rest/paleta`): ¿de quién es esta paleta? Se muestran los colores de una marca del estudio y hay que elegirla entre cuatro, contrarreloj: 45 segundos, un punto por acierto y 2 segundos menos por cada error. Se responde con click o con las teclas 1 a 4. Juega con las marcas que tienen al menos dos colores en su ficha (sin dos con los mismos colores): con menos de cuatro, pide cargar paletas en Clientes. Hay una versión de una sola pregunta en el Inicio.
 - **Fusión** (`/rest/fusion`): un tablero de 4 × 4. Flechas o WASD (en el celular, deslizar) mueven todas las fichas hacia ese lado; dos iguales que chocan se juntan en una del doble, y lo que valga la nueva suma al puntaje. Después de cada jugada aparece un 2 (a veces un 4). Al llegar a 2048 avisa y se puede seguir. La partida se guarda cuando no quedan jugadas, o cuando se deja a medias (**Nueva partida** en la barra de arriba, o irse a otro juego): lo que se sumó, cuenta.
 
-**Contra las trampas**: cada partida se abre en la base cuando arranca y se cierra con el puntaje, y la base anota las dos horas. En el dino no entran más de 21 puntos por segundo jugado (el juego da como mucho 19,5); en el buscaminas el tiempo no puede ser menor que el que la base vio pasar entre el primer click y el final (con 3 s de margen por la red), ni que un piso por dificultad; en la viborita no entran más de 16 frutas por segundo (a toda velocidad da un paso cada 65 ms), ni más de las que entran en la grilla; en Fusión pasan al menos 80 ms entre jugada y jugada, y con eso la base calcula el máximo que se puede haber sumado en el tiempo jugado. Alcanza para un ranking entre compañeros, no para frenar a alguien que se ponga a programar una partida.
+**Contra las trampas**: cada partida se abre en la base cuando arranca y se cierra con el puntaje, y la base anota las dos horas. En el dino no entran más de 21 puntos por segundo jugado (el juego da como mucho 19,5); en el buscaminas el tiempo no puede ser menor que el que la base vio pasar entre el primer click y el final (con 3 s de margen por la red), ni que un piso por dificultad; en la viborita no entran más de 16 frutas por segundo (a toda velocidad da un paso cada 65 ms), ni más de las que entran en la grilla; en Fusión pasan al menos 80 ms entre jugada y jugada, y con eso la base calcula el máximo que se puede haber sumado en el tiempo jugado; en Paleta no entran más de 2,5 aciertos por segundo, ni más de 120. Alcanza para un ranking entre compañeros, no para frenar a alguien que se ponga a programar una partida.
 
 ### Activarlo (una sola vez)
 
-En Supabase → SQL Editor, corré `supabase/migracion-juegos.sql`, después de `migracion-usuarios.sql` y `migracion-acceso.sql`. Crea `juego_partidas`, que no se lee directo: todo pasa por `empezar_partida`, `terminar_partida` y `ranking_juego`, solo para el estudio. Se puede repetir (no mueve datos). Si ya la habías corrido cuando solo estaban el dino y el buscaminas, hay que volver a correrla para que la viborita y Fusión tengan ranking. Sin ella se juega igual, pero el ranking avisa que falta y no se guarda nada.
+En Supabase → SQL Editor, corré `supabase/migracion-juegos.sql`, después de `migracion-usuarios.sql` y `migracion-acceso.sql`. Crea `juego_partidas`, que no se lee directo: todo pasa por `empezar_partida`, `terminar_partida` y `ranking_juego`, solo para el estudio. Se puede repetir (no mueve datos). Si ya la habías corrido antes de que llegaran la viborita, Fusión o Paleta, hay que volver a correrla para que tengan ranking. Sin ella se juega igual, pero el ranking avisa que falta y no se guarda nada.
 
 **Cómo está hecho**: los juegos y las dificultades están en `lib/rest/juegos.ts`; lo de la base, en `lib/rest/partidas.ts` y `hooks/useRanking.ts`. El dino es un canvas sin librerías: la física, los obstáculos y el dibujo están en `lib/rest/dino/motor.ts`, que corre a pasos fijos de 1/60 s (así va igual de rápido en una pantalla de 60 Hz que en una de 144 Hz y el ranking es parejo), y el pixel art en `lib/rest/dino/sprites.ts` (de cada dibujo salen también sus cajas de choque). La lógica del buscaminas está en `lib/rest/buscaminas.ts`; la de la viborita, en `lib/rest/viborita.ts` (se dibuja en SVG, con los colores del tema); la de Fusión, en `lib/rest/fusion.ts` (cada jugada devuelve un tablero nuevo; las fichas se deslizan con transiciones de CSS). Las flechas, WASD y los deslizamientos de la viborita y Fusión están en `lib/rest/teclado.ts`.
 
@@ -743,7 +861,7 @@ Una sola música para todo el estudio, con el **Jam** de Spotify. Una persona, e
 - **Mi tablero** (`/board`): tus tareas (o las de otra persona, o las de todo el estudio) en columnas por etapa, o en **tabla**.
 - **Equipo** (`/board/equipo`): una fila por persona con sus tareas, para repartir arrastrando, o en **tabla**: una tabla por persona, que se abre o se cierra tocando su nombre (con *Abrir todas* / *Cerrar todas*), y adentro lo más prioritario primero. Lo que se elige (filas o tabla) se recuerda.
 
-**Ajustes** es la configuración del estudio, solo para admins: **Organización** (`/board/organizacion`), **Basecamp** (`/board/basecamp`) y **Accesos** (`/board/accesos`). En la sidebar van abajo de todo, en amarillo; arriba de cada uno, la barra pasa de uno a otro. Las direcciones siguen siendo las de antes, así no se rompe ningún link (ni la vuelta de Basecamp).
+**Ajustes** es la configuración del estudio, solo para admins: **Organización** (`/board/organizacion`), **Basecamp** (`/board/basecamp`), **Accesos** (`/board/accesos`) y **Uso** (`/board/uso`, ver "Uso: quién usa qué"). En la sidebar van abajo de todo, en amarillo; arriba de cada uno, la barra pasa de uno a otro. Las direcciones siguen siendo las de antes, así no se rompe ningún link (ni la vuelta de Basecamp).
 
 ### Marcas principales y secundarias
 
@@ -825,6 +943,65 @@ En el código se sigue llamando `plani` (empezó como la planificación del mes)
 1. En Supabase → SQL Editor, correr `supabase/migracion-presentaciones.sql`, `supabase/migracion-presentaciones-cliente.sql` y `supabase/migracion-presentaciones-board.sql`, en ese orden (después de `migracion-integraciones.sql`, `migracion-equipo.sql`, `migracion-flujo.sql` y `migracion-notificaciones.sql`). Si existían las tablas de Planificación, se renombran sin perder nada.
 2. En Google Cloud, en el cliente OAuth del Drive: sumar el permiso `https://www.googleapis.com/auth/drive` en la pantalla de consentimiento (*Data access*) y dejar la app **en producción** (*In production*): en "Testing" la conexión se vence cada 7 días. Como Google no la revisó, al conectar muestra "Google no verificó esta app": *Avanzado → Ir a …*. Solo lo ve quien conecta.
 3. Un admin conecta el Drive del estudio (Presentaciones → Basecamp y Drive) con la cuenta que tiene PAUTAS DIGITAL, y pega el link de esa carpeta como raíz. Además de lo anterior, necesita `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` e `INTEGRACIONES_SECRET`, y la dirección de vuelta `/api/auth/google/callback` en el cliente OAuth de Google Cloud.
+
+## Cumpleaños
+
+El día y el mes de cada uno (sin año), guardados en el equipo del Board (`equipo.cumple_dia`, `equipo.cumple_mes`). Es el único lugar donde se guarda: de ahí leen el perfil, el Inicio, el Calendario, el `.ics` y Slack.
+
+- **Es opcional**: cada uno lo carga o lo saca en su **Perfil → Fechas para festejar**. Hay que estar en el equipo: si no, no hay dónde guardarlo.
+- **Un admin también lo carga**, para quien no lo hizo: en **Ajustes → Organización → Personas** (debajo del nombre de cada uno: *Agregar cumpleaños*) o en la ficha de la persona.
+- **Dónde se ve**: en el perfil de cada uno ("Cumple el 12 de marzo"; el día del cumple, con el botón **Saludar**), en el **Inicio** (los festejos del estudio, tu calendario de dos semanas y el confeti el día del tuyo), en el **Calendario** y en el link `.ics` de cada uno.
+- **El 29 de febrero** se festeja el 28 los años que no tienen 29.
+- **Saludar** (`/saludar?a=<persona>`): un saludo para copiar (o escribir otro) y el botón que lo copia y abre su privado en la app de Slack. El saludo lo manda cada uno desde su cuenta: el bot no saluda en nombre de nadie.
+- Activarlo: correr `supabase/migracion-cumpleanos.sql` (`feature_cumpleanos`) después de `migracion-equipo.sql` y `migracion-organigrama.sql`. Se puede repetir. Mueve datos una sola vez: si quedó `profiles.cumple` (de una versión anterior de `migracion-inicio.sql`), pasa esos cumpleaños al equipo, sin pisar los que ya estén, y borra la columna. También define quiénes son los **compañeros** de cada uno (su hub, sus directores y la gente de sus mismas marcas), a quienes les llega el aviso.
+
+## Calendario
+
+En **/calendario**, el mes del estudio en una grilla (en el celular, puntitos; tocás el día y abajo está todo):
+
+- **Entregas de tareas**: las tareas sin terminar con fecha de entrega (la de la app manda sobre la de Basecamp). Arriba se elige **Mías** (asignadas en Basecamp o que tenés en el Board), **Mis marcas** (además, las de tus marcas y tu hub) o **Todo**. Las vencidas, en rojo. Cada una abre en el Board o en Basecamp.
+- **Reuniones**: las del **Google Calendar del estudio** (la cuenta camtbwa@gmail.com, la misma del Drive), con su link de Meet.
+- **Cumpleaños**, **feriados** (los de Uruguay, del calendario público de Google) y **quién está fuera de oficina** (de hoy hasta el día que vuelve).
+- **Qué se ve** (el ícono de capas) prende o apaga cada cosa; se recuerda en la cuenta.
+- **Agendar**: título, día y hora (o todo el día), duración, invitados (gente del estudio o cualquier mail, y de un toque *el equipo de la marca*) y link de **Google Meet**. Queda en el calendario del estudio y a los invitados les llega la invitación por mail (sea Gmail u Outlook). Quien la agendó (o un admin) la puede cancelar desde la app; las demás se manejan en Google Calendar.
+- **Verlo en Google Calendar u Outlook**: cada uno tiene su **link personal** (`/api/calendario/ics/<token>`) con sus entregas y los cumpleaños del estudio. Se agrega en Google Calendar (*Otros calendarios → Desde URL*, o con el botón), en Outlook (*Agregar calendario → Suscribirse desde la web*, o en el clásico *Calendarios de Internet*) o en el calendario del celular. Se actualiza solo (Google tarda unas horas). Es personal: quien tenga el link ve esas entregas; se puede cambiar por uno nuevo y el anterior deja de andar. Si a la persona le sacan el acceso al estudio, su link deja de andar.
+
+¿Por qué no se conecta el calendario de cada uno? El mail del estudio está en `mail.camaratbwa.com` (no es Google ni Microsoft 365), así que no hay una API para leer la agenda de cada persona. Por eso: lo del estudio vive en el Google Calendar de la cuenta del estudio, y cada uno lo trae a su calendario con su link.
+
+### Activarlo (una sola vez)
+
+1. Correr `supabase/migracion-calendario.sql` (`feature_calendario`) después de `migracion-acceso.sql`, `migracion-flujo.sql` y `migracion-cumpleanos.sql`. Se puede repetir: no mueve datos.
+2. En Google Cloud, en el mismo proyecto del cliente OAuth del Drive: **activar la Google Calendar API** (*APIs & Services → Library*) y sumar el permiso `https://www.googleapis.com/auth/calendar` en la pantalla de consentimiento (*Data access*).
+3. Un admin **vuelve a conectar Google** con la cuenta del estudio (en el Calendario aparece el botón, o desde Presentaciones) y tilda **Google Calendar**. El Drive sigue igual: es la misma conexión con un permiso más. Sin ese permiso, el Calendario muestra todo menos las reuniones y los feriados, y avisa qué falta.
+4. Por defecto usa el calendario principal de la cuenta. Un admin puede elegir otro (uno propio de la app, por ejemplo) con el ícono de ajustes de la barra del Calendario.
+
+## Slack
+
+Un bot del estudio ("Herramientas"), conectado una sola vez por un admin en **Ajustes → Slack**. La gente se cruza por el mail (el de Slack tiene que ser el mismo que el del Board).
+
+- **Cada mañana** (tipo 8 a 9, de la tarea de `vercel.json`):
+  - En el **canal del estudio** (lo elige un admin): quién cumple años y quién está fuera de oficina.
+  - A los **compañeros** del que cumple (su hub, sus directores, la gente de sus marcas): un privado con el botón **Saludar**, que abre `/saludar` con un saludo para copiar y el privado con esa persona.
+  - Al que cumple: un saludo del estudio.
+  - A quien lo pidió, de lunes a viernes: **su resumen** (lo suyo vencido, lo que vence hoy y mañana). Si no hay nada, no llega.
+- **Al instante, por privado**, a quien lo pidió en su perfil: cuando lo **nombran** o le **pasan una tarea** (en Basecamp o en la app; las mismas que la campanita marca como más importantes).
+- **Un canal por marca**: en Ajustes → Slack, **Crear canal** (o *Usar uno existente*). El bot invita al equipo de la marca (los designados, la gente del hub y sus directores); si cambia la gente, el botón de invitar los vuelve a sumar. Ahí llega lo que **comenta o aprueba el cliente** en la presentación compartida (las aprobaciones seguidas salen juntas: "aprobó 12 piezas"). Se apaga por marca.
+- **Avisar al equipo**: en la ficha de cada cliente (barra de arriba, el megáfono) cualquiera del estudio le escribe al equipo de la marca, en su canal o en un privado en grupo (Slack deja hasta 8 personas por grupo; si son más, le llega a cada uno). Sale del bot con el nombre de quien lo escribe.
+- **Qué le llega a cada uno** lo elige cada uno en **Perfil → Avisos por Slack**: menciones y tareas que te pasan (apagado de entrada), tu resumen de la mañana (apagado) y los cumpleaños de tus compañeros (prendido).
+
+### Activarlo (una sola vez)
+
+1. Correr `supabase/migracion-slack.sql` (`feature_slack`) después de `migracion-cumpleanos.sql` (y de las de integraciones, notificaciones y presentaciones). Se puede repetir: no mueve datos.
+2. Crear la app de Slack: en Ajustes → Slack, mientras no esté conectado, está el **manifiesto** para copiar (con la dirección de vuelta de esa URL). En [api.slack.com/apps](https://api.slack.com/apps) → *Create New App → From a manifest*, elegir el Slack del estudio y pegarlo. Una app por entorno (producción y testing), porque cada una tiene su dirección de vuelta (`/api/auth/slack/callback`).
+3. Cargar en Vercel `SLACK_CLIENT_ID` y `SLACK_CLIENT_SECRET` (de *Basic Information* de la app de Slack), `INTEGRACIONES_SECRET` si no estaba y `CRON_SECRET` (cualquier texto largo al azar), y volver a hacer el deploy.
+4. Un admin entra a Ajustes → Slack, toca **Conectar Slack** y acepta. Después elige el canal del estudio y crea los canales de las marcas. **Mandar lo de hoy ahora** corre el aviso del día a mano (no repite lo que ya salió).
+
+### Cómo funciona por dentro
+
+- El token del bot se guarda cifrado en `integraciones` (como Basecamp y el Drive). Lo que sale sin sesión (la tarea de la mañana, los avisos de Basecamp, la página del cliente) se identifica con la **llave del servidor** (`servidor_llaves`, uso `slack`): sale de `INTEGRACIONES_SECRET` y en la base queda solo su hash. La anota un admin al conectar Slack o al abrir Ajustes → Slack.
+- Las menciones, las asignaciones y lo del cliente entran a una **cola** (`slack_cola`) por triggers de la base, y el servidor la vacía: después de cada aviso de Basecamp, cuando el cliente comenta o aprueba (`/api/p/<token>/aviso`), cuando alguien pasa una tarea o nombra con @ en la app (`/api/slack/enviar`) y en la tarea de la mañana. Dos servidores nunca mandan lo mismo, lo que falla se reintenta hasta 3 veces y lo de más de un día no sale.
+- Lo del día tiene una clave por envío (`slack_envios`): correr la tarea de nuevo no duplica nada.
+- La tarea de la mañana es `/api/cron/diario` (`vercel.json`: `0 11 * * *`, las 8 de Montevideo). En el plan Hobby, Vercel la corre una vez por día y en algún momento de esa hora; solo en producción. Valida `CRON_SECRET`.
 
 ## Stack
 

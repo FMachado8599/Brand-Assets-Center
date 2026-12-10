@@ -11,6 +11,8 @@ import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { BAR_COLOR, DailyChart, DailyTable, type Bucket } from "./DailyChart";
 
+const unidad = (n: number) => `${n.toLocaleString("es-AR")} ${n === 1 ? "descarga" : "descargas"}`;
+
 /** Una fila de descargas_registro_listado (supabase/migracion-descargas-registro.sql). */
 type Fila = {
   id: number;
@@ -91,15 +93,16 @@ function buckets(filas: Fila[], desde: Date | null): Bucket[] {
     if (semanal) s.setDate(s.getDate() - ((s.getDay() + 6) % 7));
     return s;
   };
-  const lista: Bucket[] = [];
-  const porClave = new Map<string, Bucket>();
+  const lista: (Bucket & { por: Record<Platform, number> })[] = [];
+  const porClave = new Map<string, (typeof lista)[number]>();
   for (let d = inicio(primero); d <= hoy; d.setDate(d.getDate() + (semanal ? 7 : 1))) {
-    const b: Bucket = {
+    const b: (typeof lista)[number] = {
       key: dayKey(d),
       label: semanal ? `semana del ${CORTA.format(d)}` : LARGA.format(d),
       short: !semanal && dias <= 8 ? CON_DIA.format(d) : CORTA.format(d),
       total: 0,
-      porPlataforma: { youtube: 0, instagram: 0, pinterest: 0 },
+      partes: [],
+      por: { youtube: 0, instagram: 0, pinterest: 0 },
     };
     lista.push(b);
     porClave.set(b.key, b);
@@ -108,7 +111,10 @@ function buckets(filas: Fila[], desde: Date | null): Bucket[] {
     const b = porClave.get(dayKey(inicio(new Date(f.creado))));
     if (!b) continue;
     b.total++;
-    b.porPlataforma[f.plataforma]++;
+    b.por[f.plataforma]++;
+  }
+  for (const b of lista) {
+    b.partes = PLATFORMS.map((p) => ({ key: p, label: PLATFORM_NAMES[p], value: b.por[p], icon: <PlatformIcon platform={p} /> }));
   }
   return lista;
 }
@@ -188,7 +194,7 @@ function Avatar({ fila, className }: { fila: Pick<Fila, "avatar_url" | "nombre" 
   );
 }
 
-function Card({ title, hint, action, children, className }: { title: string; hint?: string; action?: ReactNode; children: ReactNode; className?: string }) {
+export function Card({ title, hint, action, children, className }: { title: string; hint?: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={cn("rounded-3xl border bg-card p-5 shadow-sm", className)} aria-label={title}>
       <div className="mb-4 flex items-start justify-between gap-3">
@@ -203,7 +209,7 @@ function Card({ title, hint, action, children, className }: { title: string; hin
   );
 }
 
-function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
+export function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="rounded-3xl border bg-card p-4 shadow-sm">
       <p className="text-xs text-muted-foreground">{label}</p>
@@ -214,14 +220,17 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
 }
 
 /** Filas con su número y una barra proporcional (una sola serie: un solo color). */
-function BarList({
+export function BarList({
   items,
   onPick,
   picked,
+  porcentaje = true,
 }: {
   items: { key: string; label: ReactNode; name: string; value: number }[];
   onPick?: (key: string) => void;
   picked?: string | null;
+  /** El % de cada uno sobre el total (no tiene sentido si los valores no se suman, ej: personas). */
+  porcentaje?: boolean;
 }) {
   const max = Math.max(1, ...items.map((i) => i.value));
   const total = items.reduce((n, i) => n + i.value, 0);
@@ -234,7 +243,7 @@ function BarList({
               <span className="flex min-w-0 items-center gap-2">{i.label}</span>
               <span className="shrink-0 tabular-nums">
                 <span className="font-medium">{i.value.toLocaleString("es-AR")}</span>
-                <span className="ml-1.5 text-xs text-muted-foreground">{total ? Math.round((i.value / total) * 100) : 0}%</span>
+                {porcentaje && <span className="ml-1.5 text-xs text-muted-foreground">{total ? Math.round((i.value / total) * 100) : 0}%</span>}
               </span>
             </span>
             <span aria-hidden className="mt-1 block h-1.5 overflow-hidden rounded-full bg-secondary">
@@ -450,7 +459,7 @@ export function DownloadMetrics() {
                     </button>
                   }
                 >
-                  {vistaTabla ? <DailyTable buckets={datos.buckets} /> : <DailyChart buckets={datos.buckets} />}
+                  {vistaTabla ? <DailyTable buckets={datos.buckets} /> : <DailyChart buckets={datos.buckets} unidad={unidad} />}
                 </Card>
 
                 <div className="grid gap-4 md:grid-cols-2">
@@ -487,7 +496,7 @@ export function DownloadMetrics() {
                 </div>
 
                 <Card title="Por persona" hint="Tocá a alguien para ver solo lo suyo.">
-                  <div className="-mx-5 overflow-x-auto">
+                  <div className="relative -mx-5 overflow-x-auto">
                     <table className="w-full min-w-[36rem] text-sm">
                       <thead className="text-xs text-muted-foreground">
                         <tr className="border-b">
@@ -570,7 +579,7 @@ export function DownloadMetrics() {
                 </Card>
 
                 <Card title="Actividad reciente" hint="Cada archivo que se bajó, del más nuevo al más viejo.">
-                  <div className="-mx-5 overflow-x-auto">
+                  <div className="relative -mx-5 overflow-x-auto">
                     <table className="w-full min-w-[44rem] text-sm">
                       <thead className="text-xs text-muted-foreground">
                         <tr className="border-b">

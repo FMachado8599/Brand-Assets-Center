@@ -12,6 +12,32 @@ export const runtime = "edge";
 
 const TYPES = new Set(["image/png", "image/webp", "image/jpeg", "image/svg+xml"]);
 
+/**
+ * Baja el archivo siguiendo las redirecciones a mano: la key va solo a los dominios de Magnific, nunca al
+ * CDN al que redirigen (con fetch común, la key viajaba también al CDN, que puede rechazar el pedido).
+ * Si Magnific no lo da con la key, se prueba una vez sin ella: algunos links de descarga ya vienen firmados.
+ */
+async function bajar(target: URL, key: string): Promise<{ res: Response; desde: URL }> {
+  const pedir = async (inicio: URL, conKey: boolean) => {
+    let url = inicio;
+    for (let saltos = 0; ; saltos++) {
+      const headers: Record<string, string> = { Accept: "image/*" };
+      if (conKey && isMagnificHost(url.hostname)) headers["x-magnific-api-key"] = key;
+      const res = await fetch(url, { headers, cache: "no-store", redirect: "manual" });
+      const location = res.headers.get("location");
+      if (res.status >= 300 && res.status < 400 && location && saltos < 4) {
+        url = new URL(location, url);
+        continue;
+      }
+      return { res, desde: url };
+    }
+  };
+  const primero = await pedir(target, true);
+  if (primero.res.ok || ![401, 403].includes(primero.res.status)) return primero;
+  const sinKey = await pedir(target, false);
+  return sinKey.res.ok ? sinKey : primero;
+}
+
 export async function GET(req: Request) {
   const params = new URL(req.url).searchParams;
   const url = params.get("u") ?? "";
@@ -27,19 +53,21 @@ export async function GET(req: Request) {
   if (verdict === "expired") return new Response("El link venció", { status: 410 });
 
   const target = new URL(url);
-  let upstream: Response;
+  let bajada: { res: Response; desde: URL };
   try {
-    upstream = await fetch(target, {
-      // Si el archivo está en un dominio de Magnific puede pedir la key; a cualquier otro (un CDN) no se le manda.
-      headers: isMagnificHost(target.hostname) ? { "x-magnific-api-key": key, Accept: "image/*" } : { Accept: "image/*" },
-      cache: "no-store",
-    });
+    bajada = await bajar(target, key);
   } catch {
     return new Response("No se pudo bajar el archivo de Magnific", { status: 502 });
   }
+  const upstream = bajada.res;
   if (!upstream.ok || !upstream.body) {
-    // Los archivos de Magnific duran pocos minutos: un 403 o un 404 casi siempre es eso.
-    return new Response(null, { status: upstream.status === 404 || upstream.status === 403 ? 410 : 502 });
+    // Queda en los logs de Vercel qué contestó Magnific (sin la key ni la firma), para saber si venció o si cambió algo.
+    const detalle = (await upstream.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 200);
+    console.error("[magnific/archivo]", upstream.status, bajada.desde.host + bajada.desde.pathname, detalle);
+    // Un 404 es que venció (Magnific los deja 5 minutos); lo demás, que Magnific no lo dio.
+    return new Response(upstream.status === 404 ? "El archivo venció" : `Magnific no dio el archivo (${upstream.status})`, {
+      status: upstream.status === 404 ? 410 : 502,
+    });
   }
 
   // Si el CDN no dice el tipo (o dice uno genérico), se deduce de la extensión: un .svg es SVG, lo demás PNG.
