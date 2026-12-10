@@ -61,7 +61,7 @@ export function InstagramCuentaPanel({ estado, onCambio }: { estado: InstagramEs
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) throw new Error(data?.error ?? `El servidor respondió ${res.status}.`);
-      toast(`Cuenta @${data.usuario} conectada`);
+      toast(data.usuario ? `Cuenta @${data.usuario} conectada` : "Cuenta conectada. Instagram no dejó confirmar cuál es: se prueba con el primer posteo.");
       setSesion("");
       setCambiando(false);
       onCambio();
@@ -102,13 +102,18 @@ export function InstagramCuentaPanel({ estado, onCambio }: { estado: InstagramEs
           <div className="flex items-center gap-2.5 rounded-2xl bg-secondary/55 p-3">
             <PlatformIcon platform="instagram" className="h-5 w-5" />
             <div className="min-w-0 flex-1">
-              <p className="truncate font-medium">@{cuenta.usuario}</p>
+              <p className="truncate font-medium">{cuenta.usuario ? `@${cuenta.usuario}` : "Cuenta conectada"}</p>
               <p className="text-xs text-muted-foreground">
                 Conectada {timeAgo(cuenta.conectada, Date.now())}
                 {cuenta.conectada_por && ` por ${cuenta.conectada_por}`}
               </p>
             </div>
           </div>
+          {!aviso && cuenta.sin_confirmar && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Instagram no dejó confirmar cuál es al conectarla. Se prueba con el primer posteo que la necesite.
+            </p>
+          )}
           {aviso && (
             <p className="mt-2 flex gap-2 rounded-xl bg-amber-100 p-2.5 text-xs text-amber-900 dark:bg-amber-400/15 dark:text-amber-200">
               <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" />

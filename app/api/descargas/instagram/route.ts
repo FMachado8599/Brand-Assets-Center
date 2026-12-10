@@ -43,6 +43,7 @@ export async function POST(request: NextRequest) {
       cuenta_nombre: probada.usuario,
       conectada_por: session?.name ?? session?.email ?? null,
       accessToken: probada.sesion.sessionid,
+      datos: probada.usuario ? {} : { sin_confirmar: true },
     });
     return NextResponse.json({ ok: true, usuario: probada.usuario });
   } catch (e) {

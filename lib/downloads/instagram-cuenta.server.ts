@@ -76,15 +76,34 @@ export function mediaPk(code: string) {
 }
 
 /**
+ * La API se puede pedir en dos direcciones: la que usa la web (gallery-dl) y la de las apps (yt-dlp). Si
+ * Instagram frena el pedido en la primera, se prueba una vez en la otra.
+ */
+const HOSTS = ["www.instagram.com", "i.instagram.com"];
+
+async function pedir(path: string, s: SesionInstagram) {
+  let frenado: CuentaError | undefined;
+  for (const host of HOSTS) {
+    try {
+      return await pedirEn(host, path, s);
+    } catch (err) {
+      if (!(err instanceof CuentaError) || err.status !== 429) throw err;
+      frenado = err;
+    }
+  }
+  throw frenado!;
+}
+
+/**
  * Un pedido a la API que usa instagram.com, con la sesión de la cuenta y los encabezados de la web (los
  * mismos que usan yt-dlp y gallery-dl). La cookie csrftoken va inventada: en los GET no se revisa, pero la
  * web siempre la manda.
  */
-async function pedir(path: string, s: SesionInstagram) {
+async function pedirEn(host: string, path: string, s: SesionInstagram) {
   const csrf = randomBytes(24).toString("base64url").slice(0, 32);
   let res: Response;
   try {
-    res = await fetch(`https://www.instagram.com/api/v1/${path}`, {
+    res = await fetch(`https://${host}/api/v1/${path}`, {
       headers: {
         "User-Agent": BROWSER_UA,
         Accept: "*/*",
@@ -108,8 +127,17 @@ async function pedir(path: string, s: SesionInstagram) {
     if ((err as Error).name === "TimeoutError") throw new DownloadError("Instagram tardó demasiado en responder. Probá de nuevo.", 504);
     throw new DownloadError("No me pude conectar con Instagram. Probá de nuevo en un rato.");
   }
-  const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  const texto = await res.text().catch(() => "");
+  let data: Record<string, unknown> | null = null;
+  try {
+    data = JSON.parse(texto);
+  } catch {}
   if (res.ok && data && data.status !== "fail") return data;
+  // Lo que contestó, para entender qué pasó en los logs de Vercel (sin la cookie: solo la respuesta).
+  console.warn(
+    `[descargas/instagram] ${host} ${path.split("/")[0]} → ${res.status}`,
+    JSON.stringify({ location: res.headers.get("location"), tipo: res.headers.get("content-type"), respuesta: texto.slice(0, 400) })
+  );
   throw problema(res.status, data);
 }
 
@@ -128,15 +156,15 @@ function problema(status: number, data: Record<string, unknown> | null) {
   if (status === 404 || /not found|unavailable|does not exist|not authorized/i.test(message)) {
     return new CuentaError("No está disponible: puede estar borrado o ser de una cuenta privada que la cuenta no sigue.", null, 404);
   }
-  console.error("[descargas/instagram] Instagram respondió", status, message || JSON.stringify(data)?.slice(0, 300));
   return new CuentaError(`Instagram respondió ${status}. Probá de nuevo en un rato.`, null);
 }
 
 /**
  * Prueba lo que pegó un admin antes de guardarlo: si Instagram no lo acepta, no se guarda. Devuelve la
- * cuenta, para mostrar cuál quedó conectada.
+ * cuenta, para mostrar cuál quedó conectada. Si Instagram solo frenó el pedido (no dijo que la sesión no
+ * sirve), se guarda igual sin saber cuál es (usuario null): se prueba con el primer posteo.
  */
-export async function probarSesion(raw: string) {
+export async function probarSesion(raw: string): Promise<{ sesion: SesionInstagram; usuario: string | null }> {
   const sesion = leerSessionid(raw);
   if (!sesion) {
     throw new DownloadError("Eso no parece la cookie sessionid de Instagram: es un texto largo que empieza con números y un %3A.", 400);
@@ -154,6 +182,7 @@ export async function probarSesion(raw: string) {
       );
     }
     if (err instanceof CuentaError && err.estado === "verificar") throw new DownloadError(mensajeVerificar(null), 400);
+    if (err instanceof CuentaError && err.status === 429) return { sesion, usuario: null };
     throw err;
   }
 }
@@ -182,6 +211,7 @@ export function cuentaPublica(c: {
     conectada_por: c.conectada_por,
     estado,
     estado_desde: estado && typeof datos.estado_desde === "string" ? datos.estado_desde : null,
+    sin_confirmar: datos.sin_confirmar === true,
   };
 }
 
@@ -204,9 +234,13 @@ export async function cuentaInstagram(db: SupabaseClient) {
   const sesion: SesionInstagram = { sessionid: conexion.accessToken, userId: conexion.cuenta_id ?? leerSessionid(conexion.accessToken)?.userId ?? "" };
 
   const anotar = (estado: EstadoCuenta | null) =>
-    guardarDatos(db, "instagram", { ...conexion.datos, estado, estado_desde: estado ? new Date().toISOString() : null }).catch((e) =>
-      console.error("[descargas/instagram] No pude anotar el estado de la cuenta", e)
-    );
+    guardarDatos(db, "instagram", {
+      ...conexion.datos,
+      estado,
+      estado_desde: estado ? new Date().toISOString() : null,
+      // Un posteo que salió confirma que la sesión anda, aunque al conectarla Instagram no dejó ver cuál era.
+      sin_confirmar: estado ? conexion.datos.sin_confirmar : false,
+    }).catch((e) => console.error("[descargas/instagram] No pude anotar el estado de la cuenta", e));
 
   return {
     usuario,
@@ -214,7 +248,7 @@ export async function cuentaInstagram(db: SupabaseClient) {
       try {
         const data = await pedir(`media/${mediaPk(code)}/info/`, sesion);
         // Volvió a andar (ej: después de confirmar en la app): se borra el aviso.
-        if (conexion.datos.estado) await anotar(null);
+        if (conexion.datos.estado || conexion.datos.sin_confirmar) await anotar(null);
         const items = data.items as ApiMedia[] | undefined;
         return items?.[0] ?? null;
       } catch (err) {

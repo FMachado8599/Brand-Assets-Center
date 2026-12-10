@@ -71,6 +71,8 @@ export type InstagramCuenta = {
   conectada_por: string | null;
   estado: "vencida" | "verificar" | null;
   estado_desde: string | null;
+  /** Al conectarla, Instagram frenó el pedido que dice cuál es: se guardó igual y se prueba con el primer posteo. */
+  sin_confirmar: boolean;
 };
 
 /** Qué hacer con el sonido de los videos. */
