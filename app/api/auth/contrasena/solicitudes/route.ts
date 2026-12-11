@@ -1,12 +1,14 @@
 import {
   anularLinks,
   asegurarUsuario,
+  avisarAprobada,
   credencialDe,
   ingresoConContrasenaListo,
   leerJson,
   mailPermitido,
   mismoOrigen,
   noConfigurado,
+  origenDe,
   responder,
   supabaseAdmin,
   usuarioPorMail,
@@ -30,11 +32,16 @@ export async function GET() {
   if (!ingresoConContrasenaListo()) return responder({ pedidos: [] });
   try {
     if (!(await adminActual())) return responder({ error: "Solo un admin puede ver los pedidos" }, 403);
-    const { data } = await supabaseAdmin()
-      .from("credencial_solicitudes")
-      .select("id, email, nombre, created_at")
+    type Fila = { id: string; email: string; nombre: string; created_at: string; confirmada?: string | null };
+    const pendientes = () => supabaseAdmin().from("credencial_solicitudes");
+    const conConfirmada = await pendientes()
+      .select("id, email, nombre, created_at, confirmada")
       .eq("estado", "pendiente")
       .order("created_at", { ascending: false });
+    // Sin migracion-acceso-confirmar.sql no existe "confirmada": la lista se sigue viendo.
+    const data: Fila[] | null = conConfirmada.error
+      ? (await pendientes().select("id, email, nombre, created_at").eq("estado", "pendiente").order("created_at", { ascending: false })).data
+      : conConfirmada.data;
     const pedidos = await Promise.all(
       (data ?? []).map(async (p) => {
         const usuario = await usuarioPorMail(String(p.email));
@@ -93,7 +100,9 @@ export async function POST(req: Request) {
     if (error) throw new Error("no se pudo guardar la contraseña");
     await anularLinks(email);
     await db.from("credencial_solicitudes").update({ ...resuelta, estado: "aprobada" }).eq("id", pedido.id);
-    return responder({ ok: true });
+    // Que se entere sin que nadie le avise (si hay mail; si no, se le avisa como hasta ahora).
+    const avisada = await avisarAprobada(origenDe(req), email, String(pedido.nombre));
+    return responder({ ok: true, avisada });
   } catch {
     return responder({ error: "No se pudo resolver el pedido. Probá de nuevo." }, 500);
   }

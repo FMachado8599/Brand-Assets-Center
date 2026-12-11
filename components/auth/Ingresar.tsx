@@ -29,6 +29,10 @@ export function Ingresar() {
   /** Este entorno manda mails (Resend): sin eso, "me la olvidé" lo resuelve un admin. */
   const [hayMail, setHayMail] = useState(false);
   const [pedidoListo, setPedidoListo] = useState(false);
+  /** Al pedido le llegó un mail para confirmar la dirección (si no, se avisa a mano como antes). */
+  const [aConfirmar, setAConfirmar] = useState(false);
+  /** Volviste del link del mail: ?mail=confirmado | vencido. */
+  const vueltaMail = params.get("mail");
 
   useEffect(() => {
     pedirAuth<{ mail?: boolean }>("estado").then((r) => setHayMail(Boolean(r.mail)));
@@ -60,11 +64,12 @@ export function Ingresar() {
     if (contrasena !== repetir) return setError("Las dos contraseñas no son iguales");
     setOcupado(true);
     setError(null);
-    const r = await pedirAuth<{ ok?: boolean }>("registrarse", { nombre, email, contrasena });
+    const r = await pedirAuth<{ ok?: boolean; confirmar?: boolean }>("registrarse", { nombre, email, contrasena });
     setOcupado(false);
     if (!r.ok) return setError(r.error ?? "No se pudo mandar el pedido");
     setContrasena("");
     setRepetir("");
+    setAConfirmar(Boolean(r.confirmar));
     setPedidoListo(true);
   };
 
@@ -105,7 +110,41 @@ export function Ingresar() {
               : "¿Te la olvidaste? Te mandamos un link para crear una nueva."}
         </p>
 
-        {pedidoListo ? (
+        {vueltaMail && !pedidoListo && (
+          <p
+            className={cn(
+              "mt-6 rounded-2xl p-4 text-sm",
+              vueltaMail === "confirmado"
+                ? "bg-emerald-50 text-emerald-900 dark:bg-emerald-400/10 dark:text-emerald-200"
+                : "bg-amber-50 text-amber-900 dark:bg-amber-400/10 dark:text-amber-200"
+            )}
+          >
+            {vueltaMail === "confirmado" ? (
+              <>
+                <strong className="font-semibold">Mail confirmado.</strong> Ya les avisamos a los admins: cuando aprueben tu cuenta te llega un mail y
+                entrás con tu mail y la contraseña que elegiste.
+              </>
+            ) : (
+              <>
+                <strong className="font-semibold">Ese link ya no sirve.</strong> Venció o el pedido ya se resolvió. Si todavía no podés entrar, pedí la
+                cuenta de nuevo.
+              </>
+            )}
+          </p>
+        )}
+
+        {pedidoListo && aConfirmar ? (
+          <div className="mt-6 space-y-4">
+            <p className="rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-900 dark:bg-emerald-400/10 dark:text-emerald-200">
+              <strong className="font-semibold">Casi, {nombre.split(" ")[0]}.</strong> Te mandamos un mail a{" "}
+              <strong className="font-semibold">{email}</strong> con un link para confirmar que es tuyo (vale 48 horas; revisá también el spam).
+              Cuando lo confirmes les avisamos a los admins, y cuando aprueben tu cuenta te llega otro mail.
+            </p>
+            <button type="button" onClick={() => cambiar("entrar")} className={cn(boton, "border bg-card font-medium hover:bg-secondary")}>
+              Volver a Entrar
+            </button>
+          </div>
+        ) : pedidoListo ? (
           <div className="mt-6 space-y-4">
             <p className="rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-900 dark:bg-emerald-400/10 dark:text-emerald-200">
               <strong className="font-semibold">Listo, {nombre.split(" ")[0]}.</strong> Tu pedido le llegó a los admins de Herramientas.

@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { STUDIO } from "@/lib/site";
 import { createSupabaseServer } from "@/lib/supabase-server";
-import { hashDeToken, hayPepper, huella, nuevoToken, PEPPER_VERSION } from "./contrasena.server";
+import { firmaValida, firmar, hashDeToken, hayPepper, huella, nuevoToken, PEPPER_VERSION } from "./contrasena.server";
 
 /**
  * Lo que necesitan las rutas de /api/auth/contrasena: la clave de servicio de Supabase (para las tablas
@@ -219,28 +219,83 @@ export const hayMail = () => Boolean(process.env.RESEND_API_KEY && process.env.A
 const escapar = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 export async function mandarLink(email: string, link: string, motivo: Motivo, horas = HORAS_LINK[motivo]) {
-  if (!hayMail()) return false;
   const vale = horas === 1 ? "1 hora" : `${horas} horas`;
   const titulo = motivo === "invitacion" ? "Creá tu contraseña" : "Cambiá tu contraseña";
   const texto =
     motivo === "invitacion"
       ? `Te sumaron a Herramientas de ${STUDIO}. Para entrar con tu mail, creá tu contraseña (el link vale ${vale} y sirve una sola vez).`
       : `Para cambiar tu contraseña de Herramientas, usá este link (vale ${vale} y sirve una sola vez). Si no lo pediste, ignorá este mail.`;
+  return mandarMail([email], titulo, texto, { texto: titulo, url: link });
+}
+
+/** Un mail de la app (con Resend), con un botón opcional. false si no hay mail o Resend no lo aceptó. */
+async function mandarMail(para: string[], asunto: string, texto: string, boton?: { texto: string; url: string }) {
+  if (!hayMail() || !para.length) return false;
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         from: process.env.AUTH_MAIL_FROM,
-        to: [email],
-        subject: `${titulo} · Herramientas`,
-        text: `${texto}\n\n${link}`,
-        html: `<p>${escapar(texto)}</p><p><a href="${escapar(link)}">${escapar(titulo)}</a></p>`,
+        to: para,
+        subject: `${asunto} · Herramientas`,
+        text: boton ? `${texto}\n\n${boton.url}` : texto,
+        html: `<p>${escapar(texto)}</p>${boton ? `<p><a href="${escapar(boton.url)}">${escapar(boton.texto)}</a></p>` : ""}`,
       }),
       signal: AbortSignal.timeout(8000),
     });
+    if (!res.ok) console.error("[acceso] Resend respondió", res.status, await res.text().catch(() => ""));
     return res.ok;
-  } catch {
+  } catch (e) {
+    console.error("[acceso] no se pudo contactar a Resend:", e);
     return false;
   }
+}
+
+/* ───────────── Pedidos de cuenta ───────────── */
+
+/** Lo que vale el link para confirmar el mail de un pedido. */
+const HORAS_CONFIRMAR = 48;
+
+/**
+ * El link para que quien pidió cuenta confirme que el mail es suyo: "<pedido>.<vence>.<firma>", firmado
+ * con el pepper. No se guarda ni sirve para otra cosa (no es un link de credencial_tokens: con esos se
+ * crea una contraseña). Un pedido nuevo del mismo mail reemplaza al anterior y su link deja de servir.
+ */
+export function linkConfirmar(origen: string, pedidoId: string) {
+  const texto = `${pedidoId}.${Math.floor(Date.now() / 1000) + HORAS_CONFIRMAR * 3600}`;
+  return `${origen}/api/auth/contrasena/confirmar?c=${texto}.${firmar("confirmar-mail", texto)}`;
+}
+
+/** El pedido del link, si la firma es buena y no venció. */
+export function leerConfirmar(valor: unknown): string | null {
+  if (typeof valor !== "string") return null;
+  const m = valor.match(/^([0-9a-f-]{36})\.(\d{9,11})\.([\w-]{43})$/);
+  if (!m || Number(m[2]) * 1000 < Date.now()) return null;
+  return firmaValida("confirmar-mail", `${m[1]}.${m[2]}`, m[3]) ? m[1] : null;
+}
+
+export function mandarConfirmacion(email: string, nombre: string, link: string) {
+  const texto = `Hola, ${nombre.split(" ")[0]}. Pediste una cuenta en Herramientas de ${STUDIO}. Confirmá que este mail es tuyo y tu pedido les llega a los admins (el link vale ${HORAS_CONFIRMAR} horas). Si no fuiste vos, ignorá este mail.`;
+  return mandarMail([email], "Confirmá tu mail", texto, { texto: "Confirmar mi mail", url: link });
+}
+
+/** Los mails de los admins de la app (equipo.rol = admin, activos). */
+async function mailsDeAdmins() {
+  const { data } = await supabaseAdmin().from("equipo").select("email").eq("rol", "admin").eq("activo", true);
+  return [...new Set((data ?? []).map((a) => String(a.email ?? "").toLowerCase()).filter(Boolean))];
+}
+
+/** Un pedido con el mail confirmado: les llega a los admins, con el link para aprobarlo. */
+export async function avisarAdmins(origen: string, pedido: { email: string; nombre: string; permitido: boolean }) {
+  const texto = `${pedido.nombre} (${pedido.email}) pidió una cuenta en Herramientas y confirmó su mail. ${
+    pedido.permitido ? "Su mail ya está habilitado (por su dominio o por la lista)." : `No es de un dominio habilitado: si lo aprobás, su mail se suma a la lista.`
+  } Aprobalo o rechazalo en Ajustes → Accesos.`;
+  return mandarMail(await mailsDeAdmins(), `Pedido de cuenta: ${pedido.nombre}`, texto, { texto: "Ver el pedido", url: `${origen}/board/accesos` });
+}
+
+/** Le avisa a quien pidió la cuenta que ya puede entrar. */
+export function avisarAprobada(origen: string, email: string, nombre: string) {
+  const texto = `Hola, ${nombre.split(" ")[0]}. Ya aprobaron tu cuenta en Herramientas de ${STUDIO}: entrá con ${email} y la contraseña que elegiste.`;
+  return mandarMail([email], "Tu cuenta está lista", texto, { texto: "Entrar", url: `${origen}/ingresar` });
 }

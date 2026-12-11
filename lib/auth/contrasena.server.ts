@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash, createHmac, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { hash, verify, type Options } from "@node-rs/argon2";
 
 /**
@@ -52,6 +52,20 @@ export const hayPepper = () => {
     return false;
   }
 };
+
+/**
+ * Firma un texto con el pepper, para links que no hace falta guardar (ej: confirmar el mail de un pedido
+ * de cuenta). `uso` separa cada tipo de link: una firma de uno no sirve para otro.
+ */
+export function firmar(uso: string, texto: string) {
+  return createHmac("sha256", pepper()).update(`${uso}:${texto}`).digest("base64url");
+}
+
+export function firmaValida(uso: string, texto: string, firma: string) {
+  const a = Buffer.from(firmar(uso, texto));
+  const b = Buffer.from(firma);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 /**
  * HMAC-SHA-256(pepper, contraseña normalizada): lo que entra a Argon2id. En base64: la librería lee la

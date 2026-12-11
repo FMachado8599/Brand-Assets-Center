@@ -16,7 +16,7 @@ type Dominio = { domain: string; note: string | null; fijo: boolean };
 type MailPermitido = { email: string; note: string | null; tiene_cuenta: boolean; tiene_contrasena: boolean };
 type Datos = { dominios: Dominio[]; mails: MailPermitido[]; con_contrasena: string[] };
 type LinkGenerado = { email: string; link: string; enviado: boolean; horas: number };
-type Pedido = { id: string; email: string; nombre: string; created_at: string; permitido: boolean; ya_tiene_cuenta: boolean; ya_tiene_contrasena: boolean };
+type Pedido = { id: string; email: string; nombre: string; created_at: string; confirmada?: string | null; permitido: boolean; ya_tiene_cuenta: boolean; ya_tiene_contrasena: boolean };
 
 /** Los errores de la base, en palabras de la app. */
 function mensaje(m: string) {
@@ -67,17 +67,17 @@ export function AccesosView() {
             title: `¿Aprobar a ${p.nombre}?`,
             description: p.ya_tiene_cuenta
               ? `${p.email} ya tiene cuenta${p.ya_tiene_contrasena ? " con contraseña" : " (entra con Google)"}: si aprobás, la contraseña de este pedido pasa a valer para esa cuenta. Aprobá solo si te lo pidió esa persona.`
-              : `Va a poder entrar con ${p.email} y la contraseña que eligió. Aprobá solo si sabés que el pedido es de esa persona (no hay mail que lo confirme).`,
+              : `Va a poder entrar con ${p.email} y la contraseña que eligió. ${p.confirmada ? "Confirmó que el mail es suyo." : "Todavía no confirmó que el mail es suyo: aprobá solo si sabés que el pedido es de esa persona."}`,
             confirmLabel: "Aprobar",
           }
         : { title: `¿Rechazar el pedido de ${p.nombre}?`, description: "Se descarta el pedido y su contraseña.", confirmLabel: "Rechazar", destructive: true }
     );
     if (!ok) return;
     setResolviendo(p.id);
-    const r = await pedirAuth<{ ok?: boolean }>("solicitudes", { id: p.id, accion });
+    const r = await pedirAuth<{ ok?: boolean; avisada?: boolean }>("solicitudes", { id: p.id, accion });
     setResolviendo(null);
     if (!r.ok) toast(r.error ?? "No se pudo", "error");
-    else toast(accion === "aprobar" ? `${p.nombre} ya puede entrar: avisale` : "Pedido rechazado");
+    else toast(accion === "aprobar" ? (r.avisada ? `${p.nombre} ya puede entrar: le mandamos un mail` : `${p.nombre} ya puede entrar: avisale`) : "Pedido rechazado");
     await Promise.all([cargarPedidos(), cargar()]);
   };
 
@@ -144,6 +144,9 @@ export function AccesosView() {
                         <span className="rounded-full bg-amber-100 dark:bg-amber-400/15 px-2 py-0.5 text-[11px] font-medium text-amber-900 dark:text-amber-200">
                           {p.ya_tiene_contrasena ? "ya tiene cuenta con contraseña" : "ya entra con Google"}
                         </span>
+                      )}
+                      {p.confirmada === null && (
+                        <span className="rounded-full border border-dashed px-2 py-0.5 text-[11px] text-muted-foreground">mail sin confirmar</span>
                       )}
                       {!p.permitido && <span className="rounded-full border px-2 py-0.5 text-[11px] text-muted-foreground">se suma a la lista</span>}
                       <button
