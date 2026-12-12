@@ -8,6 +8,7 @@ import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toaster";
 import { useAccount } from "@/components/shell/AccountProvider";
 import { useConfirm } from "@/components/ui/confirm";
+import { useEsAdmin } from "@/hooks/useEsAdmin";
 import { useSpotifyJam } from "@/hooks/useSpotifyJam";
 import { useStoredState } from "@/hooks/useStoredState";
 import { cn } from "@/lib/utils";
@@ -18,11 +19,15 @@ import { JamQr } from "./jam/JamQr";
 import { apagado, pildoraVerde, resplandor } from "./jam/estilo";
 import { useTic } from "./jam/piezas";
 
-const CONECTAR = "/api/spotify/conectar?volver=/spotify";
+/** Conectar Spotify (solo un admin) y volver a `volver`. */
+export const conectarSpotify = (volver: string) => `/api/spotify/conectar?volver=${encodeURIComponent(volver)}`;
+const CONECTAR = conectarSpotify("/spotify");
 
 /** El Jam entero en una página: lo que suena, la cola con el buscador, el QR y lo del DJ. */
 export function SpotifyJam({ configurado }: { configurado: boolean }) {
   const account = useAccount();
+  // Armar el Jam y ser el DJ es solo de los admins (el servidor también lo frena).
+  const admin = useEsAdmin();
   const { estado, error, posicion, sumar, refrescar } = useSpotifyJam(configurado, 8_000);
   const [burbuja, setBurbuja] = useStoredState<boolean>(BURBUJA_KEY, true);
   const [errorConexion, setErrorConexion] = useState<string | null>(null);
@@ -61,12 +66,18 @@ export function SpotifyJam({ configurado }: { configurado: boolean }) {
           ) : !estado.dj ? (
             <Escenario>
               <p className="text-2xl font-bold text-white">Todavía no hay Jam</p>
-              <p className={cn("mx-auto mt-2 max-w-md text-sm", apagado)}>
-                Quien lo arme tiene que tener Spotify Premium: arrancá un Jam en tu Spotify y conectá tu cuenta acá para ser el DJ.
-              </p>
-              <a href={CONECTAR} aria-disabled={!configurado} className={cn(pildoraVerde, "mt-6")}>
-                Conectar Spotify y ser el DJ
-              </a>
+              {admin ? (
+                <>
+                  <p className={cn("mx-auto mt-2 max-w-md text-sm", apagado)}>
+                    Quien lo arme tiene que tener Spotify Premium: arrancá un Jam en tu Spotify y conectá tu cuenta acá para ser el DJ.
+                  </p>
+                  <a href={CONECTAR} aria-disabled={!configurado} className={cn(pildoraVerde, "mt-6")}>
+                    Conectar Spotify y ser el DJ
+                  </a>
+                </>
+              ) : (
+                <p className={cn("mx-auto mt-2 max-w-md text-sm", apagado)}>Lo arma un admin. Cuando arranque, acá vas a poder sumar canciones.</p>
+              )}
             </Escenario>
           ) : (
             // En compu: la cola a la izquierda, de punta a punta; a la derecha lo que suena y abajo el QR.
@@ -110,7 +121,7 @@ export function SpotifyJam({ configurado }: { configurado: boolean }) {
         </p>
       </div>
 
-      {estado?.dj && <PanelDJ estado={{ dj: estado.dj, link: estado.link }} soyDJ={soyDJ} configurado={configurado} alCambiar={refrescar} />}
+      {estado?.dj && <PanelDJ estado={{ dj: estado.dj, link: estado.link }} soyDJ={soyDJ} admin={admin} configurado={configurado} alCambiar={refrescar} />}
 
       <div className="mt-6 flex items-center justify-between gap-4 rounded-xl border bg-card p-4">
         <div>
@@ -130,16 +141,21 @@ export function SpotifyJam({ configurado }: { configurado: boolean }) {
   );
 }
 
-function PanelDJ({
+/** Quién es el DJ; si sos vos, el link del Jam y terminarlo. También en la app del celu. */
+export function PanelDJ({
   estado,
   soyDJ,
+  admin,
   configurado,
   alCambiar,
+  conectar = CONECTAR,
 }: {
   estado: { dj: { nombre: string; spotify: string }; link: string | null };
   soyDJ: boolean;
+  admin: boolean;
   configurado: boolean;
   alCambiar: () => void;
+  conectar?: string;
 }) {
   const confirm = useConfirm();
   const [link, setLink] = useState(estado.link ?? "");
@@ -202,7 +218,7 @@ function PanelDJ({
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <Button asChild variant="outline" size="sm">
-              <a href={CONECTAR}>Volver a conectar Spotify</a>
+              <a href={conectar}>Volver a conectar Spotify</a>
             </Button>
             <Button variant="ghost" size="sm" onClick={terminar}>
               Terminar el Jam
@@ -214,14 +230,18 @@ function PanelDJ({
           <p className="mt-2 text-sm">
             <strong className="font-semibold">{estado.dj.nombre}</strong> (en Spotify, {estado.dj.spotify}).
           </p>
-          <p className="mt-2 text-xs text-muted-foreground">
-            ¿Armás vos el Jam? Conectá tu Spotify y pasás a ser el DJ, en lugar de {estado.dj.nombre}.
-          </p>
-          <Button asChild variant="outline" size="sm" className="mt-3">
-            <a href={CONECTAR} aria-disabled={!configurado}>
-              Ser el DJ
-            </a>
-          </Button>
+          {admin && (
+            <>
+              <p className="mt-2 text-xs text-muted-foreground">
+                ¿Armás vos el Jam? Conectá tu Spotify y pasás a ser el DJ, en lugar de {estado.dj.nombre}.
+              </p>
+              <Button asChild variant="outline" size="sm" className="mt-3">
+                <a href={conectar} aria-disabled={!configurado}>
+                  Ser el DJ
+                </a>
+              </Button>
+            </>
+          )}
         </>
       )}
     </section>

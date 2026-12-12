@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { canjearCodigo, perfilSpotify, spotifyRedirectUri } from "@/lib/spotify/auth";
-import { guardarDJ } from "@/lib/spotify/jam";
+import { esAdminApp } from "@/lib/integraciones/store";
+import { guardarDJ, SOLO_ADMINS } from "@/lib/spotify/jam";
 import { terminarOAuth, volverCon } from "@/lib/spotify/oauth";
 import { createSupabaseServer } from "@/lib/supabase-server";
 
@@ -24,10 +25,14 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  // Lo mismo que /api/spotify/conectar: si en el medio dejó de ser admin, no queda de DJ.
+  const db = createSupabaseServer();
+  if (!(await esAdminApp(db))) return volverCon(request, volver, "error", SOLO_ADMINS);
+
   try {
     const tokens = await canjearCodigo(code, spotifyRedirectUri(request));
     const cuenta = await perfilSpotify(tokens.access_token);
-    await guardarDJ(createSupabaseServer(), cuenta, tokens);
+    await guardarDJ(db, cuenta, tokens);
     return volverCon(request, volver, "conectado");
   } catch (e) {
     return volverCon(request, volver, "error", (e as Error).message);

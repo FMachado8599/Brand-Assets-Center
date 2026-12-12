@@ -52,6 +52,9 @@ export async function quienPide(db: SupabaseClient) {
   return { id: claims.sub, nombre: nombre?.trim() ?? "Alguien del estudio" };
 }
 
+/** Armar el Jam (quedar de DJ) es solo de los admins; el resto suma canciones. */
+export const SOLO_ADMINS = "Solo un admin puede armar el Jam y ser el DJ";
+
 /** Quien conecta su Spotify pasa a ser el DJ. Si era otra persona, el link anterior ya no sirve. */
 export async function guardarDJ(
   db: SupabaseClient,
