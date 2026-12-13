@@ -1,3 +1,4 @@
+import { avisarAdmins, avisarSinDemorar } from "@/lib/avisos/push.server";
 import { estaFiltrada, hashear, huella, PEPPER_VERSION, problemaDeContrasena } from "@/lib/auth/contrasena.server";
 import {
   anotar,
@@ -51,6 +52,10 @@ export async function POST(req: Request) {
       .from("credencial_solicitudes")
       .insert({ email, nombre, hash: await hashear(contrasena as string), pepper_version: PEPPER_VERSION });
     if (error) throw new Error("no se pudo guardar");
+    // Aviso al celu de los admins (si lo activaron en la app del celu): tocarlo lleva a aprobarlo.
+    await avisarSinDemorar(() =>
+      avisarAdmins({ titulo: "Pidieron acceso", cuerpo: `${nombre} (${email}) quiere entrar.`, url: "/celu/acceso", etiqueta: "acceso" })
+    );
     return responder({ ok: true });
   } catch {
     return responder({ error: "No se pudo mandar el pedido. Probá de nuevo en un rato." }, 500);

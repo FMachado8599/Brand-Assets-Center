@@ -7,6 +7,7 @@ import { Disc3, Gamepad2, UserCheck, type LucideIcon } from "lucide-react";
 import { useEsAdminCargado } from "@/hooks/useEsAdmin";
 import { usePedidosAcceso } from "@/hooks/usePedidosAcceso";
 import { cn } from "@/lib/utils";
+import { registrarServiceWorker } from "./useAvisos";
 
 type Pestana = { href: string; label: string; icon: LucideIcon; soloAdmins?: boolean };
 
@@ -29,6 +30,11 @@ export function CeluPestanas() {
   const admin = useEsAdminCargado();
   const { pedidos } = usePedidosAcceso(admin === true);
   const visibles = PESTANAS.filter((p) => !p.soloAdmins || admin);
+
+  // El service worker (public/sw.js) recibe los avisos: se registra apenas se abre la app del celu.
+  useEffect(() => {
+    void registrarServiceWorker();
+  }, []);
 
   useEffect(() => {
     const raiz = document.documentElement;

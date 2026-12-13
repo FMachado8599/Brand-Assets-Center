@@ -9,6 +9,7 @@ import { toast } from "@/components/ui/toaster";
 import { useEsAdminCargado } from "@/hooks/useEsAdmin";
 import { quitarPedido, recargarPedidos, usePedidosAcceso, type PedidoAcceso } from "@/hooks/usePedidosAcceso";
 import { cn } from "@/lib/utils";
+import { CeluAvisos } from "./CeluAvisos";
 import { CeluTitulo } from "./CeluTitulo";
 
 /** "hace 5 min", "hace 3 h", "hace 2 días". */
@@ -96,6 +97,8 @@ export function CeluAcceso() {
           </button>
         }
       />
+
+      <CeluAvisos />
 
       {error && <p className="mb-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-3 text-sm">{error}</p>}
 
