@@ -116,6 +116,10 @@ export type Plani = {
   estado: PlaniEstado;
   bc_tarea_id: number | null;
   drive_carpeta_id: string | null;
+  /** Su presentación en Google Slides, armada desde la plani (migracion-presentaciones-slides.sql). */
+  slides_id?: string | null;
+  /** La última vez que la de Google Slides quedó al día. */
+  slides_actualizada?: string | null;
   notas: string;
   /** Compartida con el cliente: con el link (/p/<share_token>) la ve, comenta y aprueba. */
   compartida?: boolean;
@@ -145,7 +149,10 @@ export type PlaniTarjeta = Pick<Plani, "id" | "brand_id" | "tipo" | "titulo" | "
 
 export type PiezaPatch = Partial<Omit<Pieza, "id" | "presentacion_id" | "created_at" | "updated_at">>;
 export type PlaniPatch = Partial<
-  Pick<Plani, "titulo" | "tipo" | "anio" | "mes" | "estado" | "bc_tarea_id" | "drive_carpeta_id" | "notas" | "brand_id" | "compartida" | "share_token" | "compartida_por">
+  Pick<
+    Plani,
+    "titulo" | "tipo" | "anio" | "mes" | "estado" | "bc_tarea_id" | "drive_carpeta_id" | "notas" | "brand_id" | "compartida" | "share_token" | "compartida_por" | "slides_id" | "slides_actualizada"
+  >
 >;
 
 export type Comentario = {

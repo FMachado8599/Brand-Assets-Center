@@ -65,6 +65,7 @@ import { TipoChip } from "../TipoChip";
 import { HiloComentarios, pendientes, useGenteParaMencionar } from "../Comentarios";
 import { AccesoCliente } from "./AccesoCliente";
 import { CarpetaDrive } from "./CarpetaDrive";
+import { GoogleSlides } from "./GoogleSlides";
 import { PlaniEmojiProvider } from "../emojis";
 import { Lightbox } from "../Lightbox";
 import { Calendario, FeedGrid } from "../Overview";
@@ -626,6 +627,10 @@ function Editor({ id }: { id: string }) {
             abrir={carpetaAbierta}
             onAbrir={setCarpetaAbierta}
           />
+        </div>
+
+        <div className="mt-4">
+          <GoogleSlides plani={plani} tipo={tipo} marca={cliente.name} piezas={piezas} onCambio={store.recargar} />
         </div>
 
         <div className="mt-4">

@@ -1,0 +1,172 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Drive } from "@/lib/integraciones/google";
+import { linkSlides, Slides, SlidesError } from "@/lib/integraciones/slides";
+import { MESES } from "../config";
+import type { Pieza } from "../types";
+import { armarBloques, type Bloque } from "./bloques";
+import { urlImagenFirmada } from "./imagen.server";
+import { movimientos, pedidosFijas, pedidosPagina, type ContextoPedidos } from "./pedidos";
+import { conIds, planear, type BloqueConId } from "./plan";
+import { leerPlantilla, nombresModelos, type Marca } from "./plantilla";
+
+/**
+ * Deja la presentación de Google Slides al día con la plani (en un solo sentido: lo que se toque en
+ * Slides no vuelve a la app). Lee la presentación, ve qué bloques faltan o cambiaron, borra los que
+ * sobran, arma los nuevos y los pone en orden antes del cierre.
+ *
+ * Cada bloque va en su propio pedido a Google: si uno falla, los demás siguen. Si falla por una
+ * imagen, se arma igual con los lugares vacíos y se vuelve a probar en la próxima vuelta. Si se
+ * acaba el tiempo (las rutas tienen un límite), devuelve cuántos quedan y quien llamó vuelve a
+ * pedir: lo que ya está no se rehace.
+ */
+
+export type ResultadoSlides = {
+  /** Quedó todo al día (y en orden). */
+  listo: boolean;
+  hechos: number;
+  pendientes: number;
+  errores: { bloque: string; error: string }[];
+  avisos: string[];
+  /** Google pidió esperar: volver a pedir en tantos segundos. */
+  esperar?: number;
+  url: string;
+};
+
+type PresentacionSlides = {
+  id: string;
+  anio: number;
+  mes: number;
+  slides_id: string | null;
+  brands: { name: string } | null;
+  presentacion_tipos: { nombre: string } | null;
+};
+
+const SELECT = "id, anio, mes, slides_id, brands(name), presentacion_tipos(nombre)";
+
+/** Las marcas de la presentación entera ({{mes}}, {{marca}}…). */
+export function marcasFijas(p: Pick<PresentacionSlides, "anio" | "mes" | "brands" | "presentacion_tipos">): Partial<Record<Marca, string>> {
+  return { tipo: p.presentacion_tipos?.nombre ?? "", mes: MESES[p.mes - 1] ?? "", año: String(p.anio), marca: p.brands?.name ?? "" };
+}
+
+/** El mismo bloque con los lugares vacíos (para cuando Google no pudo bajar alguna imagen). */
+function sinImagenes(b: BloqueConId): BloqueConId {
+  const vacio = (h: unknown) => (h ? null : h) as null | undefined;
+  return conIds({
+    clave: b.clave,
+    nombre: b.nombre,
+    paginas: b.paginas.map((p) => ({ ...p, imagenes: p.imagenes.map(vacio), portada: vacio(p.portada) })),
+  } as Bloque);
+}
+
+const yaExiste = (e: unknown) => /unique|already exists|ya existe/i.test((e as Error).message);
+
+export async function actualizarSlides(opts: {
+  db: SupabaseClient;
+  drive: Drive;
+  presentacionId: string;
+  origin: string;
+  rehacer?: boolean;
+  /** Hasta cuándo se puede seguir armando (ms). */
+  hasta: number;
+}): Promise<ResultadoSlides> {
+  const { db, drive, origin } = opts;
+  const { data: p, error } = await db.from("presentaciones").select(SELECT).eq("id", opts.presentacionId).maybeSingle<PresentacionSlides>();
+  if (error) throw new Error(error.message);
+  if (!p) throw new Error("No existe esa presentación");
+  if (!p.slides_id) throw new Error("La presentación todavía no tiene su Google Slides");
+  const slidesId = p.slides_id;
+
+  const [{ data: piezas, error: e2 }, { data: dias }] = await Promise.all([
+    db.from("presentacion_piezas").select("*").eq("presentacion_id", p.id).returns<Pieza[]>(),
+    db.from("drive_carpetas").select("clave, drive_id").like("clave", `dia:${p.id}:%`),
+  ]);
+  if (e2) throw new Error(e2.message);
+  const carpetasDia = new Map((dias ?? []).map((d) => [String(d.clave).split(":").pop()!, d.drive_id as string]));
+
+  const slides = new Slides(drive);
+  const plantilla = leerPlantilla(await slides.leer(slidesId));
+  if (!plantilla.modelos.size) {
+    throw new Error(
+      'La presentación no tiene slides modelo: en las notas de cada modelo tiene que decir "app: post 4:5", "app: carrusel", "app: historia"…'
+    );
+  }
+
+  const modelos = new Map([...plantilla.modelos].map(([k, m]) => [k, { imagenes: m.imagenes }]));
+  const { bloques, sinModelo } = armarBloques(piezas ?? [], { modelos, carpetasDia });
+  const plan = planear(plantilla, bloques, opts.rehacer);
+  const avisos = [...plantilla.avisos];
+  if (sinModelo.length) {
+    avisos.push(
+      `${sinModelo.length === 1 ? "Una pieza no tiene" : `${sinModelo.length} piezas no tienen`} modelo en la plantilla (tiene: ${nombresModelos(plantilla.modelos.keys()).join(", ")}).`
+    );
+  }
+
+  // 1. Lo que sobra. Si otro ya borró alguno a la vez, se sigue con los demás.
+  if (plan.borrar.length) {
+    try {
+      await slides.cambiar(slidesId, plan.borrar.map((objectId) => ({ deleteObject: { objectId } })));
+    } catch (e) {
+      if (e instanceof SlidesError && e.esperar) return { listo: false, hechos: 0, pendientes: plan.crear.length, errores: [], avisos, esperar: 60, url: linkSlides(slidesId) };
+      for (const objectId of plan.borrar) await slides.cambiar(slidesId, [{ deleteObject: { objectId } }]).catch(() => undefined);
+    }
+  }
+
+  // 2. Lo que falta, bloque por bloque.
+  const ctx: ContextoPedidos = {
+    urlImagen: (m) => urlImagenFirmada(origin, m.drive_id),
+    urlRed: (r) => `${origin}/slides/redes/${r}.png`,
+    fijas: marcasFijas(p),
+  };
+  const armar = (b: BloqueConId) => b.paginas.flatMap((pg, i) => pedidosPagina(plantilla.modelos.get(pg.modelo)!, pg, b.slides[i], ctx));
+  const hechosIds = new Map<string, string[]>();
+  const errores: ResultadoSlides["errores"] = [];
+  let hechos = 0;
+  let esperar: number | undefined;
+  let i = 0;
+  for (; i < plan.crear.length; i++) {
+    if (Date.now() > opts.hasta) break;
+    const b = plan.crear[i];
+    try {
+      await slides.cambiar(slidesId, armar(b));
+      hechosIds.set(b.clave, b.slides);
+      hechos++;
+    } catch (e) {
+      if (e instanceof SlidesError && e.esperar) {
+        esperar = 60;
+        break;
+      }
+      if (yaExiste(e)) {
+        hechosIds.set(b.clave, b.slides);
+        hechos++;
+        continue;
+      }
+      // Casi siempre es una imagen que Google no pudo bajar: va con los lugares vacíos.
+      const vacio = sinImagenes(b);
+      try {
+        await slides.cambiar(slidesId, armar(vacio));
+        hechosIds.set(b.clave, vacio.slides);
+        hechos++;
+        errores.push({ bloque: b.nombre, error: `Quedó sin imágenes: ${(e as Error).message}` });
+      } catch (e2) {
+        if (yaExiste(e2)) hechosIds.set(b.clave, vacio.slides);
+        else errores.push({ bloque: b.nombre, error: (e2 as Error).message });
+      }
+    }
+  }
+  const pendientes = plan.crear.length - i;
+
+  // 3. En orden, antes del cierre (o de los modelos), y las marcas de la portada.
+  if (!pendientes && !esperar) {
+    const orden = await slides.orden(slidesId);
+    const enDeck = new Set(orden);
+    const deseados = plan.bloques.flatMap((b) => hechosIds.get(b.clave) ?? b.slides).filter((id) => enDeck.has(id));
+    const primerModelo = orden.find((id) => [...plantilla.modelos.values()].some((m) => m.id === id)) ?? null;
+    await slides.cambiar(slidesId, [
+      ...movimientos(orden, deseados, plantilla.cierre ?? primerModelo),
+      ...pedidosFijas(plantilla.fijas, plantilla.marcasFijas, ctx.fijas),
+    ]);
+    await db.from("presentaciones").update({ slides_actualizada: new Date().toISOString() }).eq("id", p.id);
+  }
+
+  return { listo: !pendientes && !esperar && !errores.length, hechos, pendientes, errores, avisos, esperar, url: linkSlides(slidesId) };
+}
