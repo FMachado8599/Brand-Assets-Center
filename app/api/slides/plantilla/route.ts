@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { studioSession } from "@/lib/access";
 import { Drive } from "@/lib/integraciones/google";
 import { idDeLinkSlides, linkSlides, Slides, SLIDES_MIME } from "@/lib/integraciones/slides";
-import { leerPlantilla, nombresModelos } from "@/lib/plani/slides/plantilla";
+import { leerPlantilla, nombresModelos, sinModelos } from "@/lib/plani/slides/plantilla";
 import { createSupabaseServer, faltaSupabase, hasSupabaseEnv } from "@/lib/supabase-server";
 
 export const dynamic = "force-dynamic";
@@ -15,9 +15,7 @@ async function revisar(drive: Drive, link: string) {
   if (!f) return { error: "La cuenta del estudio no ve esa presentación: compartila con ella (o movela a su Drive)" };
   if (f.mimeType !== SLIDES_MIME) return { error: "Ese archivo no es una presentación de Google Slides (si es un .pptx, abrilo con Google Slides y guardalo como Slides)" };
   const plantilla = leerPlantilla(await new Slides(drive).leer(id));
-  if (!plantilla.modelos.size) {
-    return { error: 'No encontré slides modelo: en las notas del orador de cada uno tiene que decir "app: post 4:5", "app: carrusel", "app: historia"…' };
-  }
+  if (!plantilla.modelos.size) return { error: sinModelos(plantilla, f.name) };
   return {
     plantilla: {
       id,

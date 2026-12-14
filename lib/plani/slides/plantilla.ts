@@ -209,6 +209,20 @@ export function leerPlantilla(p: Presentation): Plantilla {
   return { modelos, cierre, generadas, orden: (p.slides ?? []).map((s) => s.objectId), fijas, marcasFijas, avisos };
 }
 
+/**
+ * Por qué una presentación no sirve de plantilla, cuando no tiene ningún modelo. Dice qué archivo leyó
+ * y cuántos slides tiene: lo más común es haber pegado otra (la original, sin marcar).
+ */
+export function sinModelos(p: ReturnType<typeof leerPlantilla>, nombre?: string) {
+  const n = p.orden.length;
+  const raras = p.avisos.filter((a) => a.startsWith("No entiendo"));
+  return (
+    `Leí ${nombre ? `"${nombre}"` : "la presentación"} (${n === 1 ? "1 slide" : `${n} slides`}) y ningún slide es un modelo: ` +
+    'cada modelo lleva en las notas del orador "app: post 4:5", "app: carrusel", "app: historia"…' +
+    (raras.length ? ` ${raras.join(" ")}` : "")
+  );
+}
+
 /** Para mostrar qué modelos tiene una plantilla ("Post 4:5, Carrusel (portada)…"). */
 export const nombresModelos = (claves: Iterable<ModeloClave>) => {
   const set = new Set(claves);

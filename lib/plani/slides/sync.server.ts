@@ -7,7 +7,7 @@ import { armarBloques, type Bloque } from "./bloques";
 import { urlImagenFirmada } from "./imagen.server";
 import { movimientos, pedidosFijas, pedidosPagina, type ContextoPedidos } from "./pedidos";
 import { conIds, planear, type BloqueConId } from "./plan";
-import { leerPlantilla, nombresModelos, type Marca } from "./plantilla";
+import { leerPlantilla, nombresModelos, sinModelos, type Marca } from "./plantilla";
 
 /**
  * Deja la presentación de Google Slides al día con la plani (en un solo sentido: lo que se toque en
@@ -84,12 +84,9 @@ export async function actualizarSlides(opts: {
   const carpetasDia = new Map((dias ?? []).map((d) => [String(d.clave).split(":").pop()!, d.drive_id as string]));
 
   const slides = new Slides(drive);
-  const plantilla = leerPlantilla(await slides.leer(slidesId));
-  if (!plantilla.modelos.size) {
-    throw new Error(
-      'La presentación no tiene slides modelo: en las notas de cada modelo tiene que decir "app: post 4:5", "app: carrusel", "app: historia"…'
-    );
-  }
+  const deck = await slides.leer(slidesId);
+  const plantilla = leerPlantilla(deck);
+  if (!plantilla.modelos.size) throw new Error(sinModelos(plantilla, deck.title));
 
   const modelos = new Map([...plantilla.modelos].map(([k, m]) => [k, { imagenes: m.imagenes }]));
   const { bloques, sinModelo } = armarBloques(piezas ?? [], { modelos, carpetasDia });

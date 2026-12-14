@@ -4,7 +4,7 @@ import { Drive } from "@/lib/integraciones/google";
 import { idDeLinkSlides, linkSlides, Slides, SLIDES_MIME } from "@/lib/integraciones/slides";
 import { MESES } from "@/lib/plani/config";
 import { idDeLink } from "@/lib/plani/drive-carpeta";
-import { leerPlantilla } from "@/lib/plani/slides/plantilla";
+import { leerPlantilla, sinModelos } from "@/lib/plani/slides/plantilla";
 import { createSupabaseServer, faltaSupabase, hasSupabaseEnv } from "@/lib/supabase-server";
 
 export const dynamic = "force-dynamic";
@@ -56,9 +56,8 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       if (!vid) return NextResponse.json({ error: "Ese link no es de una presentación de Google Slides" }, { status: 400 });
       const f = await drive.file(vid, "id,name,mimeType").catch(() => null);
       if (!f || f.mimeType !== SLIDES_MIME) return NextResponse.json({ error: "No es una presentación de Google Slides, o la cuenta del estudio no la ve" }, { status: 400 });
-      if (!leerPlantilla(await new Slides(drive).leer(vid)).modelos.size) {
-        return NextResponse.json({ error: "Esa presentación no tiene los slides modelo de la plantilla (app: post 4:5, app: carrusel…)" }, { status: 400 });
-      }
+      const leida = leerPlantilla(await new Slides(drive).leer(vid));
+      if (!leida.modelos.size) return NextResponse.json({ error: sinModelos(leida, f.name) }, { status: 400 });
       id = vid;
     } else {
       const plantilla = p.presentacion_tipos?.slides_plantilla;
