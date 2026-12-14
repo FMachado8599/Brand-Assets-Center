@@ -28,6 +28,8 @@ export type PageElement = {
   shape?: { shapeType?: string; text?: TextContent };
   image?: { contentUrl?: string };
   video?: unknown;
+  /** Las líneas (la grilla del calendario). */
+  line?: { lineType?: string };
   table?: { rows?: number; columns?: number; tableRows?: { tableCells?: { text?: TextContent }[] }[] };
   elementGroup?: { children?: PageElement[] };
 };
@@ -42,7 +44,7 @@ export type Presentation = { presentationId: string; title?: string; slides?: Pa
 
 /** Los campos que se piden al leer la presentación (lo justo para encontrar modelos, marcas y lugares). */
 const TEXTO = "text(textElements(textRun(content),autoText(content)))";
-const ELEMENTO = `objectId,size,transform,title,description,shape(shapeType,${TEXTO}),image(contentUrl),video(id),table(rows,columns,tableRows(tableCells(${TEXTO})))`;
+const ELEMENTO = `objectId,size,transform,title,description,shape(shapeType,${TEXTO}),image(contentUrl),video(id),line(lineType),table(rows,columns,tableRows(tableCells(${TEXTO})))`;
 export const CAMPOS_PRESENTACION =
   `presentationId,title,slides(objectId,slideProperties(isSkipped,notesPage(pageElements(objectId,shape(${TEXTO})))),` +
   `pageElements(${ELEMENTO},elementGroup(children(${ELEMENTO}))))`;

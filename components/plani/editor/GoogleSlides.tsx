@@ -388,7 +388,7 @@ function CrearSlides({
   );
 }
 
-type InfoPlantilla = { id: string; nombre: string; url: string; modelos: string[]; cierre: boolean; avisos: string[] };
+type InfoPlantilla = { id: string; nombre: string; url: string; modelos: string[]; cierre: boolean; calendario?: boolean; feed?: boolean; avisos: string[] };
 
 /** La plantilla de Google Slides de un tipo: verla, cambiarla o sacarla (quien creó el tipo o un admin). */
 function PlantillaTipo({ open, onOpenChange, tipo }: { open: boolean; onOpenChange: (o: boolean) => void; tipo: TipoPresentacion }) {
@@ -444,6 +444,11 @@ function PlantillaTipo({ open, onOpenChange, tipo }: { open: boolean; onOpenChan
                 {info.nombre} <ExternalLink className="h-3.5 w-3.5" />
               </a>
               <p className="text-xs text-muted-foreground">Modelos: {info.modelos.join(", ")}.</p>
+              {(info.calendario || info.feed) && (
+                <p className="text-xs text-muted-foreground">
+                  También tiene al día {info.calendario && info.feed ? "el calendario y el feed" : info.calendario ? "el calendario" : "el feed"}.
+                </p>
+              )}
               {!info.cierre && <p className="text-xs text-muted-foreground">Sin slide de cierre marcado: los de las piezas van antes de los modelos.</p>}
               {info.avisos.map((a, i) => (
                 <p key={i} className="text-xs text-[#8A6A3B] dark:text-[#D4B27E]">
@@ -473,6 +478,14 @@ function PlantillaTipo({ open, onOpenChange, tipo }: { open: boolean; onOpenChan
               <li>
                 En el texto alternativo de cada lugar: <code>app: imagen 1</code>, <code>app: imagen 2</code>…, <code>app: portada</code> (la tapa del reel) y{" "}
                 <code>app: redes</code> en cada ícono de red.
+              </li>
+              <li>
+                El calendario lleva <code>app: calendario</code> en las notas: la grilla dibujada con líneas y un número por día (<code>01</code> a <code>31</code>). En la
+                leyenda, el punto de los posteos lleva <code>app: punto post</code> y el de las historias <code>app: punto historia</code> en el texto alternativo.
+              </li>
+              <li>
+                El feed lleva <code>app: feed</code> en las notas, y cada lugar (una imagen) <code>app: feed 1</code>, <code>app: feed 2</code>… en el texto
+                alternativo. Van solo los posteos, el más nuevo primero, como en el perfil.
               </li>
             </ul>
           </details>

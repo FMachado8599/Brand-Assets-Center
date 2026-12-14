@@ -4,6 +4,8 @@ import { linkSlides, Slides, SlidesError } from "@/lib/integraciones/slides";
 import { MESES } from "../config";
 import type { Pieza } from "../types";
 import { armarBloques, type Bloque } from "./bloques";
+import { diasConPiezas, leerCalendario, pedidosCalendario } from "./calendario";
+import { leerFeed, pedidosFeed, posteosFeed } from "./feed";
 import { urlImagenFirmada } from "./imagen.server";
 import { movimientos, pedidosFijas, pedidosPagina, type ContextoPedidos } from "./pedidos";
 import { conIds, planear, type BloqueConId } from "./plan";
@@ -12,7 +14,7 @@ import { leerPlantilla, nombresModelos, sinModelos, type Marca } from "./plantil
 /**
  * Deja la presentación de Google Slides al día con la plani (en un solo sentido: lo que se toque en
  * Slides no vuelve a la app). Lee la presentación, ve qué bloques faltan o cambiaron, borra los que
- * sobran, arma los nuevos y los pone en orden antes del cierre.
+ * sobran, arma los nuevos y los pone en orden antes del cierre. Al final, el calendario y el feed.
  *
  * Cada bloque va en su propio pedido a Google: si uno falla, los demás siguen. Si falla por una
  * imagen, se arma igual con los lugares vacíos y se vuelve a probar en la próxima vuelta. Si se
@@ -162,6 +164,31 @@ export async function actualizarSlides(opts: {
       ...movimientos(orden, deseados, plantilla.cierre ?? primerModelo),
       ...pedidosFijas(plantilla.fijas, plantilla.marcasFijas, ctx.fijas),
     ]);
+
+    // 4. El calendario y el feed, cada uno por su lado: si uno falla, lo demás queda.
+    if (plantilla.calendario) {
+      const cal = leerCalendario(plantilla.calendario);
+      if ("error" in cal) avisos.push(cal.error);
+      else {
+        const r = pedidosCalendario(cal, p.anio, p.mes, diasConPiezas(piezas ?? [], p.anio, p.mes), opts.rehacer);
+        avisos.push(...r.avisos);
+        // Si choca con los ids, otra actualización a la vez ya lo dibujó.
+        await slides.cambiar(slidesId, r.pedidos).catch((e) => yaExiste(e) || errores.push({ bloque: "Calendario", error: (e as Error).message }));
+      }
+    }
+    if (plantilla.feed) {
+      const f = leerFeed(plantilla.feed);
+      const r = pedidosFeed(f.lugares, posteosFeed(piezas ?? []), { urlImagen: ctx.urlImagen, urlVacio: `${origin}/slides/feed-vacio.png` }, opts.rehacer);
+      avisos.push(...f.avisos, ...r.avisos);
+      const todos = r.cambios.flatMap((c) => c.pedidos);
+      const juntos = await slides.cambiar(slidesId, todos).then(() => true, () => false);
+      // Si alguno falló (casi siempre, una imagen que Google no pudo bajar), de a uno.
+      if (!juntos) {
+        for (const c of r.cambios) {
+          await slides.cambiar(slidesId, c.pedidos).catch((e) => errores.push({ bloque: `Feed, lugar ${c.lugar}`, error: (e as Error).message }));
+        }
+      }
+    }
     await db.from("presentaciones").update({ slides_actualizada: new Date().toISOString() }).eq("id", p.id);
   }
 

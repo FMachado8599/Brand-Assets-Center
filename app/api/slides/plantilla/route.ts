@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { studioSession } from "@/lib/access";
 import { Drive } from "@/lib/integraciones/google";
 import { idDeLinkSlides, linkSlides, Slides, SLIDES_MIME } from "@/lib/integraciones/slides";
+import { leerCalendario } from "@/lib/plani/slides/calendario";
+import { leerFeed } from "@/lib/plani/slides/feed";
 import { leerPlantilla, nombresModelos, sinModelos } from "@/lib/plani/slides/plantilla";
 import { createSupabaseServer, faltaSupabase, hasSupabaseEnv } from "@/lib/supabase-server";
 
@@ -16,6 +18,14 @@ async function revisar(drive: Drive, link: string) {
   if (f.mimeType !== SLIDES_MIME) return { error: "Ese archivo no es una presentación de Google Slides (si es un .pptx, abrilo con Google Slides y guardalo como Slides)" };
   const plantilla = leerPlantilla(await new Slides(drive).leer(id));
   if (!plantilla.modelos.size) return { error: sinModelos(plantilla, f.name) };
+  // El calendario y el feed se revisan ya, para avisar al elegir la plantilla y no al armar.
+  const avisos = [...plantilla.avisos];
+  const cal = plantilla.calendario ? leerCalendario(plantilla.calendario) : null;
+  if (cal && "error" in cal) avisos.push(cal.error);
+  if (cal && !("error" in cal) && (!cal.puntos.post || !cal.puntos.historia)) {
+    avisos.push('Calendario: en la leyenda, el punto de los posteos lleva "app: punto post" y el de las historias "app: punto historia" en el texto alternativo.');
+  }
+  if (plantilla.feed) avisos.push(...leerFeed(plantilla.feed).avisos);
   return {
     plantilla: {
       id,
@@ -23,7 +33,9 @@ async function revisar(drive: Drive, link: string) {
       url: linkSlides(id),
       modelos: nombresModelos(plantilla.modelos.keys()),
       cierre: Boolean(plantilla.cierre),
-      avisos: plantilla.avisos,
+      calendario: Boolean(cal && !("error" in cal)),
+      feed: Boolean(plantilla.feed),
+      avisos,
     },
   };
 }

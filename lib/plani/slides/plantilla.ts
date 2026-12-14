@@ -12,6 +12,8 @@ import { textoDe, type Page, type PageElement, type Presentation } from "./api";
  *    app los cambia por los datos de la pieza, con el mismo formato que tiene la marca.
  *  - En el texto alternativo de los lugares (imágenes o formas): "app: imagen 1", "app: imagen 2"…,
  *    "app: portada" (la tapa de un reel) y "app: redes" (los íconos de las redes, uno por ícono).
+ *  - En las notas del calendario: "app: calendario" (ver calendario.ts). En las del feed: "app: feed"
+ *    (ver feed.ts). Son slides fijos, pero la app los tiene al día con la plani.
  *
  * Google no deja copiar slides de una presentación a otra: por eso los modelos viajan adentro de
  * cada presentación (se copia la plantilla entera al crearla).
@@ -128,6 +130,10 @@ export type Plantilla = {
   fijas: string[];
   /** Las marcas de texto de los fijos (ej: {{mes}} en la portada). */
   marcasFijas: Map<string, Marca>;
+  /** El slide del calendario ("app: calendario"), si tiene. */
+  calendario: Page | null;
+  /** El slide del feed ("app: feed"), si tiene. */
+  feed: Page | null;
   /** Modelos repetidos o marcas que no se entienden, para avisar. */
   avisos: string[];
 };
@@ -186,6 +192,8 @@ export function leerPlantilla(p: Presentation): Plantilla {
   const marcasFijas = new Map<string, Marca>();
   const avisos: string[] = [];
   let cierre: string | null = null;
+  let calendario: Page | null = null;
+  let feed: Page | null = null;
 
   for (const s of p.slides ?? []) {
     const gen = s.objectId.match(ID_GENERADA);
@@ -200,13 +208,15 @@ export function leerPlantilla(p: Presentation): Plantilla {
       else modelos.set(clave, leerModelo(clave, s));
       continue;
     }
-    if (etiqueta === "cierre" && !cierre) cierre = s.objectId;
-    else if (etiqueta && etiqueta !== "cierre") avisos.push(`No entiendo la marca "app: ${etiqueta}" de un slide: lo dejo como está.`);
+    if (etiqueta === "cierre") cierre ??= s.objectId;
+    else if (etiqueta === "calendario") calendario ??= s;
+    else if (etiqueta === "feed") feed ??= s;
+    else if (etiqueta) avisos.push(`No entiendo la marca "app: ${etiqueta}" de un slide: lo dejo como está.`);
     fijas.push(s.objectId);
     (s.pageElements ?? []).forEach((el) => textosDe(el).forEach((t) => marcasEn(t, marcasFijas)));
   }
 
-  return { modelos, cierre, generadas, orden: (p.slides ?? []).map((s) => s.objectId), fijas, marcasFijas, avisos };
+  return { modelos, cierre, generadas, orden: (p.slides ?? []).map((s) => s.objectId), fijas, marcasFijas, calendario, feed, avisos };
 }
 
 /**
