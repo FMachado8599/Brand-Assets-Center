@@ -2,6 +2,7 @@ import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { STUDIO } from "@/lib/site";
+import { remitente } from "@/lib/mail.server";
 import { createSupabaseServer } from "@/lib/supabase-server";
 import { hashDeToken, hayPepper, huella, nuevoToken, PEPPER_VERSION } from "./contrasena.server";
 
@@ -222,6 +223,7 @@ export async function mandarLink(email: string, link: string, motivo: Motivo, ho
   if (!hayMail()) return false;
   const vale = horas === 1 ? "1 hora" : `${horas} horas`;
   const titulo = motivo === "invitacion" ? "Creá tu contraseña" : "Cambiá tu contraseña";
+  const emoji = motivo === "invitacion" ? "👋" : "🔑";
   const texto =
     motivo === "invitacion"
       ? `Te sumaron a Herramientas de ${STUDIO}. Para entrar con tu mail, creá tu contraseña (el link vale ${vale} y sirve una sola vez).`
@@ -231,9 +233,9 @@ export async function mandarLink(email: string, link: string, motivo: Motivo, ho
       method: "POST",
       headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        from: process.env.AUTH_MAIL_FROM,
+        from: remitente("Acceso", "acceso") ?? process.env.AUTH_MAIL_FROM,
         to: [email],
-        subject: `${titulo} · Herramientas`,
+        subject: `${emoji} ${titulo} · Herramientas`,
         text: `${texto}\n\n${link}`,
         html: `<p>${escapar(texto)}</p><p><a href="${escapar(link)}">${escapar(titulo)}</a></p>`,
       }),
