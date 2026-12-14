@@ -26,7 +26,9 @@ export class SlidesError extends Error {
 /** El mensaje de Google, en palabras de la app cuando se puede. */
 function explicar(status: number, mensaje: string) {
   if (/has not been used|is disabled|SERVICE_DISABLED/i.test(mensaje)) {
-    return "Falta activar la API de Google Slides en el proyecto de Google Cloud de la app (APIs y servicios → Biblioteca → Google Slides API).";
+    // Google dice en qué proyecto (el número): así no hay duda de cuál es, si hay varios.
+    const proyecto = mensaje.match(/project (\d+)/)?.[1];
+    return `Falta activar la API de Google Slides en el proyecto de Google Cloud de la app${proyecto ? ` (el n.º ${proyecto})` : ""}: APIs y servicios → Biblioteca → Google Slides API → Habilitar. Después, esperá unos minutos y probá de nuevo.`;
   }
   if (status === 404) return "No encuentro la presentación de Google Slides: puede que la hayan borrado o que la cuenta del estudio no la pueda ver.";
   if (status === 403) return "La cuenta del estudio no puede editar esa presentación de Google Slides.";
