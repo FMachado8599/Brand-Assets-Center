@@ -28,15 +28,16 @@ function nombreSugerido(p: Pick<Fila, "anio" | "mes" | "brands" | "presentacion_
 }
 
 /**
- * La presentación de Google Slides de una plani:
- *  { carpeta?, nombre? } → copia la plantilla del tipo a esa carpeta (o a la de la presentación),
- *                          con ese nombre (o "Marca - Tipo Mes Año");
- *  { vincular }         → usa una que ya existe (tiene que tener los slides modelo).
+ * La presentación de Google Slides de una plani. Siempre es una copia nueva: la app solo cambia la
+ * copia, nunca la plantilla ni la presentación de la que se parte.
+ *  { carpeta?, nombre? }        → copia la plantilla del tipo a esa carpeta (o a la de la
+ *                                 presentación), con ese nombre (o "Marca - Tipo Mes Año");
+ *  { desde, carpeta?, nombre? } → lo mismo, pero copia otra presentación (con los slides modelo).
  * Después hay que actualizarla (…/actualizar) para que se armen los slides de las piezas.
  */
 export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
   if (!hasSupabaseEnv) return faltaSupabase();
-  const body = (await request.json().catch(() => ({}))) as { carpeta?: string; nombre?: string; vincular?: string };
+  const body = (await request.json().catch(() => ({}))) as { carpeta?: string; nombre?: string; desde?: string };
   const db = createSupabaseServer();
   try {
     if (!(await studioSession(db))) return NextResponse.json({ error: "Solo el estudio" }, { status: 401 });
@@ -50,28 +51,31 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     const drive = await Drive.desde(db);
     if (!drive) return NextResponse.json({ error: "El Drive del estudio no está conectado", sinDrive: true }, { status: 400 });
 
-    let id: string;
-    if (body.vincular) {
-      const vid = idDeLinkSlides(body.vincular);
+    // De qué se parte: la plantilla del tipo u otra presentación (que tenga los slides modelo).
+    let origen: string;
+    if (body.desde?.trim()) {
+      const vid = idDeLinkSlides(body.desde);
       if (!vid) return NextResponse.json({ error: "Ese link no es de una presentación de Google Slides" }, { status: 400 });
       const f = await drive.file(vid, "id,name,mimeType").catch(() => null);
       if (!f || f.mimeType !== SLIDES_MIME) return NextResponse.json({ error: "No es una presentación de Google Slides, o la cuenta del estudio no la ve" }, { status: 400 });
       const leida = leerPlantilla(await new Slides(drive).leer(vid));
       if (!leida.modelos.size) return NextResponse.json({ error: sinModelos(leida, f.name) }, { status: 400 });
-      id = vid;
+      origen = vid;
     } else {
       const plantilla = p.presentacion_tipos?.slides_plantilla;
       if (!plantilla) return NextResponse.json({ error: `Falta la plantilla de Google Slides de ${p.presentacion_tipos?.nombre ?? "este tipo"}` }, { status: 400 });
-      const carpeta = body.carpeta?.trim() ? idDeLink(body.carpeta) : p.drive_carpeta_id;
-      if (!carpeta) return NextResponse.json({ error: "Elegí la carpeta de Drive donde va (o la de la presentación)" }, { status: 400 });
-      const f = await drive.file(carpeta, "id,name,mimeType").catch(() => null);
-      if (!f || f.mimeType !== FOLDER) return NextResponse.json({ error: "No es una carpeta, o la cuenta del estudio no la puede ver" }, { status: 400 });
-      if (drive.raizElegida && !(await drive.ruta(carpeta, await drive.raiz()))) {
-        return NextResponse.json({ error: `Esa carpeta no está adentro de ${drive.datos.raiz_nombre ?? "la carpeta raíz"}` }, { status: 400 });
-      }
-      const copia = await drive.copiar(plantilla, body.nombre?.trim() || nombreSugerido(p), carpeta);
-      id = copia.id;
+      origen = plantilla;
     }
+
+    const carpeta = body.carpeta?.trim() ? idDeLink(body.carpeta) : p.drive_carpeta_id;
+    if (!carpeta) return NextResponse.json({ error: "Elegí la carpeta de Drive donde va (o la de la presentación)" }, { status: 400 });
+    const f = await drive.file(carpeta, "id,name,mimeType").catch(() => null);
+    if (!f || f.mimeType !== FOLDER) return NextResponse.json({ error: "No es una carpeta, o la cuenta del estudio no la puede ver" }, { status: 400 });
+    if (drive.raizElegida && !(await drive.ruta(carpeta, await drive.raiz()))) {
+      return NextResponse.json({ error: `Esa carpeta no está adentro de ${drive.datos.raiz_nombre ?? "la carpeta raíz"}` }, { status: 400 });
+    }
+    const copia = await drive.copiar(origen, body.nombre?.trim() || nombreSugerido(p), carpeta);
+    const id = copia.id;
 
     const { error: e2 } = await db.from("presentaciones").update({ slides_id: id, slides_actualizada: null }).eq("id", p.id);
     if (e2) throw new Error(e2.message);

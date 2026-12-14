@@ -4,6 +4,7 @@ import { Drive } from "@/lib/integraciones/google";
 import { idDeLinkSlides, linkSlides, Slides, SLIDES_MIME } from "@/lib/integraciones/slides";
 import { leerCalendario } from "@/lib/plani/slides/calendario";
 import { leerFeed } from "@/lib/plani/slides/feed";
+import { leerLogos } from "@/lib/plani/slides/logo";
 import { leerPlantilla, nombresModelos, sinModelos } from "@/lib/plani/slides/plantilla";
 import { createSupabaseServer, faltaSupabase, hasSupabaseEnv } from "@/lib/supabase-server";
 
@@ -16,7 +17,8 @@ async function revisar(drive: Drive, link: string) {
   const f = await drive.file(id, "id,name,mimeType").catch(() => null);
   if (!f) return { error: "La cuenta del estudio no ve esa presentación: compartila con ella (o movela a su Drive)" };
   if (f.mimeType !== SLIDES_MIME) return { error: "Ese archivo no es una presentación de Google Slides (si es un .pptx, abrilo con Google Slides y guardalo como Slides)" };
-  const plantilla = leerPlantilla(await new Slides(drive).leer(id));
+  const deck = await new Slides(drive).leer(id);
+  const plantilla = leerPlantilla(deck);
   if (!plantilla.modelos.size) return { error: sinModelos(plantilla, f.name) };
   // El calendario y el feed se revisan ya, para avisar al elegir la plantilla y no al armar.
   const avisos = [...plantilla.avisos];
@@ -35,6 +37,7 @@ async function revisar(drive: Drive, link: string) {
       cierre: Boolean(plantilla.cierre),
       calendario: Boolean(cal && !("error" in cal)),
       feed: Boolean(plantilla.feed),
+      logo: leerLogos((deck.slides ?? []).filter((s) => plantilla.fijas.includes(s.objectId))).length > 0,
       avisos,
     },
   };

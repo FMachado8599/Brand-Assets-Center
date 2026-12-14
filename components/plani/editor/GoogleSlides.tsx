@@ -11,7 +11,6 @@ import { useIntegraciones } from "@/hooks/useIntegraciones";
 import { MESES } from "@/lib/plani/config";
 import type { TipoPresentacion } from "@/lib/plani/tipos";
 import type { Pieza, Plani } from "@/lib/plani/types";
-import { cn } from "@/lib/utils";
 
 /** Después del último cambio en la plani, cuánto esperar para actualizar la de Slides sola. */
 const ESPERA = 15_000;
@@ -278,6 +277,7 @@ export function GoogleSlides({
         onOpenChange={setCrearAbierto}
         plani={plani}
         sugerido={`${marca} - ${tipo.nombre} ${MESES[plani.mes - 1]} ${plani.anio}`}
+        tipoNombre={tipo.nombre}
         onCreada={() => {
           setCrearAbierto(false);
           onCambio();
@@ -295,18 +295,21 @@ function CrearSlides({
   onOpenChange,
   plani,
   sugerido,
+  tipoNombre,
   onCreada,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   plani: Plani;
   sugerido: string;
+  tipoNombre: string;
   onCreada: () => void;
 }) {
   const [nombre, setNombre] = useState("");
   const [otra, setOtra] = useState(false);
   const [carpeta, setCarpeta] = useState("");
-  const [vincular, setVincular] = useState("");
+  const [deOtra, setDeOtra] = useState(false);
+  const [desde, setDesde] = useState("");
   const [enviando, setEnviando] = useState(false);
 
   useEffect(() => {
@@ -314,7 +317,8 @@ function CrearSlides({
       setNombre(sugerido);
       setOtra(!plani.drive_carpeta_id);
       setCarpeta("");
-      setVincular("");
+      setDeOtra(false);
+      setDesde("");
     }
   }, [open, sugerido, plani.drive_carpeta_id]);
 
@@ -328,7 +332,7 @@ function CrearSlides({
     const body = await r.json().catch(() => ({}));
     setEnviando(false);
     if (!r.ok) return toast(body.error ?? "No se pudo crear", "error");
-    toast(cuerpo.vincular ? "Listo: quedó vinculada. Ahora se arman los slides de las piezas." : "Listo: está en el Drive. Ahora se arman los slides de las piezas.");
+    toast("Listo: la copia está en el Drive. Ahora se arman los slides de las piezas.");
     onCreada();
   };
 
@@ -339,7 +343,7 @@ function CrearSlides({
       <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Crear en Google Slides</DialogTitle>
-          <DialogDescription>Se copia la plantilla en el Drive y cada pieza suma sus slides, con su material. Después se actualiza sola.</DialogDescription>
+          <DialogDescription>Se hace una copia en el Drive y cada pieza suma sus slides, con su material. La app solo cambia la copia: la plantilla queda como está.</DialogDescription>
         </DialogHeader>
         <div className="space-y-5">
           <label className="block space-y-1.5">
@@ -358,37 +362,42 @@ function CrearSlides({
             </label>
             {otra && <input value={carpeta} onChange={(e) => setCarpeta(e.target.value)} placeholder="Pegá el link de la carpeta: https://drive.google.com/drive/folders/…" className={input} />}
           </fieldset>
+          <fieldset className="space-y-2">
+            <legend className="eyebrow mb-1.5">Copia de</legend>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="radio" checked={!deOtra} onChange={() => setDeOtra(false)} /> La plantilla de {tipoNombre}
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="radio" checked={deOtra} onChange={() => setDeOtra(true)} /> Otra presentación
+            </label>
+            {deOtra && (
+              <>
+                <input value={desde} onChange={(e) => setDesde(e.target.value)} placeholder="https://docs.google.com/presentation/d/…" className={input} />
+                <p className="text-xs text-muted-foreground">Tiene que tener los slides modelo (al final, ocultos). Se copia: esa presentación no se toca.</p>
+              </>
+            )}
+          </fieldset>
           <button
             type="button"
-            disabled={enviando || !nombre.trim() || (otra && !carpeta.trim())}
-            onClick={() => enviar({ nombre: nombre.trim(), ...(otra ? { carpeta: carpeta.trim() } : {}) })}
+            disabled={enviando || !nombre.trim() || (otra && !carpeta.trim()) || (deOtra && !desde.trim())}
+            onClick={() => enviar({ nombre: nombre.trim(), ...(otra ? { carpeta: carpeta.trim() } : {}), ...(deOtra ? { desde: desde.trim() } : {}) })}
             className="inline-flex h-10 items-center gap-2 rounded-full bg-foreground px-5 text-sm font-semibold text-background disabled:opacity-45"
           >
             {enviando && <Loader2 className="h-4 w-4 animate-spin" />} Crear
           </button>
-
-          <section className="space-y-2 border-t border-foreground/[0.06] pt-4">
-            <p className="eyebrow">O usar una que ya existe</p>
-            <p className="text-xs text-muted-foreground">Tiene que tener los slides modelo de la plantilla (al final, ocultos).</p>
-            <div className="flex gap-1.5">
-              <input value={vincular} onChange={(e) => setVincular(e.target.value)} placeholder="https://docs.google.com/presentation/d/…" className={cn(input, "min-w-0 flex-1")} />
-              <button
-                type="button"
-                disabled={enviando || !vincular.trim()}
-                onClick={() => enviar({ vincular: vincular.trim() })}
-                className="h-9 rounded-full border bg-card px-4 text-sm font-medium hover:bg-secondary disabled:opacity-40"
-              >
-                Usar
-              </button>
-            </div>
-          </section>
         </div>
       </DialogContent>
     </Dialog>
   );
 }
 
-type InfoPlantilla = { id: string; nombre: string; url: string; modelos: string[]; cierre: boolean; calendario?: boolean; feed?: boolean; avisos: string[] };
+/** "a, b y c" con lo que haya. */
+const lista = (partes: (string | false | undefined)[]) => {
+  const p = partes.filter((x): x is string => !!x);
+  return p.length > 1 ? `${p.slice(0, -1).join(", ")} y ${p[p.length - 1]}` : (p[0] ?? "");
+};
+
+type InfoPlantilla = { id: string; nombre: string; url: string; modelos: string[]; cierre: boolean; calendario?: boolean; feed?: boolean; logo?: boolean; avisos: string[] };
 
 /** La plantilla de Google Slides de un tipo: verla, cambiarla o sacarla (quien creó el tipo o un admin). */
 function PlantillaTipo({ open, onOpenChange, tipo }: { open: boolean; onOpenChange: (o: boolean) => void; tipo: TipoPresentacion }) {
@@ -444,9 +453,9 @@ function PlantillaTipo({ open, onOpenChange, tipo }: { open: boolean; onOpenChan
                 {info.nombre} <ExternalLink className="h-3.5 w-3.5" />
               </a>
               <p className="text-xs text-muted-foreground">Modelos: {info.modelos.join(", ")}.</p>
-              {(info.calendario || info.feed) && (
+              {(info.calendario || info.feed || info.logo) && (
                 <p className="text-xs text-muted-foreground">
-                  También tiene al día {info.calendario && info.feed ? "el calendario y el feed" : info.calendario ? "el calendario" : "el feed"}.
+                  También {lista([info.calendario && "tiene al día el calendario", info.feed && (info.calendario ? "el feed" : "tiene al día el feed"), info.logo && "pone el logo de la marca"])}.
                 </p>
               )}
               {!info.cierre && <p className="text-xs text-muted-foreground">Sin slide de cierre marcado: los de las piezas van antes de los modelos.</p>}
@@ -486,6 +495,10 @@ function PlantillaTipo({ open, onOpenChange, tipo }: { open: boolean; onOpenChan
               <li>
                 El feed lleva <code>app: feed</code> en las notas, y cada lugar (una imagen) <code>app: feed 1</code>, <code>app: feed 2</code>… en el texto
                 alternativo. Van solo los posteos, el más nuevo primero, como en el perfil.
+              </li>
+              <li>
+                El lugar del logo de la marca (en la portada, por ejemplo la caja con la cruz) lleva <code>app: logo</code> en el texto alternativo. Va el
+                primer logo de la ficha que tenga PNG o JPG, entero y centrado en ese lugar.
               </li>
             </ul>
           </details>

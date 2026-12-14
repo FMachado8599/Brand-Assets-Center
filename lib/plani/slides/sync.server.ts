@@ -2,11 +2,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Drive } from "@/lib/integraciones/google";
 import { linkSlides, Slides, SlidesError } from "@/lib/integraciones/slides";
 import { MESES } from "../config";
+import type { Brand } from "@/lib/types";
 import type { Pieza } from "../types";
 import { armarBloques, type Bloque } from "./bloques";
 import { diasConPiezas, leerCalendario, pedidosCalendario } from "./calendario";
 import { leerFeed, pedidosFeed, posteosFeed } from "./feed";
 import { avisoImagenes, urlImagenFirmada, urlParaGoogle } from "./imagen.server";
+import { leerLogos, logoParaSlides, pedidosLogo } from "./logo";
 import { movimientos, pedidosFijas, pedidosPagina, type ContextoPedidos } from "./pedidos";
 import { conIds, planear, type BloqueConId } from "./plan";
 import { leerPlantilla, nombresModelos, sinModelos, type Marca } from "./plantilla";
@@ -14,7 +16,8 @@ import { leerPlantilla, nombresModelos, sinModelos, type Marca } from "./plantil
 /**
  * Deja la presentación de Google Slides al día con la plani (en un solo sentido: lo que se toque en
  * Slides no vuelve a la app). Lee la presentación, ve qué bloques faltan o cambiaron, borra los que
- * sobran, arma los nuevos y los pone en orden antes del cierre. Al final, el calendario y el feed.
+ * sobran, arma los nuevos y los pone en orden antes del cierre. Al final, el calendario, el feed y
+ * el logo de la marca.
  *
  * Cada bloque va en su propio pedido a Google: si uno falla, los demás siguen. Si falla por una
  * imagen, se arma igual con los lugares vacíos y se vuelve a probar en la próxima vuelta. Si se
@@ -39,11 +42,12 @@ type PresentacionSlides = {
   anio: number;
   mes: number;
   slides_id: string | null;
+  brand_id: string | null;
   brands: { name: string } | null;
   presentacion_tipos: { nombre: string } | null;
 };
 
-const SELECT = "id, anio, mes, slides_id, brands(name), presentacion_tipos(nombre)";
+const SELECT = "id, anio, mes, slides_id, brand_id, brands(name), presentacion_tipos(nombre)";
 
 /** Las marcas de la presentación entera ({{mes}}, {{marca}}…). */
 export function marcasFijas(p: Pick<PresentacionSlides, "anio" | "mes" | "brands" | "presentacion_tipos">): Partial<Record<Marca, string>> {
@@ -77,6 +81,13 @@ export async function actualizarSlides(opts: {
   if (!p) throw new Error("No existe esa presentación");
   if (!p.slides_id) throw new Error("La presentación todavía no tiene su Google Slides");
   const slidesId = p.slides_id;
+  // La app nunca cambia una plantilla. Si una plani quedó vinculada a una (antes se podía), se frena.
+  const { data: plantillaDe } = await db.from("presentacion_tipos").select("nombre").eq("slides_plantilla", slidesId).limit(1);
+  if (plantillaDe?.length) {
+    throw new Error(
+      `Esta plani está vinculada a la plantilla misma de ${plantillaDe[0].nombre} y la app no cambia plantillas. Desvinculala (⋯ → Desvincular) y creala de nuevo: se hace una copia.`
+    );
+  }
 
   const [{ data: piezas, error: e2 }, { data: dias }] = await Promise.all([
     db.from("presentacion_piezas").select("*").eq("presentacion_id", p.id).returns<Pieza[]>(),
@@ -186,6 +197,22 @@ export async function actualizarSlides(opts: {
       if (!juntos) {
         for (const c of r.cambios) {
           await slides.cambiar(slidesId, c.pedidos).catch((e) => errores.push({ bloque: `Feed, lugar ${c.lugar}`, error: (e as Error).message }));
+        }
+      }
+    }
+
+    // 5. El logo de la marca, donde los fijos (la portada) digan "app: logo".
+    const lugaresLogo = leerLogos((deck.slides ?? []).filter((s) => plantilla.fijas.includes(s.objectId)));
+    if (lugaresLogo.length && p.brand_id) {
+      type Ficha = Pick<Brand, "name" | "logo_url" | "logo_path" | "logos">;
+      const ficha = await db.from("brands").select("name, logo_url, logo_path, logos").eq("id", p.brand_id).maybeSingle<Ficha>();
+      // Sin migracion-logos.sql no está la columna logos: queda el logo de siempre.
+      const marca = ficha.error ? (await db.from("brands").select("name, logo_url, logo_path").eq("id", p.brand_id).maybeSingle<Ficha>()).data : ficha.data;
+      const { logo, aviso } = marca ? logoParaSlides(marca) : { logo: null, aviso: null };
+      if (aviso) avisos.push(aviso);
+      if (logo) {
+        for (const pedidos of pedidosLogo(lugaresLogo, logo, opts.rehacer)) {
+          await slides.cambiar(slidesId, pedidos).catch((e) => errores.push({ bloque: "Logo", error: (e as Error).message }));
         }
       }
     }
