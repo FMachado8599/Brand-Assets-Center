@@ -6,7 +6,7 @@ import type { Pieza } from "../types";
 import { armarBloques, type Bloque } from "./bloques";
 import { diasConPiezas, leerCalendario, pedidosCalendario } from "./calendario";
 import { leerFeed, pedidosFeed, posteosFeed } from "./feed";
-import { urlImagenFirmada } from "./imagen.server";
+import { avisoImagenes, urlImagenFirmada, urlParaGoogle } from "./imagen.server";
 import { movimientos, pedidosFijas, pedidosPagina, type ContextoPedidos } from "./pedidos";
 import { conIds, planear, type BloqueConId } from "./plan";
 import { leerPlantilla, nombresModelos, sinModelos, type Marca } from "./plantilla";
@@ -113,7 +113,7 @@ export async function actualizarSlides(opts: {
   // 2. Lo que falta, bloque por bloque.
   const ctx: ContextoPedidos = {
     urlImagen: (m) => urlImagenFirmada(origin, m.drive_id),
-    urlRed: (r) => `${origin}/slides/redes/${r}.png`,
+    urlRed: (r) => urlParaGoogle(origin, `/slides/redes/${r}.png`),
     fijas: marcasFijas(p),
   };
   const armar = (b: BloqueConId) => b.paginas.flatMap((pg, i) => pedidosPagina(plantilla.modelos.get(pg.modelo)!, pg, b.slides[i], ctx));
@@ -178,7 +178,7 @@ export async function actualizarSlides(opts: {
     }
     if (plantilla.feed) {
       const f = leerFeed(plantilla.feed);
-      const r = pedidosFeed(f.lugares, posteosFeed(piezas ?? []), { urlImagen: ctx.urlImagen, urlVacio: `${origin}/slides/feed-vacio.png` }, opts.rehacer);
+      const r = pedidosFeed(f.lugares, posteosFeed(piezas ?? []), { urlImagen: ctx.urlImagen, urlVacio: urlParaGoogle(origin, "/slides/feed-vacio.png") }, opts.rehacer);
       avisos.push(...f.avisos, ...r.avisos);
       const todos = r.cambios.flatMap((c) => c.pedidos);
       const juntos = await slides.cambiar(slidesId, todos).then(() => true, () => false);
@@ -192,5 +192,8 @@ export async function actualizarSlides(opts: {
     await db.from("presentaciones").update({ slides_actualizada: new Date().toISOString() }).eq("id", p.id);
   }
 
+  // Si Google no pudo bajar imágenes y se sabe por qué, se dice una vez, arriba de todo.
+  const porQue = errores.some((e) => /bajar una imagen/.test(e.error)) ? avisoImagenes(origin) : null;
+  if (porQue) avisos.unshift(porQue);
   return { listo: !pendientes && !esperar && !errores.length, hechos, pendientes, errores, avisos, esperar, url: linkSlides(slidesId) };
 }

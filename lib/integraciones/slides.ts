@@ -30,6 +30,9 @@ function explicar(status: number, mensaje: string) {
     const proyecto = mensaje.match(/project (\d+)/)?.[1];
     return `Falta activar la API de Google Slides en el proyecto de Google Cloud de la app${proyecto ? ` (el n.º ${proyecto})` : ""}: APIs y servicios → Biblioteca → Google Slides API → Habilitar. Después, esperá unos minutos y probá de nuevo.`;
   }
+  if (/problem retrieving the image/i.test(mensaje)) {
+    return "Google no pudo bajar una imagen (tiene que poder bajarla de una dirección pública de la app, de menos de 50 MB y en PNG, JPG o GIF).";
+  }
   if (status === 404) return "No encuentro la presentación de Google Slides: puede que la hayan borrado o que la cuenta del estudio no la pueda ver.";
   if (status === 403) return "La cuenta del estudio no puede editar esa presentación de Google Slides.";
   if (status === 429) return "Google pidió esperar un poco (demasiados cambios seguidos). Sigue en un minuto.";

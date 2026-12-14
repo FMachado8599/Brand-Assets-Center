@@ -20,7 +20,7 @@ import { etiquetaApp, normalizarMarca } from "./plantilla";
  */
 
 /** Si cambia cómo se dibuja el calendario, sube y se vuelve a dibujar. */
-const VERSION = "1";
+const VERSION = "2";
 const sha1 = (s: string) => createHash("sha1").update(s).digest("hex");
 
 const GENERADO = /^cal([0-9a-f]{6})_/;
@@ -33,16 +33,41 @@ const PASO_PUNTOS = 1.7;
 const ALTURA_PUNTOS = 0.58;
 
 export type Caja = { x: number; y: number; w: number; h: number };
+type Punto = { x: number; y: number };
 
-/** Dónde está un elemento de arriba de todo en la página (EMU). */
-export function cajaDe(el: PageElement): Caja {
-  const t = el.transform ?? {};
-  const w = (el.size?.width?.magnitude ?? 0) * (t.scaleX ?? 1);
-  const h = (el.size?.height?.magnitude ?? 0) * (t.scaleY ?? 1);
-  const tx = t.translateX ?? 0;
-  const ty = t.translateY ?? 0;
-  return { x: Math.min(tx, tx + w), y: Math.min(ty, ty + h), w: Math.abs(w), h: Math.abs(h) };
+const transformDe = (el: PageElement) => ({ scaleX: 1, scaleY: 1, shearX: 0, shearY: 0, translateX: 0, translateY: 0, unit: "EMU", ...el.transform });
+const tamano = (el: PageElement) => ({ w: el.size?.width?.magnitude ?? 0, h: el.size?.height?.magnitude ?? 0 });
+
+/** Un punto del elemento (en su tamaño, sin transformar) llevado a la página, con giros y todo. */
+function aPagina(el: PageElement, x: number, y: number): Punto {
+  const t = transformDe(el);
+  return { x: t.scaleX * x + t.shearX * y + t.translateX, y: t.shearY * x + t.scaleY * y + t.translateY };
 }
+
+const cajaDePuntos = (ps: Punto[]): Caja => {
+  const xs = ps.map((p) => p.x);
+  const ys = ps.map((p) => p.y);
+  return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+};
+
+/** Dónde está un elemento de arriba de todo en la página (EMU), aunque esté girado. */
+export function cajaDe(el: PageElement): Caja {
+  const { w, h } = tamano(el);
+  return cajaDePuntos([aPagina(el, 0, 0), aPagina(el, w, 0), aPagina(el, 0, h), aPagina(el, w, h)]);
+}
+
+/**
+ * Una línea va de la esquina (0, 0) de su tamaño a la (ancho, alto), y la transformación la lleva a
+ * la página (los giros y las vueltas, también). Google guarda las rectas de distintas maneras: así
+ * se leen todas igual.
+ */
+function extremos(el: PageElement): [Punto, Punto] {
+  const { w, h } = tamano(el);
+  return [aPagina(el, 0, 0), aPagina(el, w, h)];
+}
+
+/** Una línea: lo que Google dice que es línea, o algo sin relleno posible (finito en un sentido). */
+const esLinea = (el: PageElement) => !!el.line || (!el.shape && !el.image && !el.table && !el.video && !el.elementGroup && !!el.size);
 
 type Linea = { el: PageElement; c: Caja; horizontal: boolean };
 
@@ -73,7 +98,36 @@ export type Calendario = {
   domingo: boolean;
 };
 
-const cruza = (a: Caja, b: Caja) => a.x <= b.x + b.w && b.x <= a.x + a.w && a.y <= b.y + b.h && b.y <= a.y + a.h;
+/** El texto escrito de un elemento: sin los números automáticos (el número de slide no es un día). */
+function textoEscrito(el: PageElement) {
+  const partes = el.shape?.text?.textElements ?? [];
+  if (partes.some((p) => p.autoText)) return "";
+  return partes.map((p) => p.textRun?.content ?? "").join("");
+}
+
+const n = (x: number) => Math.round(x);
+
+/** Lo que se leyó del slide, para entender por qué no se encontró la grilla. */
+function diagnostico(els: PageElement[], uno: PageElement | undefined, dias: number) {
+  const lineas = els.filter(esLinea);
+  const tipos = new Map<string, number>();
+  for (const e of els) {
+    const t = e.line ? "línea" : e.shape ? (e.shape.shapeType ?? "forma") : e.image ? "imagen" : e.table ? "tabla" : e.elementGroup ? "grupo" : e.video ? "video" : "otro";
+    tipos.set(t, (tipos.get(t) ?? 0) + 1);
+  }
+  const muestra = lineas.slice(0, 2).map((l) => {
+    const t = transformDe(l);
+    const [a, b] = extremos(l);
+    return `${l.objectId}: tamaño ${n(tamano(l).w)}×${n(tamano(l).h)}, escala ${+t.scaleX.toFixed(4)}/${+t.scaleY.toFixed(4)}, giro ${+t.shearX.toFixed(4)}/${+t.shearY.toFixed(4)}, de (${n(a.x)}, ${n(a.y)}) a (${n(b.x)}, ${n(b.y)})`;
+  });
+  const c1 = uno ? cajaDe(uno) : null;
+  return (
+    ` [Leí ${els.length} elementos (${[...tipos].map(([t, k]) => `${t} ×${k}`).join(", ")}), ${dias} números` +
+    (c1 ? `, el 01 en (${n(c1.x)}, ${n(c1.y)}) de ${n(c1.w)}×${n(c1.h)}` : "") +
+    (muestra.length ? `. Líneas: ${muestra.join("; ")}` : "") +
+    "]"
+  );
+}
 
 export function leerCalendario(s: Page): Calendario | { error: string } {
   const els = s.pageElements ?? [];
@@ -82,50 +136,45 @@ export function leerCalendario(s: Page): Calendario | { error: string } {
 
   const dias = new Map<number, PageElement>();
   for (const el of propios) {
-    const m = el.shape?.text ? textoDe(el.shape.text).match(NUMERO) : null;
+    const m = textoEscrito(el).match(NUMERO);
     if (m && !dias.has(Number(m[1]))) dias.set(Number(m[1]), el);
   }
   const uno = dias.get(1);
-  if (!uno) return { error: 'Calendario: no encuentro el número del día 1 ("01"), y sin él no sé dónde empiezan las semanas.' };
-
-  // Las líneas cerca de los números: un poco más arriba (los días de la semana) y bastante más abajo
-  // (la última fila, en un mes de 4 semanas, queda lejos del último número).
-  const cajas = [...dias.values()].map(cajaDe);
+  const falla = (error: string) => ({ error: error + diagnostico(els, uno, dias.size) });
+  if (!uno) return falla('Calendario: no encuentro el número del día 1 ("01"), y sin él no sé dónde empiezan las semanas.');
   const c1 = cajaDe(uno);
-  const zona = (() => {
-    const x = Math.min(...cajas.map((c) => c.x));
-    const y = Math.min(...cajas.map((c) => c.y));
-    const alto = Math.max(...cajas.map((c) => c.y + c.h)) - y;
-    return { x, y: y - c1.h * 1.5, w: Math.max(...cajas.map((c) => c.x + c.w)) - x, h: alto * 1.5 + c1.h * 1.5 };
-  })();
-  const cerca: Linea[] = [];
+
+  // Las rectas del slide, acostadas o paradas (las inclinadas no son de la grilla).
+  const rectas: Linea[] = [];
   for (const el of els) {
-    if (!el.line) continue;
-    const c = cajaDe(el);
-    if (!cruza(c, zona)) continue;
-    if (c.h <= Math.max(TOL / 10, c.w * 0.02)) cerca.push({ el, c, horizontal: true });
-    else if (c.w <= Math.max(TOL / 10, c.h * 0.02)) cerca.push({ el, c, horizontal: false });
+    if (!esLinea(el)) continue;
+    const c = cajaDePuntos(extremos(el));
+    if (c.h <= Math.max(TOL / 10, c.w * 0.02) && c.w > 0) rectas.push({ el, c, horizontal: true });
+    else if (c.w <= Math.max(TOL / 10, c.h * 0.02) && c.h > 0) rectas.push({ el, c, horizontal: false });
   }
 
-  // La línea de abajo de los días de la semana (la última horizontal antes del día 1) marca la
-  // grilla: dónde empieza la primera semana, el borde izquierdo y el ancho de las 7 columnas.
-  const sobre = cerca.filter((l) => l.horizontal && l.c.y < c1.y + c1.h / 2);
-  if (!sobre.length) return { error: "Calendario: le falta la línea de abajo de los días de la semana (la grilla tiene que estar dibujada con líneas)." };
+  // La línea de abajo de los días de la semana marca la grilla: es la horizontal más baja de las que
+  // pasan por encima del día 1. De ahí salen dónde empieza la primera semana, el borde izquierdo y el
+  // ancho de las 7 columnas.
+  const cx1 = c1.x + c1.w / 2;
+  const sobre = rectas.filter((l) => l.horizontal && l.c.y < c1.y + c1.h / 2 && l.c.x - TOL <= cx1 && cx1 <= l.c.x + l.c.w + TOL);
+  if (!sobre.length) return falla("Calendario: le falta la línea de abajo de los días de la semana (la grilla tiene que estar dibujada con líneas).");
   const inicio = Math.max(...sobre.map((l) => l.c.y));
   const base = sobre.filter((l) => Math.abs(l.c.y - inicio) <= TOL).sort((a, b) => b.c.w - a.c.w)[0];
   const x0 = base.c.x;
   const ancho = base.c.w / 7;
-  if (ancho < c1.w / 4) return { error: "Calendario: la línea de abajo de los días de la semana tiene que ir de punta a punta de la grilla." };
+  if (ancho < c1.w / 4) return falla("Calendario: la línea de abajo de los días de la semana tiene que ir de punta a punta de la grilla.");
 
-  // Solo las líneas de la grilla: las horizontales que arrancan donde ella y las verticales de adentro.
-  const lineas = cerca.filter((l) => (l.horizontal ? Math.abs(l.c.x - x0) < ancho / 2 : l.c.x > x0 - ancho / 2 && l.c.x < x0 + 7.5 * ancho));
+  // Solo las líneas de la grilla: las horizontales que arrancan donde ella y las verticales de adentro
+  // que llegan a la zona de las semanas.
+  const lineas = rectas.filter((l) =>
+    l.horizontal ? Math.abs(l.c.x - x0) < ancho / 2 && l.c.y > inicio - c1.h * 3 : l.c.x > x0 - ancho / 2 && l.c.x < x0 + 7.5 * ancho && l.c.y + l.c.h > inicio
+  );
   const hs = lineas.filter((l) => l.horizontal);
   const vs = lineas.filter((l) => !l.horizontal);
   const fondo = Math.max(...hs.map((l) => l.c.y));
-  if (fondo - inicio < c1.h) return { error: "Calendario: no encuentro las líneas de las semanas (la grilla tiene que estar dibujada con líneas)." };
-  const col1 = Math.min(6, Math.max(0, Math.floor((c1.x + c1.w / 2 - x0) / ancho)));
-
-  const lineaH = base.el;
+  if (fondo - inicio < c1.h) return falla("Calendario: no encuentro las líneas de las semanas (la grilla tiene que estar dibujada con líneas).");
+  const col1 = Math.min(6, Math.max(0, Math.floor((cx1 - x0) / ancho)));
   const queda = (l: Linea) => l.horizontal && l.c.y <= inicio + TOL;
 
   const punto = (tipo: string) => propios.find((e) => [etiquetaApp(e.description), etiquetaApp(e.title)].some((x) => x && tipo.split("|").includes(x))) ?? null;
@@ -143,13 +192,34 @@ export function leerCalendario(s: Page): Calendario | { error: string } {
     dx: (uno.transform?.translateX ?? 0) - (x0 + col1 * ancho),
     dy: (uno.transform?.translateY ?? 0) - inicio,
     dias,
-    lineaH,
+    lineaH: base.el,
     lineaV: vs[0]?.el ?? null,
     viejas: lineas.filter((l) => !GENERADO.test(l.el.objectId) && !queda(l)).map((l) => l.el.objectId),
     generados: generados.map((e) => e.objectId),
     firma: generados[0]?.objectId.match(GENERADO)?.[1] ?? null,
     puntos: { post: punto("punto-post|punto-posteo|punto-feed"), historia: punto("punto-historia|punto-story|punto-historias") },
     domingo: xLunes !== undefined && xDomingo !== undefined && xDomingo < xLunes,
+  };
+}
+
+/**
+ * La transformación que lleva una línea de la plantilla (con su tamaño) a ir de `a` a `b`: girada y
+ * estirada lo que haga falta. El grosor y el color quedan los de la plantilla.
+ */
+export function transformLinea(src: PageElement, a: Punto, b: Punto) {
+  const { w, h } = tamano(src);
+  const largo0 = Math.hypot(w, h) || 1;
+  const giro = Math.atan2(b.y - a.y, b.x - a.x) - Math.atan2(h, w);
+  const escala = Math.hypot(b.x - a.x, b.y - a.y) / largo0;
+  const limpio = (x: number) => (Math.abs(x) < 1e-9 ? 0 : x);
+  return {
+    scaleX: limpio(escala * Math.cos(giro)),
+    shearX: limpio(-escala * Math.sin(giro)),
+    shearY: limpio(escala * Math.sin(giro)),
+    scaleY: limpio(escala * Math.cos(giro)),
+    translateX: a.x,
+    translateY: a.y,
+    unit: "EMU",
   };
 }
 
@@ -177,8 +247,6 @@ export function semanasDelMes(anio: number, mes: number, domingo = false) {
   const corrimiento = domingo ? dia1 : (dia1 + 6) % 7;
   return { largo, corrimiento, semanas: Math.ceil((corrimiento + largo) / 7), ultimaColumna: (corrimiento + largo - 1) % 7 };
 }
-
-const transformDe = (el: PageElement) => ({ scaleX: 1, scaleY: 1, shearX: 0, shearY: 0, translateX: 0, translateY: 0, unit: "EMU", ...el.transform });
 
 /**
  * Los pedidos para dejar el calendario como el mes y sus piezas (nada, si ya está). `rehacer` lo
@@ -216,21 +284,9 @@ export function pedidosCalendario(
     { duplicateObject: { objectId: el.objectId, objectIds: { [el.objectId]: id(nombre) } } },
     { updatePageElementTransform: { objectId: id(nombre), applyMode: "ABSOLUTE", transform } },
   ];
-  /** Una línea de `largo`, copiando una de la plantilla (horizontal o vertical). */
-  const linea = (src: PageElement, nombre: string, x: number, y: number, largo: number, horizontal: boolean) => {
-    const t = transformDe(src);
-    const w = src.size?.width?.magnitude ?? 0;
-    const h = src.size?.height?.magnitude ?? 0;
-    return copiar(src, nombre, {
-      ...t,
-      scaleX: horizontal ? largo / (w || largo) : Math.abs(t.scaleX) || 1,
-      scaleY: horizontal ? Math.abs(t.scaleY) || 1 : largo / (h || largo),
-      shearX: 0,
-      shearY: 0,
-      translateX: x,
-      translateY: y,
-    });
-  };
+  /** Una línea de `largo` desde (x, y), copiando una de la plantilla (sirve cualquiera: se gira). */
+  const linea = (src: PageElement, nombre: string, x: number, y: number, largo: number, horizontal: boolean) =>
+    copiar(src, nombre, transformLinea(src, { x, y }, horizontal ? { x: x + largo, y } : { x, y: y + largo }));
 
   const pedidos: Pedido[] = [];
   // La grilla: las semanas completas a lo ancho; la última, hasta el último día.
