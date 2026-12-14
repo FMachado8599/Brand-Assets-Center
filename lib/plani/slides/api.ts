@@ -16,6 +16,24 @@ export type Transform = {
   unit?: "EMU" | "PT";
 };
 
+/**
+ * La transformación con todos sus campos. Google no manda los que valen 0: una línea horizontal
+ * llega sin scaleY y algo girado 90° sin scaleX ni scaleY. Lo que falta es 0, no 1. Sin
+ * transformación (o sin ninguna escala ni giro, que no se vería) es la identidad.
+ */
+export function transformDe(t: Transform | undefined): Required<Transform> {
+  const sinMatriz = !t || [t.scaleX, t.scaleY, t.shearX, t.shearY].every((v) => v === undefined);
+  return {
+    scaleX: t?.scaleX ?? (sinMatriz ? 1 : 0),
+    scaleY: t?.scaleY ?? (sinMatriz ? 1 : 0),
+    shearX: t?.shearX ?? 0,
+    shearY: t?.shearY ?? 0,
+    translateX: t?.translateX ?? 0,
+    translateY: t?.translateY ?? 0,
+    unit: t?.unit ?? "EMU",
+  };
+}
+
 export type TextContent = { textElements?: { textRun?: { content?: string }; autoText?: { content?: string } }[] };
 
 export type PageElement = {

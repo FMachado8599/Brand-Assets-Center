@@ -1,6 +1,6 @@
 import { createHash } from "crypto";
 import type { Pieza } from "../types";
-import { textoDe, type Page, type PageElement, type Pedido } from "./api";
+import { textoDe, transformDe as transformDeGoogle, type Page, type PageElement, type Pedido } from "./api";
 import { etiquetaApp, normalizarMarca } from "./plantilla";
 
 /**
@@ -35,7 +35,7 @@ const ALTURA_PUNTOS = 0.58;
 export type Caja = { x: number; y: number; w: number; h: number };
 type Punto = { x: number; y: number };
 
-const transformDe = (el: PageElement) => ({ scaleX: 1, scaleY: 1, shearX: 0, shearY: 0, translateX: 0, translateY: 0, unit: "EMU", ...el.transform });
+const transformDe = (el: PageElement) => transformDeGoogle(el.transform);
 const tamano = (el: PageElement) => ({ w: el.size?.width?.magnitude ?? 0, h: el.size?.height?.magnitude ?? 0 });
 
 /** Un punto del elemento (en su tamaño, sin transformar) llevado a la página, con giros y todo. */

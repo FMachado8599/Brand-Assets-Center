@@ -1,5 +1,5 @@
 import type { Medio, Plataforma } from "../types";
-import type { PageElement, Pedido } from "./api";
+import { transformDe, type PageElement, type Pedido } from "./api";
 import type { Pagina } from "./bloques";
 import { TEXTO_ENLACE, type Lugar, type Marca, type Modelo, type TextoEnlace } from "./plantilla";
 
@@ -25,7 +25,7 @@ const idElemento = (slideId: string, indice: number) => `${slideId}_${indice}`;
 
 /** Las propiedades para crear algo en el lugar de otro elemento (mismo tamaño y posición). */
 function enLugarDe(slideId: string, el: PageElement, dx = 0) {
-  const t = { scaleX: 1, scaleY: 1, shearX: 0, shearY: 0, translateX: 0, translateY: 0, unit: "EMU", ...el.transform };
+  const t = transformDe(el.transform);
   return {
     pageObjectId: slideId,
     ...(el.size ? { size: el.size } : {}),
@@ -84,7 +84,7 @@ function pedidosRedes(slideId: string, lugares: Lugar[], redes: Plataforma[], ct
   if (!lugares.length) return [];
   const xs = lugares.map((l) => ({ l, x: l.el.transform?.translateX ?? 0 })).sort((a, b) => a.x - b.x);
   const ultimo = xs[xs.length - 1];
-  const ancho = (ultimo.l.el.size?.width?.magnitude ?? 0) * (ultimo.l.el.transform?.scaleX ?? 1);
+  const ancho = (ultimo.l.el.size?.width?.magnitude ?? 0) * transformDe(ultimo.l.el.transform).scaleX;
   const paso = xs.length >= 2 ? ultimo.x - xs[xs.length - 2].x : ancho * 1.1;
   const pedidos: Pedido[] = redes.map((red, i) => ({
     createImage: {

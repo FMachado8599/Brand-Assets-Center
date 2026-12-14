@@ -1,5 +1,5 @@
 import type { Medio, Pieza } from "../types";
-import type { Page, PageElement, Pedido, Transform } from "./api";
+import { transformDe, type Page, type PageElement, type Pedido, type Transform } from "./api";
 import { cajaDe } from "./calendario";
 import { etiquetaApp } from "./plantilla";
 
@@ -35,7 +35,8 @@ export type LugarFeed = {
 /** Lo de un grupo, llevado a la página (para ordenar: sin giros). */
 function aPagina(g: Transform | undefined, x: number, y: number) {
   if (!g) return { x, y };
-  return { x: (g.scaleX ?? 1) * x + (g.translateX ?? 0), y: (g.scaleY ?? 1) * y + (g.translateY ?? 0) };
+  const t = transformDe(g);
+  return { x: t.scaleX * x + t.translateX, y: t.scaleY * y + t.translateY };
 }
 
 export function leerFeed(s: Page): { lugares: LugarFeed[]; avisos: string[] } {
@@ -56,7 +57,7 @@ export function leerFeed(s: Page): { lugares: LugarFeed[]; avisos: string[] } {
     const c = cajaDe(el);
     const centro = aPagina(grupo, c.x + c.w / 2, c.y + c.h / 2);
     const n = m[1] ? Number(m[1]) : null;
-    lugares.push({ el, n, marca: desc ? el.description! : `app: feed${n ? ` ${n}` : ""}`, cx: centro.x, cy: centro.y, h: c.h * (grupo?.scaleY ?? 1) });
+    lugares.push({ el, n, marca: desc ? el.description! : `app: feed${n ? ` ${n}` : ""}`, cx: centro.x, cy: centro.y, h: c.h * transformDe(grupo).scaleY });
   };
   (s.pageElements ?? []).forEach((el) => visitar(el));
 
