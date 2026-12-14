@@ -89,7 +89,7 @@ export function Ingresar() {
     setAviso(
       r.sinMail
         ? "Por ahora los links los da un admin: pedile que te genere uno desde Ajustes → Accesos."
-        : `Si ${email} tiene acceso, te llegó un mail con el link (vale 1 hora). Revisá también el spam.`
+        : `Si ${email} tiene cuenta, te llegó un mail con el link (vale 1 hora). Revisá también el spam. ¿Todavía no tenés cuenta? Creala.`
     );
   };
 

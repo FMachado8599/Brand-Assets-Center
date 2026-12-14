@@ -1,25 +1,44 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { AtSign, Check, Copy, Globe, Inbox, KeyRound, Link2, Loader2, Mail, Trash2, UserRound, X } from "lucide-react";
+import { AtSign, Bell, Check, Copy, Globe, Inbox, KeyRound, Link2, Loader2, Mail, Search, Trash2, UserRound, Users, X } from "lucide-react";
 import { pedirAuth } from "@/components/auth/piezas";
 import { ContextBar } from "@/components/shell/ContextBar";
 import { useConfirm } from "@/components/ui/confirm";
+import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toaster";
 import { Hint } from "@/components/ui/tooltip";
 import { copyPlain } from "@/lib/cards/clipboard";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
-import { AjustesNav } from "./comun";
+import { AjustesNav, Avatar } from "./comun";
 
 type Dominio = { domain: string; note: string | null; fijo: boolean };
 type MailPermitido = { email: string; note: string | null; tiene_cuenta: boolean; tiene_contrasena: boolean };
 type Datos = { dominios: Dominio[]; mails: MailPermitido[]; con_contrasena: string[] };
 type LinkGenerado = { email: string; link: string; enviado: boolean; horas: number };
+/** Una cuenta de la app (accesos_cuentas en migracion-accesos-cuentas.sql). ultimo_ingreso null: todavía no entró. */
+type Cuenta = {
+  id: string;
+  email: string;
+  nombre: string | null;
+  foto: string | null;
+  creada: string;
+  ultimo_ingreso: string | null;
+  google: boolean;
+  contrasena: boolean;
+  admin: boolean;
+  /** Su mail sigue habilitado (por su dominio o por la lista). */
+  acceso: boolean;
+  /** Le llegan por mail los pedidos de cuenta. */
+  avisar: boolean;
+};
+type Filtro = "todas" | "activas" | "por_activar" | "sin_acceso";
 type Pedido = { id: string; email: string; nombre: string; created_at: string; confirmada?: string | null; permitido: boolean; ya_tiene_cuenta: boolean; ya_tiene_contrasena: boolean };
 
 /** Los errores de la base, en palabras de la app. */
 function mensaje(m: string) {
+  if (/accesos_cuentas|accesos_avisar/i.test(m)) return "Falta correr supabase/migracion-accesos-cuentas.sql en Supabase.";
   if (/accesos_|function .* does not exist|allowed_domains|PGRST202/i.test(m)) return "Falta correr supabase/migracion-acceso-contrasena.sql en Supabase.";
   if (/allowed_domains_domain_check|check constraint/i.test(m)) return "Ese dominio no es válido (ej: agencia.com).";
   return m;
@@ -39,6 +58,18 @@ export function AccesosView() {
   const [generando, setGenerando] = useState<string | null>(null);
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
   const [resolviendo, setResolviendo] = useState<string | null>(null);
+  const [cuentas, setCuentas] = useState<Cuenta[] | null>(null);
+  const [errorCuentas, setErrorCuentas] = useState<string | null>(null);
+  const [hayMail, setHayMail] = useState(false);
+
+  const cargarCuentas = useCallback(async () => {
+    const { data, error: e } = await supabase.rpc("accesos_cuentas");
+    if (e) setErrorCuentas(mensaje(e.message));
+    else {
+      setErrorCuentas(null);
+      setCuentas((data ?? []) as Cuenta[]);
+    }
+  }, []);
 
   const cargarPedidos = useCallback(async () => {
     const r = await pedirAuth<{ pedidos?: Pedido[] }>("solicitudes");
@@ -57,8 +88,22 @@ export function AccesosView() {
   useEffect(() => {
     cargar();
     cargarPedidos();
-    pedirAuth<{ configurado: boolean }>("estado").then((r) => setConfigurado(Boolean(r.configurado)));
-  }, [cargar, cargarPedidos]);
+    cargarCuentas();
+    pedirAuth<{ configurado: boolean; mail?: boolean }>("estado").then((r) => {
+      setConfigurado(Boolean(r.configurado));
+      setHayMail(Boolean(r.mail));
+    });
+  }, [cargar, cargarPedidos, cargarCuentas]);
+
+  const avisar = async (c: Cuenta, valor: boolean) => {
+    setCuentas((cs) => cs?.map((x) => (x.id === c.id ? { ...x, avisar: valor } : x)) ?? cs);
+    const { error: e } = await supabase.rpc("accesos_avisar", { p_user: c.id, p_avisar: valor });
+    const quien = c.nombre ?? c.email;
+    if (e) {
+      toast(mensaje(e.message), "error");
+      await cargarCuentas();
+    } else toast(valor ? `A ${quien} le van a llegar los pedidos de cuenta` : `A ${quien} ya no le llegan los pedidos`);
+  };
 
   const resolver = async (p: Pedido, accion: "aprobar" | "rechazar") => {
     const ok = await confirm(
@@ -78,7 +123,7 @@ export function AccesosView() {
     setResolviendo(null);
     if (!r.ok) toast(r.error ?? "No se pudo", "error");
     else toast(accion === "aprobar" ? (r.avisada ? `${p.nombre} ya puede entrar: le mandamos un mail` : `${p.nombre} ya puede entrar: avisale`) : "Pedido rechazado");
-    await Promise.all([cargarPedidos(), cargar()]);
+    await Promise.all([cargarPedidos(), cargar(), cargarCuentas()]);
   };
 
   const hacer = async (fn: () => PromiseLike<{ error: { message: string } | null }>, ok: string) => {
@@ -96,7 +141,7 @@ export function AccesosView() {
     setLink({ email, link: r.link, enviado: Boolean(r.enviado), horas: r.horas ?? 72 });
     const copiado = await copyPlain(r.link);
     toast(r.enviado ? `Link copiado y mandado por mail a ${email}` : copiado ? "Link copiado: mandáselo por WhatsApp o Slack" : "Link generado");
-    await cargar();
+    await Promise.all([cargar(), cargarCuentas()]);
   };
 
   return (
@@ -108,8 +153,8 @@ export function AccesosView() {
         <div className="mb-6 text-center">
           <h1 className="font-display text-4xl leading-none tracking-[-0.01em] sm:text-5xl">Accesos</h1>
           <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">
-            Quién puede entrar a Herramientas: todos los de un dominio o mails sueltos. Entran con Google o con su mail y una contraseña,
-            que crean con un link de un solo uso.
+            Las cuentas de Herramientas y quién puede entrar: todos los de un dominio o mails sueltos. Entran con Google o con su mail y
+            una contraseña.
           </p>
         </div>
 
@@ -173,6 +218,28 @@ export function AccesosView() {
                 </ul>
               </Bloque>
             )}
+
+            <Bloque
+              titulo={cuentas ? `Cuentas · ${cuentas.length}` : "Cuentas"}
+              icono={Users}
+              hint="Todas las cuentas de la app, también las de afuera del estudio: las que ya entraron y las que todavía no."
+            >
+              {errorCuentas ? (
+                <p className="rounded-2xl bg-primary/20 p-4 text-center text-sm">{errorCuentas}</p>
+              ) : !cuentas ? (
+                <div className="skeleton h-40 rounded-2xl" />
+              ) : (
+                <ListaCuentas
+                  cuentas={cuentas}
+                  pendientes={pedidos.length}
+                  hayMail={hayMail}
+                  configurado={Boolean(configurado)}
+                  generando={generando}
+                  onGenerar={generar}
+                  onAvisar={avisar}
+                />
+              )}
+            </Bloque>
 
             <Bloque titulo="Dominios" icono={Globe} hint="Todo el que tenga un mail de estos dominios puede entrar.">
               <ul className="divide-y rounded-2xl border">
@@ -265,16 +332,165 @@ export function AccesosView() {
               hint="Para alguien de un dominio permitido (o de la lista). Vale 72 horas y sirve una sola vez."
             >
               <LinkParaCualquiera disabled={!configurado} generando={Boolean(generando)} onGenerar={generar} />
-              {datos.con_contrasena.length > 0 && (
-                <p className="text-xs text-muted-foreground">
-                  Con contraseña: {datos.con_contrasena.join(", ")}.
-                </p>
-              )}
             </Bloque>
           </div>
         )}
       </main>
     </div>
+  );
+}
+
+const FILTROS: { id: Filtro; label: string }[] = [
+  { id: "todas", label: "Todas" },
+  { id: "activas", label: "Activas" },
+  { id: "por_activar", label: "Por activar" },
+  { id: "sin_acceso", label: "Sin acceso" },
+];
+
+/** Activa: ya entró · por activar: tiene cuenta (ej: un pedido aprobado) y todavía no entró · sin acceso: su mail ya no está habilitado. */
+const estadoDe = (c: Cuenta): Exclude<Filtro, "todas"> => (!c.acceso ? "sin_acceso" : c.ultimo_ingreso ? "activas" : "por_activar");
+
+const fecha = (iso: string) => new Date(iso).toLocaleDateString("es-UY", { day: "numeric", month: "short", year: "numeric" });
+
+function ListaCuentas({
+  cuentas,
+  pendientes,
+  hayMail,
+  configurado,
+  generando,
+  onGenerar,
+  onAvisar,
+}: {
+  cuentas: Cuenta[];
+  pendientes: number;
+  hayMail: boolean;
+  configurado: boolean;
+  generando: string | null;
+  onGenerar: (email: string) => void;
+  onAvisar: (c: Cuenta, valor: boolean) => void;
+}) {
+  const [filtro, setFiltro] = useState<Filtro>("todas");
+  const [buscar, setBuscar] = useState("");
+  const cuantas = (f: Filtro) => (f === "todas" ? cuentas.length : cuentas.filter((c) => estadoDe(c) === f).length);
+  const q = buscar.trim().toLowerCase();
+  const visibles = cuentas.filter(
+    (c) => (filtro === "todas" || estadoDe(c) === filtro) && (!q || c.email.includes(q) || (c.nombre ?? "").toLowerCase().includes(q))
+  );
+  const avisados = cuentas.filter((c) => c.avisar && c.admin);
+
+  return (
+    <div className="space-y-3">
+      {hayMail && (
+        <p className={cn("flex items-start gap-2 rounded-2xl px-4 py-3 text-[13px]", avisados.length ? "bg-secondary" : "bg-primary/20")}>
+          <Bell className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <span>
+            {avisados.length ? (
+              <>
+                Los pedidos de cuenta les llegan por mail a <strong className="font-semibold">{avisados.map((c) => c.nombre ?? c.email).join(", ")}</strong>.
+              </>
+            ) : (
+              <>
+                <strong className="font-semibold">Los pedidos de cuenta no le llegan a nadie por mail.</strong> Prendé la campanita de los admins que
+                los tienen que recibir.
+              </>
+            )}
+          </span>
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filtrar cuentas">
+          {FILTROS.filter((f) => f.id !== "sin_acceso" || cuantas("sin_acceso") > 0).map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              role="tab"
+              aria-selected={filtro === f.id}
+              onClick={() => setFiltro(f.id)}
+              className={cn(
+                "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors",
+                filtro === f.id ? "border-foreground bg-foreground text-background" : "bg-card hover:border-foreground/30"
+              )}
+            >
+              {f.label} <span className={cn("tabular-nums", filtro === f.id ? "opacity-70" : "text-muted-foreground")}>{cuantas(f.id)}</span>
+            </button>
+          ))}
+        </div>
+        {cuentas.length > 8 && (
+          <label className="ml-auto flex h-8 min-w-0 flex-1 basis-44 items-center gap-1.5 rounded-full border bg-card px-3 text-sm sm:flex-none">
+            <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+            <input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar" aria-label="Buscar cuenta" className="min-w-0 flex-1 bg-transparent outline-none" />
+          </label>
+        )}
+      </div>
+
+      {filtro === "por_activar" && pendientes > 0 && (
+        <p className="text-xs text-muted-foreground">
+          Además, {pendientes === 1 ? "hay 1 pedido que espera" : `hay ${pendientes} pedidos que esperan`} que lo apruebes (arriba).
+        </p>
+      )}
+
+      {visibles.length ? (
+        <ul className="divide-y rounded-2xl border">
+          {visibles.map((c) => {
+            const nombre = c.nombre ?? c.email.split("@")[0];
+            return (
+              <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+                <Avatar nombre={nombre} url={c.foto} className="h-9 w-9 text-[11px]" />
+                <span className="min-w-0 flex-1 basis-48">
+                  <span className="flex items-center gap-1.5">
+                    <span className="truncate font-medium">{nombre}</span>
+                    {c.admin && <span className="shrink-0 rounded-full bg-secondary px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide">admin</span>}
+                  </span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {c.email} · {c.ultimo_ingreso ? `entró el ${fecha(c.ultimo_ingreso)}` : `todavía no entró · cuenta del ${fecha(c.creada)}`}
+                  </span>
+                </span>
+                {!c.acceso ? (
+                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-900 dark:bg-amber-400/15 dark:text-amber-200">
+                    sin acceso: su mail ya no está habilitado
+                  </span>
+                ) : (
+                  <ComoEntra google={c.google} contrasena={c.contrasena} />
+                )}
+                {c.admin && hayMail && (
+                  <Hint label={c.avisar ? "Le llegan por mail los pedidos de cuenta" : "No le llegan los pedidos de cuenta"}>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Bell className={cn("h-3.5 w-3.5", c.avisar ? "text-foreground" : "text-muted-foreground")} />
+                      <Switch checked={c.avisar} onCheckedChange={(v) => onAvisar(c, v)} aria-label={`Mandarle a ${nombre} los pedidos de cuenta`} />
+                    </span>
+                  </Hint>
+                )}
+                {c.acceso && <BotonLink email={c.email} tiene={c.contrasena} generando={generando === c.email} disabled={!configurado} onGenerar={onGenerar} />}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="rounded-2xl border border-dashed border-foreground/15 px-4 py-5 text-center text-sm text-muted-foreground">
+          {q ? "Ninguna cuenta con eso." : "Ninguna."}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function ComoEntra({ google, contrasena }: { google: boolean; contrasena: boolean }) {
+  const pildora = "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium";
+  if (!google && !contrasena) return <span className={cn(pildora, "border text-muted-foreground")}>sin contraseña</span>;
+  return (
+    <span className="inline-flex gap-1">
+      {google && (
+        <span className={cn(pildora, "bg-secondary")}>
+          <UserRound className="h-3 w-3" /> Google
+        </span>
+      )}
+      {contrasena && (
+        <span className={cn(pildora, "bg-emerald-100 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-300")}>
+          <KeyRound className="h-3 w-3" /> contraseña
+        </span>
+      )}
+    </span>
   );
 }
 

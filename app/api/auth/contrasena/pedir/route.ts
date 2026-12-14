@@ -24,9 +24,10 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * "Crear mi contraseña" / "Me la olvidé": manda por mail un link de un solo uso. La respuesta es siempre
- * la misma, tenga o no acceso ese mail (no se puede usar para averiguar quién está). Sin mail
- * configurado, avisa que el link lo da un admin.
+ * "Me olvidé la contraseña": manda por mail un link de un solo uso, solo a quien ya tiene cuenta en la app
+ * (y su mail sigue habilitado). Quien todavía no está adentro pide su cuenta con "Creala" (la aprueba un
+ * admin) o le pide un link a un admin. La respuesta es siempre la misma, tenga o no cuenta ese mail (no
+ * se puede usar para averiguar quién está). Sin mail configurado, avisa que el link lo da un admin.
  */
 export async function POST(req: Request) {
   if (!ingresoConContrasenaListo()) return noConfigurado();
@@ -44,9 +45,10 @@ export async function POST(req: Request) {
     if (await frenado(limites)) return responder({ error: DEMASIADOS }, 429);
     await anotar(limites, false);
 
-    if (await mailPermitido(email)) {
-      const usuario = await usuarioPorMail(email);
-      const motivo = usuario && (await credencialDe(usuario.id)) ? "recuperar" : "invitacion";
+    const usuario = await usuarioPorMail(email);
+    if (usuario && (await mailPermitido(email))) {
+      // Entra con Google y todavía no tiene contraseña: el link es para crearla.
+      const motivo = (await credencialDe(usuario.id)) ? "recuperar" : "invitacion";
       const token = await crearLink(email, motivo, null);
       await mandarLink(email, `${origenDe(req)}/contrasena?token=${token}`, motivo);
     }

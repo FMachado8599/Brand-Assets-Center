@@ -286,12 +286,27 @@ async function mailsDeAdmins() {
   return [...new Set((data ?? []).map((a) => String(a.email ?? "").toLowerCase()).filter(Boolean))];
 }
 
-/** Un pedido con el mail confirmado: les llega a los admins, con el link para aprobarlo. */
+/**
+ * A quién le llegan los pedidos: los que se eligieron en Accesos (accesos_avisos), si siguen siendo
+ * admins. Si no se eligió a nadie, a nadie. Sin migracion-accesos-cuentas.sql, a todos los admins.
+ */
+async function mailsDeAvisos() {
+  const db = supabaseAdmin();
+  const { data: elegidos, error } = await db.from("accesos_avisos").select("user_id");
+  if (error) return mailsDeAdmins();
+  const ids = (elegidos ?? []).map((a) => String(a.user_id));
+  if (!ids.length) return [];
+  const [{ data: perfiles }, admins] = await Promise.all([db.from("profiles").select("email").in("id", ids), mailsDeAdmins()]);
+  const esAdmin = new Set(admins);
+  return [...new Set((perfiles ?? []).map((p) => String(p.email ?? "").toLowerCase()))].filter((m) => esAdmin.has(m));
+}
+
+/** Un pedido con el mail confirmado: les llega a los elegidos en Accesos, con el link para aprobarlo. */
 export async function avisarAdmins(origen: string, pedido: { email: string; nombre: string; permitido: boolean }) {
   const texto = `${pedido.nombre} (${pedido.email}) pidió una cuenta en Herramientas y confirmó su mail. ${
     pedido.permitido ? "Su mail ya está habilitado (por su dominio o por la lista)." : `No es de un dominio habilitado: si lo aprobás, su mail se suma a la lista.`
   } Aprobalo o rechazalo en Ajustes → Accesos.`;
-  return mandarMail(await mailsDeAdmins(), `Pedido de cuenta: ${pedido.nombre}`, texto, { texto: "Ver el pedido", url: `${origen}/board/accesos` });
+  return mandarMail(await mailsDeAvisos(), `Pedido de cuenta: ${pedido.nombre}`, texto, { texto: "Ver el pedido", url: `${origen}/board/accesos` });
 }
 
 /** Le avisa a quien pidió la cuenta que ya puede entrar. */
