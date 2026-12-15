@@ -34,7 +34,12 @@ export function transformDe(t: Transform | undefined): Required<Transform> {
   };
 }
 
-export type TextContent = { textElements?: { textRun?: { content?: string }; autoText?: { content?: string } }[] };
+/** Un color de Google: sin opaqueColor es transparente (sacar el resaltado). */
+export type OptionalColor = { opaqueColor?: { rgbColor?: { red?: number; green?: number; blue?: number }; themeColor?: string } };
+
+export type TextContent = {
+  textElements?: { startIndex?: number; endIndex?: number; textRun?: { content?: string; style?: { backgroundColor?: OptionalColor } }; autoText?: { content?: string } }[];
+};
 
 export type PageElement = {
   objectId: string;
@@ -61,7 +66,7 @@ export type Page = {
 export type Presentation = { presentationId: string; title?: string; slides?: Page[] };
 
 /** Los campos que se piden al leer la presentación (lo justo para encontrar modelos, marcas y lugares). */
-const TEXTO = "text(textElements(textRun(content),autoText(content)))";
+const TEXTO = "text(textElements(startIndex,endIndex,textRun(content,style(backgroundColor)),autoText(content)))";
 const ELEMENTO = `objectId,size,transform,title,description,shape(shapeType,${TEXTO}),image(contentUrl),video(id),line(lineType,lineCategory),table(rows,columns,tableRows(tableCells(${TEXTO})))`;
 export const CAMPOS_PRESENTACION =
   `presentationId,title,slides(objectId,slideProperties(isSkipped,notesPage(pageElements(objectId,shape(${TEXTO})))),` +

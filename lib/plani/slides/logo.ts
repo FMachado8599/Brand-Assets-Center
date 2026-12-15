@@ -1,13 +1,14 @@
 import { createHash } from "crypto";
 import type { Brand } from "@/lib/types";
-import { transformDe, type Page, type PageElement, type Pedido, type Transform } from "./api";
+import { textoDe, transformDe, type Page, type PageElement, type Pedido, type Transform } from "./api";
 import { cajaDe, type Caja } from "./calendario";
 import { etiquetaApp } from "./plantilla";
 
 /**
  * El logo de la marca en los slides fijos (la portada): va donde haya un elemento con "app: logo"
  * en el texto alternativo. Puede ser una imagen, una forma o un grupo, como la caja con la cruz de la
- * plantilla. La app pone el logo entero y centrado en esa caja.
+ * plantilla. Si la marca quedó en una parte de esa caja (el rectángulo de adentro), el lugar es la
+ * caja entera. La app pone el logo entero y centrado en esa caja.
  *
  * La primera vez cambia el lugar por una imagen. Esa imagen se queda con la marca y, en el título,
  * con qué logo tiene y la caja original: "app-logo: <logo> <x> <y> <ancho> <alto>". Así, si cambia
@@ -80,18 +81,38 @@ function cajaEnPagina(el: PageElement, padre?: Transform): Caja | null {
 
 export type LugarLogo = { slide: string; el: PageElement; caja: Caja };
 
+/** Sin texto ni imágenes: un rectángulo, líneas o formas vacías (como la caja con la cruz). */
+function vacio(el: PageElement): boolean {
+  if (el.elementGroup) return (el.elementGroup.children ?? []).every(vacio);
+  if (el.image || el.video || el.table) return false;
+  return !textoDe(el.shape?.text).trim();
+}
+
+type EnPagina = { el: PageElement; padre: Transform | undefined };
+
 /** Los lugares del logo ("app: logo") de esos slides. */
 export function leerLogos(slides: Page[]): LugarLogo[] {
   const lugares: LugarLogo[] = [];
-  const visitar = (slide: string, el: PageElement, padre?: Transform) => {
+  const vistos = new Set<string>();
+  // `grupos`: los grupos donde está el elemento, de afuera hacia adentro, con la transformación de su padre.
+  const visitar = (slide: string, el: PageElement, padre: Transform | undefined, grupos: EnPagina[]) => {
     if ((etiquetaApp(el.description) ?? etiquetaApp(el.title)) === "logo") {
-      const caja = cajaEnPagina(el, padre);
-      if (caja && caja.w > 0 && caja.h > 0) lugares.push({ slide, el, caja });
+      // La marca en una parte de una caja vacía: el lugar es la caja entera (si no, quedaría la cruz).
+      let lugar: EnPagina = { el, padre };
+      for (let i = grupos.length - 1; i >= 0 && vacio(grupos[i].el); i--) lugar = grupos[i];
+      const caja = cajaEnPagina(lugar.el, lugar.padre);
+      if (caja && caja.w > 0 && caja.h > 0 && !vistos.has(lugar.el.objectId)) {
+        vistos.add(lugar.el.objectId);
+        lugares.push({ slide, el: lugar.el, caja });
+      }
       return;
     }
-    if (el.elementGroup) for (const h of el.elementGroup.children ?? []) visitar(slide, h, padre ? componer(padre, el.transform) : el.transform);
+    if (el.elementGroup) {
+      const t = padre ? componer(padre, el.transform) : el.transform;
+      for (const h of el.elementGroup.children ?? []) visitar(slide, h, t, [...grupos, { el, padre }]);
+    }
   };
-  for (const s of slides) for (const el of s.pageElements ?? []) visitar(s.objectId, el);
+  for (const s of slides) for (const el of s.pageElements ?? []) visitar(s.objectId, el, undefined, []);
   return lugares;
 }
 

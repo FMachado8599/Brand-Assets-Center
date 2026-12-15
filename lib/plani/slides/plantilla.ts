@@ -1,4 +1,4 @@
-import { textoDe, type Page, type PageElement, type Presentation } from "./api";
+import { textoDe, type OptionalColor, type Page, type PageElement, type Presentation, type TextContent } from "./api";
 
 /**
  * Cómo la app entiende la plantilla de Google Slides. La diseña el estudio, con su decoración, y
@@ -9,7 +9,9 @@ import { textoDe, type Page, type PageElement, type Presentation } from "./api";
  *  - En las notas del slide del cierre ("¡Gracias!"): "app: cierre". Los slides de las piezas van
  *    justo antes.
  *  - En el texto: {{fecha}}, {{copy}}, {{hora}}, {{enlace}}, {{estado agencia}}… (ver MARCAS). La
- *    app los cambia por los datos de la pieza, con el mismo formato que tiene la marca.
+ *    app los cambia por los datos de la pieza, con el mismo formato que tiene la marca. Los estados
+ *    van resaltados solo cuando corresponde (la agencia, si está programada; el cliente, si la
+ *    aprobó), con el color de resaltado que tenga alguno en el modelo (o verde).
  *  - En el texto alternativo de los lugares (imágenes o formas): "app: imagen 1", "app: imagen 2"…,
  *    "app: portada" (la tapa de un reel) y "app: redes" (los íconos de las redes, uno por ícono).
  *  - En las notas del calendario: "app: calendario" (ver calendario.ts). En las del feed: "app: feed"
@@ -102,6 +104,24 @@ export type Lugar = {
 /** Un texto con {{enlace}}: en un shape o en una celda de una tabla. */
 export type TextoEnlace = { indice: number; celda: { fila: number; columna: number } | null; texto: string };
 
+/** Un texto con un estado: se resalta o no según la pieza. `literal` es la marca como está escrita. */
+export type TextoEstado = TextoEnlace & { marca: "estado agencia" | "estado cliente"; literal: string };
+
+/** El resaltado si ningún estado del modelo tiene uno: verde, como con resaltador. */
+export const RESALTADO_VERDE: OptionalColor = { opaqueColor: { rgbColor: { red: 0, green: 1, blue: 0 } } };
+
+/** El color de resaltado del texto en ese índice, si tiene. */
+function resaltadoEn(t: TextContent | undefined, indice: number): OptionalColor | null {
+  for (const e of t?.textElements ?? []) {
+    // Google no manda los índices que valen 0.
+    if (e.textRun && (e.startIndex ?? 0) <= indice && indice < (e.endIndex ?? 0)) {
+      const c = e.textRun.style?.backgroundColor;
+      return c?.opaqueColor ? c : null;
+    }
+  }
+  return null;
+}
+
 export type Modelo = {
   clave: ModeloClave;
   id: string;
@@ -113,6 +133,9 @@ export type Modelo = {
   /** Las marcas de texto que tiene, como están escritas → cuál es. */
   marcas: Map<string, Marca>;
   enlaces: TextoEnlace[];
+  estados: TextoEstado[];
+  /** Con qué se resaltan los estados (el que tenga alguno en el modelo, o verde). */
+  resaltado: OptionalColor;
 };
 
 /** Un slide que armó la app: "app_<pieza>_<versión>_<página>" (ver lib/plani/slides/sync.server.ts). */
@@ -164,6 +187,20 @@ function leerModelo(clave: ModeloClave, s: Page): Modelo {
   const lugares: Lugar[] = [];
   const marcas = new Map<string, Marca>();
   const enlaces: TextoEnlace[] = [];
+  const estados: TextoEstado[] = [];
+  let resaltado: OptionalColor | null = null;
+  const estadosEn = (indice: number, celda: TextoEnlace["celda"], t: TextContent | undefined) => {
+    const texto = textoDe(t);
+    const vistos = new Set<string>();
+    for (const m of texto.matchAll(LLAVES)) {
+      const marca = marcaDe(m[1]);
+      if (marca !== "estado agencia" && marca !== "estado cliente") continue;
+      resaltado ??= resaltadoEn(t, m.index!);
+      if (vistos.has(m[0].toLowerCase())) continue;
+      vistos.add(m[0].toLowerCase());
+      estados.push({ indice, celda, texto, marca, literal: m[0] });
+    }
+  };
   elementos.forEach((el, indice) => {
     const lugar = lugarDe(el, indice);
     if (lugar) lugares.push(lugar);
@@ -173,16 +210,29 @@ function leerModelo(clave: ModeloClave, s: Page): Modelo {
     if (el.shape?.text) {
       const texto = textoDe(el.shape.text);
       if (/\{\{\s*enlace\s*\}\}/i.test(texto)) enlaces.push({ indice, celda: null, texto });
+      estadosEn(indice, null, el.shape.text);
     }
     el.table?.tableRows?.forEach((r, fila) =>
       r.tableCells?.forEach((c, columna) => {
         const texto = textoDe(c.text);
         if (/\{\{\s*enlace\s*\}\}/i.test(texto)) enlaces.push({ indice, celda: { fila, columna }, texto });
+        estadosEn(indice, { fila, columna }, c.text);
       })
     );
   });
   const imagenes = Math.max(0, ...lugares.filter((l) => l.tipo === "imagen").map((l) => l.n));
-  return { clave, id: s.objectId, oculto: s.slideProperties?.isSkipped === true, elementos, lugares, imagenes, marcas, enlaces };
+  return {
+    clave,
+    id: s.objectId,
+    oculto: s.slideProperties?.isSkipped === true,
+    elementos,
+    lugares,
+    imagenes,
+    marcas,
+    enlaces,
+    estados,
+    resaltado: resaltado ?? RESALTADO_VERDE,
+  };
 }
 
 export function leerPlantilla(p: Presentation): Plantilla {

@@ -56,6 +56,27 @@ export function rangosEnlace(texto: string, reemplazos: [string, string][], lite
   return rangos;
 }
 
+const INICIO = "\uE000";
+const FIN = "\uE001";
+
+/**
+ * Dónde queda el valor de una marca (`objetivo`) después de todos los reemplazos, en el orden en que
+ * los hace Google. El valor se marca con dos caracteres que no aparecen en el texto y después se
+ * cuentan las posiciones sin ellos.
+ */
+export function rangosValor(texto: string, orden: [string, string][], objetivo: string) {
+  let t = texto;
+  for (const [buscado, por] of orden) t = reemplazarTodo(t, buscado, buscado === objetivo ? INICIO + por + FIN : por);
+  const rangos: { inicio: number; fin: number }[] = [];
+  let quitados = 0;
+  let inicio = 0;
+  for (let i = 0; i < t.length; i++) {
+    if (t[i] === INICIO) inicio = i - quitados++;
+    else if (t[i] === FIN) rangos.push({ inicio, fin: i - quitados++ });
+  }
+  return rangos;
+}
+
 function pedidoLugar(slideId: string, lugar: Lugar, hueco: Medio | null | undefined, ctx: ContextoPedidos, sufijo: string): Pedido[] {
   const id = idElemento(slideId, lugar.indice);
   if (hueco === undefined) return [{ deleteObject: { objectId: id } }];
@@ -109,14 +130,17 @@ export function pedidosPagina(modelo: Modelo, pagina: Pagina, slideId: string, c
   const literales = [...modelo.marcas.entries()].sort(([, a], [, b]) => Number(a === "enlace") - Number(b === "enlace"));
   const reemplazos: [string, string][] = [];
   const literalEnlace: string[] = [];
+  const orden: [string, string][] = [];
   for (const [literal, marca] of literales) {
     const valor = valores[marca];
     if (valor === undefined) continue;
     if (marca === "enlace") literalEnlace.push(literal);
     else reemplazos.push([literal, valor]);
+    orden.push([literal, valor]);
     pedidos.push({ replaceAllText: { containsText: { text: literal, matchCase: false }, replaceText: valor, pageObjectIds: [slideId] } });
   }
   if (pagina.enlace && literalEnlace.length) pedidos.push(...pedidosEnlace(slideId, modelo.enlaces, reemplazos, literalEnlace, pagina.enlace));
+  pedidos.push(...pedidosEstados(slideId, modelo, orden, pagina.resaltar));
 
   // Los lugares.
   for (const lugar of modelo.lugares) {
@@ -138,6 +162,24 @@ function pedidosEnlace(slideId: string, enlaces: TextoEnlace[], reemplazos: [str
         fields: "link",
       },
     }))
+  );
+}
+
+/** Los estados resaltados o no: el reemplazo se queda con el formato de la marca, resaltado incluido. */
+function pedidosEstados(slideId: string, modelo: Modelo, orden: [string, string][], resaltar: Pagina["resaltar"] | undefined): Pedido[] {
+  return modelo.estados.flatMap((e) =>
+    rangosValor(e.texto, orden, e.literal)
+      .filter((r) => r.fin > r.inicio)
+      .map((r) => ({
+        updateTextStyle: {
+          objectId: idElemento(slideId, e.indice),
+          ...(e.celda ? { cellLocation: { rowIndex: e.celda.fila, columnIndex: e.celda.columna } } : {}),
+          textRange: { type: "FIXED_RANGE", startIndex: r.inicio, endIndex: r.fin },
+          // Sin opaqueColor, Google lo deja transparente: sin resaltar.
+          style: { backgroundColor: resaltar?.[e.marca] ? modelo.resaltado : {} },
+          fields: "backgroundColor",
+        },
+      }))
   );
 }
 

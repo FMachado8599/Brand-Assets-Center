@@ -32,6 +32,8 @@ export type Pagina = {
   imagenes: Hueco[];
   portada: Hueco;
   redes: Plataforma[];
+  /** Los estados que van resaltados: el de la agencia si está programada, el del cliente si la aprobó. */
+  resaltar: Record<"estado agencia" | "estado cliente", boolean>;
 };
 
 export type Bloque = {
@@ -85,6 +87,14 @@ function marcasDe(piezas: Pieza[], padre: Pieza | null, formato: string): Partia
   };
 }
 
+/** Resaltado (como con resaltador): la agencia, si ya está programada; el cliente, si la aprobó. Si van varias, todas. */
+function resaltarDe(piezas: Pieza[]): Pagina["resaltar"] {
+  return {
+    "estado agencia": piezas.every((x) => x.programada),
+    "estado cliente": piezas.every((x) => x.estado_cliente === "aprobada"),
+  };
+}
+
 function redesDe(piezas: Pieza[]) {
   return [...new Set(piezas.flatMap((p) => p.plataformas ?? []))];
 }
@@ -110,7 +120,7 @@ function elegir(ctx: ContextoBloques, ...claves: ModeloClave[]) {
 
 function bloquePieza(p: Pieza, padre: Pieza | null, ctx: ContextoBloques): Bloque | null {
   const nombre = `${etiquetaDia(p.fecha)} · ${nombreFormato(p.formato, p.proporcion)}`;
-  const base = { enlace: enlaceDe([p], ctx), redes: redesDe([p]) };
+  const base = { enlace: enlaceDe([p], ctx), redes: redesDe([p]), resaltar: resaltarDe([p]) };
   const fs = finales(p);
 
   if (p.formato === "post" || p.formato === "banner") {
@@ -177,7 +187,7 @@ function bloqueHistorias(fecha: string, hs: Pieza[], ctx: ContextoBloques): Bloq
   // La primera imagen de cada historia (una historia es un archivo; si hay más, se ve la primera).
   const medios = hs.map((h) => finales(h)[0] ?? null);
   const marcas = marcasDe(hs, null, "Historias");
-  const base = { enlace: enlaceDe(hs, ctx), redes: redesDe(hs) };
+  const base = { enlace: enlaceDe(hs, ctx), redes: redesDe(hs), resaltar: resaltarDe(hs) };
   const paginas: Pagina[] = [];
   for (let desde = 0; desde < hs.length; desde += modelo.imagenes) {
     paginas.push({ modelo: "historias", marcas, imagenes: huecos(medios, desde, modelo.imagenes, hs.length), portada: undefined, ...base });

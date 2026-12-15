@@ -46,6 +46,7 @@ function firmaDe(piezas: Pieza[]) {
       p.copys?.todas ?? p.copys,
       p.estado_agencia,
       p.estado_cliente,
+      p.programada,
       p.adapta_de,
       p.slides?.length ?? 0,
       p.anuncio,
@@ -483,6 +484,10 @@ function PlantillaTipo({ open, onOpenChange, tipo }: { open: boolean; onOpenChan
                 En el texto: <code>{"{{fecha}}"}</code>, <code>{"{{copy}}"}</code>, <code>{"{{hora}}"}</code>, <code>{"{{enlace}}"}</code>, <code>{"{{estado agencia}}"}</code>,{" "}
                 <code>{"{{estado cliente}}"}</code>, <code>{"{{titulo}}"}</code>, <code>{"{{redes}}"}</code>, <code>{"{{cta}}"}</code>. En la portada: <code>{"{{mes}}"}</code>,{" "}
                 <code>{"{{año}}"}</code>, <code>{"{{marca}}"}</code>.
+              </li>
+              <li>
+                Los estados van resaltados solo cuando corresponde: el de la agencia si la pieza está programada, el del cliente si la aprobó. Se usa el color
+                de resaltado que tenga alguno de los dos en el modelo (si ninguno tiene, verde).
               </li>
               <li>
                 En el texto alternativo de cada lugar: <code>app: imagen 1</code>, <code>app: imagen 2</code>…, <code>app: portada</code> (la tapa del reel) y{" "}
