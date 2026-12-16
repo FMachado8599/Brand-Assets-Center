@@ -37,6 +37,33 @@ export const TIPO_NOVEDAD: Record<TipoNovedad, { label: string; plural: string }
 
 export const NOVEDADES: Novedad[] = [
   {
+    id: "2026-12-app-del-celu",
+    fecha: "2026-12-16",
+    tipo: "nuevo",
+    destacada: true,
+    titulo: "Herramientas, como app en el celu",
+    bajada: "El Jam y Rest en el celular, con su ícono en la pantalla de inicio y sin la barra del navegador.",
+    puntos: [
+      "Para tenerla: tu foto (arriba a la derecha) → App del celu. En la compu te muestra un QR para escanear con el celu.",
+      "En iPhone, en Safari: Compartir → Agregar a inicio. En Android, Chrome te ofrece instalarla.",
+      "Abrila desde el ícono y entrá con tu cuenta una vez.",
+      "Adentro: el Jam (lo que suena, unirte y sumar canciones) y los juegos de Rest.",
+    ],
+  },
+  {
+    id: "2026-12-app-del-celu-acceso",
+    fecha: "2026-12-16",
+    tipo: "nuevo",
+    soloAdmins: true,
+    titulo: "Acceso en la app del celu, con avisos",
+    bajada: "Los pedidos para entrar, para aprobarlos o rechazarlos desde el celular.",
+    puntos: [
+      "En la app del celu, la pestaña Acceso muestra los pedidos y cuántos hay esperando.",
+      "En Acceso → Avisos en este celu, activá los avisos: te llega uno cada vez que alguien pide entrar, y al tocarlo se abre Acceso.",
+      "En iPhone los avisos solo andan con la app agregada a inicio (iOS 16.4 o más nuevo).",
+    ],
+  },
+  {
     id: "2026-12-descargas-instagram-cuenta",
     fecha: "2026-12-10",
     tipo: "mejora",

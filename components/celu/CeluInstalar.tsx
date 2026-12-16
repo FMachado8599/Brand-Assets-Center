@@ -26,6 +26,8 @@ export function CeluInstalar() {
     } catch {
       /* sin almacenamiento */
     }
+    // Llegó a propósito para instalarla (el link o el QR de la cuenta, ver AppCeluFila): aunque lo haya cerrado antes.
+    if (new URLSearchParams(window.location.search).has("instalar")) cerrado = false;
     if (instalada || cerrado) return;
     const ua = navigator.userAgent;
     // iPadOS se presenta como Mac: se lo reconoce por la pantalla táctil.
