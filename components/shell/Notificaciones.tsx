@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type ComponentType } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowDownWideNarrow, ArrowRightLeft, ArrowUpRight, AtSign, Bell, BellOff, Clock, Columns3, Hash, Loader2, Mail, MessageCircle, Paperclip, Plus, RefreshCw, Slack as SlackIcon, UserPlus } from "lucide-react";
+import { ArrowDownWideNarrow, ArrowRightLeft, ArrowUpRight, AtSign, Bell, BellOff, CalendarClock, CheckCheck, Clock, Columns3, FileText, Hand, Hash, Loader2, Mail, MessageCircle, Paperclip, Plus, RefreshCw, RotateCcw, Slack as SlackIcon, UserPlus } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Hint } from "@/components/ui/tooltip";
 import { Avatar, BasecampGlyph, hace } from "@/components/tareas/comun";
@@ -16,7 +16,7 @@ import type { MensajeResumen } from "@/lib/correo/types";
 import { refrescarFuentes, useFuentes, type MensajeSlack } from "@/lib/notificaciones/fuentes";
 import {
   ABRIR_TAREA,
-  MOTIVO_LABEL,
+  etiqueta,
   NIVEL_LABEL,
   pasaFiltro,
   secciones,
@@ -245,7 +245,7 @@ export function NotificacionesPill() {
             </p>
           )}
           {deAvisos && lista.map((s) => {
-            const plegable = (s.nivel === "marcas" || s.nivel === "leidas") && s.grupos.length > PLEGADA;
+            const plegable = (s.nivel === "sin-apuro" || s.nivel === "marcas" || s.nivel === "leidas") && s.grupos.length > PLEGADA;
             const abierta = abiertas.has(s.nivel);
             const filas = plegable && !abierta ? s.grupos.slice(0, PLEGADA) : s.grupos;
             return (
@@ -318,14 +318,22 @@ export function NotificacionesPill() {
 }
 
 /** El ícono chico sobre la foto: qué pasó. */
+const ICONO: Partial<Record<Grupo["tipo"], ComponentType<{ className?: string }>>> = {
+  mencion: AtSign,
+  asignacion: UserPlus,
+  te_toca: Hand,
+  comentario: MessageCircle,
+  respuesta: MessageCircle,
+  fecha: CalendarClock,
+  reabierta: RotateCcw,
+  nueva: Plus,
+  movida: ArrowRightLeft,
+  terminada: CheckCheck,
+  publicada: FileText,
+};
+
 function iconoDe(g: Grupo): ComponentType<{ className?: string }> {
-  if (g.motivo === "mencion") return AtSign;
-  if (g.motivo === "asignacion") return UserPlus;
-  const kind = g.principal.kind ?? "";
-  if (kind === "comment_created" || g.principal.presentacion_id) return MessageCircle;
-  if (/_(moved|adopted)$/.test(kind)) return ArrowRightLeft;
-  if (/_created$/.test(kind)) return Plus;
-  return g.principal.origen === "basecamp" ? BasecampGlyph : Columns3;
+  return ICONO[g.tipo] ?? (g.principal.origen === "basecamp" ? BasecampGlyph : Columns3);
 }
 
 function Fila({ g, onAbrir, onBoard }: { g: Grupo; onAbrir: () => void; onBoard?: () => void }) {
@@ -384,7 +392,7 @@ function Fila({ g, onAbrir, onBoard }: { g: Grupo; onAbrir: () => void; onBoard?
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-semibold">
             <span style={fuerte ? { color: TONO.vencida.fg } : undefined} className={cn(!fuerte && "text-muted-foreground")}>
-              {MOTIVO_LABEL[g.motivo]}
+              {etiqueta(g)}
             </span>
             {tono && (
               <span className="rounded-full px-1.5 py-px text-[10px]" style={{ color: tono.fg, background: tono.bg }}>

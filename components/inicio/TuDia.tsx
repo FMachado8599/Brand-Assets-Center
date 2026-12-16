@@ -10,7 +10,7 @@ import { TONO } from "@/lib/board/flujo";
 import { aISO, diasEntre, hoyISO, lunesDe, sumarDias } from "@/lib/inicio/fechas";
 import { colorPrincipal } from "@/lib/inicio/marcas";
 import { proximaVez, tipoFecha, tuSemana } from "@/lib/inicio/repo";
-import { MOTIVO_LABEL, type Grupo } from "@/lib/notificaciones/prioridad";
+import { etiqueta, type Grupo } from "@/lib/notificaciones/prioridad";
 import { fechaCorta, nombreDe } from "@/lib/perfil";
 import { cn } from "@/lib/utils";
 import { CAJA, Seccion, hace, primerNombre } from "./piezas";
@@ -139,7 +139,7 @@ function LoTuyo({ d }: { d: DatosInicio }) {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{g.principal.titulo ?? g.ultima.proyecto ?? "Basecamp"}</span>
                     <span className="block truncate text-xs text-muted-foreground">
-                      {MOTIVO_LABEL[g.motivo]}
+                      {etiqueta(g)}
                       {g.autores[0] ? ` · ${g.autores[0]}` : ""} · {hace(g.fecha)}
                     </span>
                   </span>

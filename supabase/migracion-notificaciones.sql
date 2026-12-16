@@ -1,16 +1,26 @@
 -- ============================================================
+-- Feature | Notificaciones (en el historial de migraciones: feature_notificaciones)
 -- Notificaciones de Basecamp (y del Board) con prioridad.
 --
 -- Basecamp avisa por webhook cada cosa que pasa en un proyecto (comentarios, cards, mensajes…).
--- Cada aviso se guarda una vez en bc_eventos, actualiza la copia de la card si es de un tablero y
--- se reparte SOLO a quien le importa, con el motivo:
+-- Cada aviso se guarda una vez en bc_eventos, actualiza la copia de la card (o del to-do) y se
+-- reparte SOLO a quien le importa, con el motivo (por qué te llega):
 --   mencion    → te nombraron (@vos)                                        (lo más importante)
---   asignacion → te asignaron la card en Basecamp, o te pasaron la tarea en el Board
---   tuya       → una tarea que tenés vos (asignada, tomada o sos el designado de esa etapa)
+--   asignacion → te asignaron la card o el to-do en Basecamp, o te pasaron la tarea en el Board
+--   tuya       → una tarea que tenés vos (asignada, tomada o sos el designado de esa etapa), o un to-do
+--                asignado a vos
 --   hilo       → una conversación en la que estás (la creaste, comentaste o te nombraron)
 --   marca      → algo de una marca tuya, en tu sector (no aparece en "Para mí": solo en "Todo")
--- A quien no le corresponde nada de eso, no le llega nada: no hay notificaciones basura.
--- La app ordena después por motivo y por lo urgente de la tarea (vencida, vence hoy o mañana).
+-- y el tipo (qué pasó), que decide la prioridad en la app (lib/notificaciones/prioridad.ts):
+--   alta   mencion · asignacion · te_toca (la card llegó a la etapa en la que sos el designado)
+--   media  comentario (en tu tarea) · respuesta (en tu conversación) · fecha (cambió la entrega) ·
+--          reabierta · nueva (una tarea nueva que es tuya); pasan a alta si la tarea vence hoy o mañana
+--   baja   movida (cambió de columna y no te toca) · terminada: se ven, pero no suman a la campanita
+--   Lo de tus marcas (motivo marca) es solo una card nueva o un mensaje/documento publicado. Un
+--   comentario, un to-do nuevo o una edición sin mención no avisan a la marca.
+-- A quien no le corresponde nada de eso, no le llega nada: no hay notificaciones basura. Lo que se
+-- borra en Basecamp (un comentario, una card) se lleva sus notificaciones.
+-- La app ordena después por tipo y por lo urgente de la tarea (vencida, vence hoy o mañana).
 --
 -- Basecamp no firma los avisos: la URL lleva una llave secreta. La app guarda acá solo su hash
 -- (bc_sync.webhook_hash) y cada aviso se valida contra él, así que la función pública de abajo no
@@ -18,6 +28,9 @@
 --
 -- Correr DESPUÉS de migracion-integraciones, -board, -equipo y -flujo.
 -- Supabase → SQL Editor → pegar todo → Run. Se puede correr más de una vez.
+-- MUEVE DATOS (sección 12, solo lo que falta): pone el tipo a las notificaciones que no lo tienen,
+-- borra las de "tu marca" que ya no corresponden (comentarios, to-dos nuevos…) y las de lo que se
+-- borró en Basecamp, y arma la copia de los to-dos con los avisos guardados.
 -- ============================================================
 
 -- 1. Lo que hace falta en las tablas de Basecamp ----------------------
@@ -62,6 +75,17 @@ create index if not exists bc_eventos_hilo_idx on public.bc_eventos (hilo_id, cr
 create index if not exists bc_eventos_recording_idx on public.bc_eventos (recording_id);
 create index if not exists bc_eventos_creado_idx on public.bc_eventos (creado desc);
 
+-- La copia de los to-dos: quién lo pidió (lo creó) y quién lo tiene. Basecamp no lo manda en cada
+-- aviso (un comentario no dice de quién es el to-do), así que se arma con los avisos de ese to-do.
+create table if not exists public.bc_todos (
+  id bigint primary key,
+  proyecto_id bigint,
+  creador_id bigint,
+  asignados bigint[] not null default '{}',
+  completado boolean not null default false,
+  actualizado timestamptz not null default now()
+);
+
 -- 4. Las notificaciones de cada uno -------------------------------------
 create table if not exists public.notificaciones (
   id bigint generated always as identity primary key,
@@ -86,6 +110,12 @@ alter table public.notificaciones add column if not exists titulo text;
 alter table public.notificaciones add column if not exists brand_id uuid references public.brands(id) on delete set null;
 alter table public.notificaciones add column if not exists presentacion_id uuid;
 alter table public.notificaciones add column if not exists enlace text;
+-- Qué pasó (ver arriba). Lo pone bc_recibir_evento; en lo que crea la app, notificaciones_tipo (sección 11).
+alter table public.notificaciones add column if not exists tipo text;
+alter table public.notificaciones drop constraint if exists notificaciones_tipo_check;
+alter table public.notificaciones add constraint notificaciones_tipo_check
+  check (tipo in ('mencion', 'asignacion', 'te_toca', 'comentario', 'respuesta', 'fecha', 'reabierta', 'nueva',
+                  'movida', 'terminada', 'publicada', 'otro'));
 create index if not exists notificaciones_persona_idx on public.notificaciones (persona_id, creada desc);
 create index if not exists notificaciones_no_leidas_idx on public.notificaciones (persona_id) where leida is null;
 
@@ -232,6 +262,7 @@ declare
   v_sacados bigint[];
   v_antes text;
   v_texto text;
+  v_accion text;
   v_n integer;
 begin
   select s.webhook_hash into v_hash from public.bc_sync s where s.id = 'basecamp';
@@ -267,12 +298,16 @@ begin
   end if;
 
   -- Lo que se ve en la notificación: el texto (con "@Nombre" en cada mención, para que se vea a quién
-  -- nombran) o, si la movieron o la terminaron, qué pasó. (Una card que cambia de columna llega como
-  -- "adopted": la columna nueva la adopta.)
+  -- nombran) o, si la movieron, la terminaron o le cambiaron la fecha, qué pasó. (Una card que cambia
+  -- de columna llega como "adopted": la columna nueva la adopta; "moved_in", si vino de otro proyecto.
+  -- El cambio de fecha no trae la fecha nueva.)
   v_texto := case
-    when v_kind ~ '_(moved|adopted)$' and nullif(btrim(v_padre ->> 'title'), '') is not null then 'Pasó a ' || btrim(v_padre ->> 'title')
+    when v_rec_tipo = 'Kanban::Card' and v_kind ~ '_(moved|adopted|moved_in)$' and nullif(btrim(v_padre ->> 'title'), '') is not null
+      then 'Pasó a ' || btrim(v_padre ->> 'title')
     when v_kind ~ '_uncompleted$' then 'La volvieron a abrir'
     when v_kind ~ '_completed$' then 'La terminaron'
+    when v_kind = 'kanban_card_due_on_changed' then 'Cambió la fecha de entrega'
+    when v_kind in ('todo_rescheduled', 'todo_scheduled') then 'Cambió la fecha'
     else public.bc_extracto(public.bc_con_nombres(v_contenido))
   end;
 
@@ -327,6 +362,22 @@ begin
     end if;
   end if;
 
+  -- La copia del to-do: quién lo pidió (el aviso trae quién lo creó) y si está hecho.
+  if v_rec_tipo = 'Todo' then
+    if v_kind ~ '_(trashed|archived|deleted)$' then
+      delete from public.bc_todos where id = v_rec_id;
+    else
+      insert into public.bc_todos (id, proyecto_id, creador_id, completado)
+      values (v_rec_id, v_proyecto, (v_rec -> 'creator' ->> 'id')::bigint, v_kind = 'todo_completed')
+      on conflict (id) do update
+        set creador_id = coalesce(excluded.creador_id, public.bc_todos.creador_id),
+            completado = case when v_kind = 'todo_completed' then true
+                              when v_kind = 'todo_uncompleted' then false
+                              else public.bc_todos.completado end,
+            actualizado = now();
+    end if;
+  end if;
+
   if v_kind ~ '_assignment_changed$' then
     select coalesce(array_agg(x::bigint), '{}') into v_agregados from jsonb_array_elements_text(coalesce(v_det -> 'added_person_ids', '[]'::jsonb)) x;
     select coalesce(array_agg(x::bigint), '{}') into v_sacados from jsonb_array_elements_text(coalesce(v_det -> 'removed_person_ids', '[]'::jsonb)) x;
@@ -334,6 +385,10 @@ begin
       update public.bc_tareas t
          set asignados = (select coalesce(array_agg(distinct a), '{}') from unnest(t.asignados || v_agregados) a where not (a = any(v_sacados)))
        where t.id = v_rec_id;
+    elsif v_rec_tipo = 'Todo' then
+      update public.bc_todos d
+         set asignados = (select coalesce(array_agg(distinct a), '{}') from unnest(d.asignados || v_agregados) a where not (a = any(v_sacados)))
+       where d.id = v_rec_id;
     end if;
   else
     v_agregados := '{}';
@@ -343,8 +398,34 @@ begin
     update public.bc_tareas set comentarios = comentarios + 1 where id = v_tarea;
   end if;
 
-  -- Lo que se borra o se archiva no avisa nada; las ediciones solo si nombran a alguien nuevo.
-  if v_kind ~ '_(trashed|archived|deleted|untrashed|unarchived|copied|inserted|publicized|subscribers_changed|title_updated|paused|resumed)$' then
+  -- Lo que se borra se lleva sus notificaciones: un comentario borrado (con su mención) no queda en
+  -- la campanita, y tampoco lo de una card o un to-do que ya no está (también lo del Board).
+  if v_kind ~ '_(trashed|deleted)$' then
+    delete from public.notificaciones n
+     using public.bc_eventos ev
+     where ev.id = n.evento_id and ev.recording_id = v_rec_id;
+    if v_rec_tipo is distinct from 'Comment' then
+      delete from public.notificaciones n where n.hilo_id = v_rec_id and n.presentacion_id is null;
+    end if;
+    return 'ok';
+  end if;
+
+  -- Qué pasó, para repartirlo. null: no avisa a nadie (archivar, copiar, mover un comentario de
+  -- proyecto, cambiar el título o los suscriptores, terminar un paso…). 'texto': solo si nombra a
+  -- alguien (un to-do o un paso nuevo, una respuesta de un check-in, una edición).
+  v_accion := case
+    when v_kind = 'comment_created' then 'comentario'
+    when v_kind ~ '_assignment_changed$' then 'asignacion'
+    when v_rec_tipo = 'Kanban::Card' and v_kind ~ '_(moved|adopted|moved_in)$' then 'movida'
+    when v_kind in ('kanban_card_completed', 'todo_completed') then 'terminada'
+    when v_kind in ('kanban_card_uncompleted', 'todo_uncompleted') then 'reabierta'
+    when v_kind in ('kanban_card_due_on_changed', 'todo_rescheduled', 'todo_scheduled') then 'fecha'
+    when v_kind = 'kanban_card_created' then 'nueva'
+    when v_kind ~ '^(message|document)_(created|active)$' then 'publicada'
+    when v_kind ~ '_created$' or v_kind ~ '_content_(changed|updated)$' then 'texto'
+    else null
+  end;
+  if v_accion is null then
     return 'ok';
   end if;
 
@@ -360,16 +441,28 @@ begin
       left join public.tarea_flujo f on f.tarea_id = t.id
      where t.id = v_tarea
   ),
-  -- La etapa de la card ahora: si la movieron en Basecamp desde la última vez, la nueva (como
-  -- flujo_reconciliar); y si cambió, ya no la tiene quien la tenía.
+  -- La etapa de la card ahora, como la dejaría flujo_reconciliar (migracion-flujo.sql): si la movieron
+  -- en Basecamp desde la última vez, la de la columna nueva (Redacción o Diseño siguen como estaban si
+  -- la columna es "En proceso"; una columna que no se reconoce no la cambia). Si cambió de etapa, ya
+  -- no la tiene quien la tenía.
   ahora as (
-    select t.*,
-           coalesce(public.flujo_etapa_bc(t.estado, t.columna, t.tablero, t.completada), t.etapa, 'entrada') as etapa_ahora,
-           case when t.bc_columna_id is distinct from t.columna_id then null else t.responsable_id end as responsable_ahora
+    select t.*, x.etapa_ahora,
+           case when x.etapa_ahora is distinct from t.etapa then null else t.responsable_id end as responsable_ahora
       from t
+      cross join lateral (select public.flujo_etapa_bc(t.estado, t.columna, t.tablero, t.completada) as nueva) n
+      cross join lateral (
+        select case
+                 when t.etapa is null then coalesce(n.nueva, 'entrada')
+                 when t.bc_columna_id is not distinct from t.columna_id and not (t.completada and t.etapa <> 'finalizada') then t.etapa
+                 when n.nueva is null then t.etapa
+                 when n.nueva = 'redaccion' and t.etapa in ('redaccion', 'diseno') then t.etapa
+                 else n.nueva
+               end as etapa_ahora
+      ) x
   ),
   -- Quién tiene la tarea: asignada en Basecamp, tomada en el Board o el designado de la marca para la
-  -- etapa (en Entrada, el del primer sector del tablero; si no tiene nadie asignado).
+  -- etapa (en Entrada, el del primer sector del tablero; si no tiene nadie asignado). En un to-do,
+  -- quien lo tiene asignado.
   duenos as (
     select e.id as persona_id
       from ahora a
@@ -387,6 +480,29 @@ begin
                case when a.tablero = 'Digital' then 'redaccion'
                     else (select s.id from public.sectores s where s.tablero = a.tablero order by s.orden limit 1) end
              end)
+    union
+    select e.id
+      from public.bc_todos td
+      join public.equipo e on e.bc_persona_id = any(td.asignados)
+     where v_hilo_tipo = 'Todo' and td.id = v_hilo
+  ),
+  -- Te toca: la card pasó a otra etapa y sos el designado de la marca para esa etapa.
+  toca as (
+    select me.persona_id
+      from ahora a
+      join public.marca_equipo me on me.brand_id = v_marca and me.principal
+     where v_accion = 'movida'
+       and a.etapa is not null and a.etapa_ahora is distinct from a.etapa
+       and me.sector_id = public.flujo_sector(a.etapa_ahora, a.tablero)
+  ),
+  -- Quién la pidió (la creó): se entera cuando se termina.
+  pidio as (
+    select e.id as persona_id
+      from public.equipo e
+     where v_accion = 'terminada'
+       and e.bc_persona_id = coalesce(
+             (select a.creador_id from ahora a),
+             (select td.creador_id from public.bc_todos td where v_hilo_tipo = 'Todo' and td.id = v_hilo))
   ),
   -- Quién está en la conversación: la creó, comentó o la nombraron antes.
   en_hilo as (
@@ -395,6 +511,8 @@ begin
      where e.bc_persona_id in (
              select a.creador_id from ahora a
              union
+             select td.creador_id from public.bc_todos td where v_hilo_tipo = 'Todo' and td.id = v_hilo
+             union
              select ev.autor_bc_id from public.bc_eventos ev
               where ev.hilo_id = v_hilo and ev.id <> v_ev_id and ev.autor_bc_id is not null
                 and (ev.kind = 'comment_created' or (ev.recording_id = v_hilo and ev.kind ~ '_created$'))
@@ -402,14 +520,19 @@ begin
     union
     select n.persona_id from public.notificaciones n where n.hilo_id = v_hilo and n.motivo = 'mencion'
   ),
-  cand(persona_id, motivo, rango) as (
+  cand(persona_id, motivo, tipo, rango) as (
     -- Te nombraron: en algo nuevo o, en una edición, si antes no estabas. Lo demás que le pasa a
     -- algo (moverlo, asignar, terminarlo) trae el mismo texto, pero no es que te nombraron de nuevo.
-    select e.id, 'mencion', 5
+    select e.id, 'mencion', 'mencion', 9
       from public.equipo e
      where e.id = any(public.bc_nombrados(v_contenido))
        and (
          v_kind ~ '_created$'
+         -- Un mensaje o un documento publicado (puede llegar como "created" y como "active"): una vez.
+         or (v_kind ~ '_active$' and v_accion = 'publicada'
+             and not exists (
+               select 1 from public.notificaciones n join public.bc_eventos ev on ev.id = n.evento_id
+                where n.persona_id = e.id and n.motivo = 'mencion' and ev.recording_id = v_rec_id))
          or (v_kind ~ '_content_(changed|updated)$' and (
                -- Una card: contra el brief de antes.
                (v_rec_tipo = 'Kanban::Card' and v_antes is not null and not (e.id = any(public.bc_nombrados(v_antes))))
@@ -421,31 +544,39 @@ begin
                       where n.persona_id = e.id and n.motivo = 'mencion' and ev.recording_id = v_rec_id))))
        )
     union all
-    -- Te asignaron.
-    select e.id, 'asignacion', 4 from public.equipo e where e.bc_persona_id = any(v_agregados)
+    -- Te asignaron (una card, un to-do o un paso).
+    select e.id, 'asignacion', 'asignacion', 8 from public.equipo e where e.bc_persona_id = any(v_agregados)
     union all
-    -- Algo en una tarea tuya: un comentario, se movió de columna o se terminó (no cada edición del brief).
-    select d.persona_id, 'tuya', 3
+    select tc.persona_id, 'tuya', 'te_toca', 7 from toca tc
+    union all
+    -- Algo en lo tuyo: un comentario, cambió la fecha, la reabrieron, es nueva, se movió o se terminó
+    -- (no cada edición del brief). Lo último no es prioritario.
+    select d.persona_id, 'tuya', v_accion,
+           case v_accion when 'comentario' then 6 when 'fecha' then 5 when 'reabierta' then 5 when 'nueva' then 4 else 2 end
       from duenos d
-     where v_kind = 'comment_created' or v_kind ~ '(_moved|_adopted|_completed|_uncompleted|^kanban_card_created)$'
+     where v_accion in ('comentario', 'fecha', 'reabierta', 'nueva', 'movida', 'terminada')
+    union all
+    select p.persona_id, 'tuya', 'terminada', 2 from pidio p
     union all
     -- Un comentario en una conversación tuya.
-    select h.persona_id, 'hilo', 2 from en_hilo h where v_kind = 'comment_created'
+    select h.persona_id, 'hilo', 'respuesta', 4 from en_hilo h where v_accion = 'comentario'
     union all
-    -- Algo nuevo en una marca tuya: si es de un tablero, solo a los de ese sector (y a Cuentas, que
-    -- sigue todos); si no (mensajes, to-dos), a todos los designados de la marca.
-    select me.persona_id, 'marca', 1
+    -- En una marca tuya, solo lo nuevo: una card (a los de ese sector y a Cuentas, que sigue todas) o
+    -- un mensaje o documento publicado (a todos los designados, una vez).
+    select me.persona_id, 'marca', v_accion, 1
       from public.marca_equipo me
      where me.brand_id = v_marca
-       and v_kind ~ '_created$' and v_kind <> 'kanban_step_created'
        and (
-         v_tarea is null
-         or me.sector_id = 'cuentas'
-         or me.sector_id in (select s.id from public.sectores s join ahora a on s.tablero = a.tablero)
+         (v_accion = 'nueva'
+          and (me.sector_id = 'cuentas' or me.sector_id in (select s.id from public.sectores s join ahora a on s.tablero = a.tablero)))
+         or (v_accion = 'publicada'
+             and not exists (
+               select 1 from public.notificaciones n
+                where n.persona_id = me.persona_id and n.hilo_id = v_hilo and n.tipo = 'publicada'))
        )
   )
-  insert into public.notificaciones (persona_id, evento_id, origen, motivo, hilo_id, tarea_id, proyecto_id, creada)
-  select distinct on (c.persona_id) c.persona_id, v_ev_id, 'basecamp', c.motivo, v_hilo, v_tarea, v_proyecto, v_creado
+  insert into public.notificaciones (persona_id, evento_id, origen, motivo, tipo, hilo_id, tarea_id, proyecto_id, creada)
+  select distinct on (c.persona_id) c.persona_id, v_ev_id, 'basecamp', c.motivo, c.tipo, v_hilo, v_tarea, v_proyecto, v_creado
     from cand c
     join public.equipo e on e.id = c.persona_id
    where c.persona_id is not null
@@ -515,7 +646,7 @@ select n.id, n.origen, n.motivo, n.hilo_id, n.tarea_id, n.proyecto_id, n.creada,
        b.id as brand_id, b.name as brand_name, b.color as brand_color, b.logo_url as brand_logo_url,
        b.logo_bg as brand_logo_bg, b.logo_from as brand_logo_from,
        f.vence, f.vigencia, f.completada, f.etapa, f.estado, f.columna, f.tablero, f.pausada, f.entrega,
-       n.presentacion_id, n.enlace
+       n.presentacion_id, n.enlace, n.tipo
   from public.notificaciones n
   left join public.bc_eventos ev on ev.id = n.evento_id
   left join public.board_flujo f on f.id = n.tarea_id
@@ -539,6 +670,11 @@ create policy "solo admins" on public.bc_webhooks for all to authenticated
 -- Los eventos se escriben solo con bc_recibir_evento; el estudio los puede leer.
 drop policy if exists "el estudio lee" on public.bc_eventos;
 create policy "el estudio lee" on public.bc_eventos for select to authenticated using ((select public.has_access()));
+
+-- Los to-dos, igual: los escribe bc_recibir_evento, el estudio los lee.
+alter table public.bc_todos enable row level security;
+drop policy if exists "el estudio lee" on public.bc_todos;
+create policy "el estudio lee" on public.bc_todos for select to authenticated using ((select public.has_access()));
 
 -- Cada uno ve y marca como leídas las suyas (las crean solo las funciones de arriba).
 drop policy if exists "cada uno las suyas" on public.notificaciones;
@@ -628,3 +764,125 @@ revoke execute on function public.notificaciones_silenciar() from public, anon;
 drop trigger if exists notificaciones_silenciar on public.notificaciones;
 create trigger notificaciones_silenciar before insert on public.notificaciones
   for each row execute function public.notificaciones_silenciar();
+
+-- 11. El tipo de lo que crea la app --------------------------------------------------
+-- bc_recibir_evento pone el tipo de lo que llega de Basecamp. Lo que crea la app (el Board, las
+-- presentaciones, el saludo de Inicio) trae solo el motivo: el tipo sale de acá. También sirve para
+-- ponerle el tipo a lo que ya estaba (sección 12).
+create or replace function public.notificacion_tipo(p_motivo text, p_origen text, p_kind text, p_presentacion uuid)
+returns text language sql immutable set search_path = '' as $$
+  select case
+    when p_motivo in ('mencion', 'asignacion') then p_motivo
+    -- Un comentario en una presentación.
+    when p_presentacion is not null then case when p_motivo = 'hilo' then 'respuesta' else 'comentario' end
+    -- La app avisa "tuya" cuando una tarea llega a tu etapa (la presentación avanzó): te toca.
+    when p_origen = 'app' then case when p_motivo = 'tuya' then 'te_toca' else 'otro' end
+    when p_kind = 'comment_created' then case when p_motivo = 'hilo' then 'respuesta' else 'comentario' end
+    when p_kind ~ '_(moved|adopted|moved_in)$' then 'movida'
+    when p_kind ~ '_uncompleted$' then 'reabierta'
+    when p_kind ~ '_completed$' then 'terminada'
+    when p_kind in ('kanban_card_due_on_changed', 'todo_rescheduled', 'todo_scheduled') then 'fecha'
+    when p_kind = 'kanban_card_created' then 'nueva'
+    when p_kind ~ '^(message|document)_(created|active)$' then 'publicada'
+    else 'otro'
+  end;
+$$;
+
+create or replace function public.notificaciones_tipo()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.tipo is null then
+    new.tipo := public.notificacion_tipo(new.motivo, new.origen,
+                  (select ev.kind from public.bc_eventos ev where ev.id = new.evento_id), new.presentacion_id);
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function public.notificaciones_tipo() from public, anon;
+
+drop trigger if exists notificaciones_tipo on public.notificaciones;
+create trigger notificaciones_tipo before insert on public.notificaciones
+  for each row execute function public.notificaciones_tipo();
+
+-- 12. Puesta al día de lo que ya estaba (MUEVE DATOS) ----------------------------------
+-- Se puede repetir: cada paso toca solo lo que falta.
+
+-- a) El tipo de las notificaciones que no lo tienen (las viejas). Lo que se movía de columna pasa a
+--    "movida" (sin apuro): de lo viejo no se puede saber a quién le tocaba.
+update public.notificaciones n
+   set tipo = public.notificacion_tipo(n.motivo, n.origen, ev.kind, n.presentacion_id)
+  from public.bc_eventos ev
+ where n.tipo is null and ev.id = n.evento_id;
+update public.notificaciones n
+   set tipo = public.notificacion_tipo(n.motivo, n.origen, null, n.presentacion_id)
+ where n.tipo is null;
+alter table public.notificaciones alter column tipo set not null;
+
+-- b) Lo de "tu marca" que ya no se avisa: comentarios, to-dos nuevos, respuestas de check-ins…
+--    (solo quedan las cards nuevas y lo publicado). Las de las presentaciones no se tocan.
+delete from public.notificaciones n
+ using public.bc_eventos ev
+ where ev.id = n.evento_id and n.motivo = 'marca'
+   and ev.kind <> 'kanban_card_created' and ev.kind !~ '^(message|document)_(created|active)$';
+
+-- c) Lo que se borró en Basecamp (y no se recuperó): el comentario con sus menciones, y todo lo de
+--    una card o un to-do que ya no está.
+delete from public.notificaciones n
+ using public.bc_eventos ev
+ where ev.id = n.evento_id
+   and exists (
+     select 1 from public.bc_eventos b
+      where b.recording_id = ev.recording_id and b.kind ~ '_(trashed|deleted)$'
+        and not exists (select 1 from public.bc_eventos u where u.recording_id = b.recording_id and u.kind ~ '_untrashed$' and u.creado > b.creado));
+delete from public.notificaciones n
+ where n.presentacion_id is null and n.hilo_id is not null
+   and exists (
+     select 1 from public.bc_eventos b
+      where b.recording_id = n.hilo_id and b.recording_tipo is distinct from 'Comment' and b.kind ~ '_(trashed|deleted)$'
+        and not exists (select 1 from public.bc_eventos u where u.recording_id = b.recording_id and u.kind ~ '_untrashed$' and u.creado > b.creado));
+
+-- d) La copia de los to-dos que ya pasaron por acá, con los avisos guardados (los últimos 90 días):
+--    quién lo creó y quién lo tiene. Lo asignado antes no se sabe hasta que se vuelva a asignar. No
+--    pisa lo que ya está (lo que llega de Basecamp ya lo mantiene al día).
+insert into public.bc_todos (id, proyecto_id, creador_id, completado)
+select ev.recording_id,
+       max(ev.proyecto_id),
+       (array_agg(ev.autor_bc_id order by ev.creado) filter (where ev.kind = 'todo_created'))[1],
+       coalesce((array_agg(ev.kind = 'todo_completed' order by ev.creado desc)
+                   filter (where ev.kind in ('todo_completed', 'todo_uncompleted')))[1], false)
+  from public.bc_eventos ev
+ where ev.recording_tipo = 'Todo'
+   and not exists (select 1 from public.bc_eventos d where d.recording_id = ev.recording_id and d.kind ~ '_(trashed|archived|deleted)$')
+ group by ev.recording_id
+on conflict (id) do nothing;
+
+do $$
+declare
+  r record;
+  v_todo bigint;
+  v_asignados bigint[] := '{}';
+begin
+  for r in
+    select ev.recording_id, ev.detalles
+      from public.bc_eventos ev
+     where ev.kind = 'todo_assignment_changed'
+       and exists (select 1 from public.bc_todos d where d.id = ev.recording_id and d.asignados = '{}')
+     order by ev.recording_id, ev.creado, ev.id
+  loop
+    if v_todo is distinct from r.recording_id then
+      if v_todo is not null then
+        update public.bc_todos set asignados = v_asignados where id = v_todo and asignados = '{}';
+      end if;
+      v_todo := r.recording_id;
+      v_asignados := '{}';
+    end if;
+    v_asignados := array(
+      select distinct a
+        from unnest(v_asignados || array(select x::bigint from jsonb_array_elements_text(coalesce(r.detalles -> 'added_person_ids', '[]'::jsonb)) x)) a
+       where not (a = any(array(select x::bigint from jsonb_array_elements_text(coalesce(r.detalles -> 'removed_person_ids', '[]'::jsonb)) x))));
+  end loop;
+  if v_todo is not null then
+    update public.bc_todos set asignados = v_asignados where id = v_todo and asignados = '{}';
+  end if;
+end;
+$$;

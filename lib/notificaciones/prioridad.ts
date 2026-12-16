@@ -4,20 +4,58 @@ import { tonoDe, type Etapa, type Tono } from "@/lib/board/flujo";
  * Cómo se ordenan las notificaciones: lo que es para vos y urgente, siempre arriba. Veinte
  * comentarios de algo que no es tuyo nunca tapan una mención o una tarea tuya que vence hoy.
  *
+ * Cada notificación trae el motivo (por qué te llega: te nombraron, es tuya, es de tu marca…) y el
+ * tipo (qué pasó: un comentario, se movió, cambió la fecha…). La prioridad sale del tipo (TIPOS).
+ *
  * 1. Se agrupan por conversación (una card, un mensaje…): "5 comentarios nuevos" es una fila.
- * 2. Cada grupo va a un nivel, según su motivo más fuerte sin leer y lo urgente de la tarea:
- *      ahora  → te nombraron, te asignaron, o hay novedades en algo tuyo que está vencido o vence hoy/mañana
- *      tuyas  → novedades en tus tareas y conversaciones
- *      marcas → algo de tus marcas que no es tuyo (solo en "Todo")
- *      leidas → lo ya visto
- * 3. Dentro de cada nivel, un puntaje: el motivo (mención 5, asignación 4, tu tarea 3, tu conversación 2,
- *    tu marca 1) más lo urgente de la tarea (vencida +4, vence hoy o mañana +2; una fecha vieja de
- *    Basecamp o algo que espera al cliente no suma). Así lo vencido va
- *    primero, después las menciones y lo que vence pronto, después las asignaciones; a igual puntaje,
- *    lo más nuevo arriba.
+ * 2. Cada grupo va a un nivel, según su notificación más fuerte sin leer y lo urgente de la tarea:
+ *      ahora     → prioridad alta (te nombraron, te asignaron, te toca) o media en algo vencido o que
+ *                  vence hoy/mañana
+ *      tuyas     → prioridad media: comentarios en lo tuyo, respuestas, cambió la fecha, la reabrieron
+ *      sin-apuro → prioridad baja: se movió de columna, se terminó. Se ve en "Para mí", pero no suma
+ *                  al número de la campanita
+ *      marcas    → algo de tus marcas que no es tuyo (solo en "Todo")
+ *      leidas    → lo ya visto
+ * 3. Dentro de cada nivel, un puntaje: el del tipo (mención 5, asignación y te toca 4, lo tuyo 3, tu
+ *    conversación 2, sin apuro 1, tu marca 0,5) más lo urgente de la tarea si no es sin apuro (vencida +4,
+ *    vence hoy o mañana +2; una fecha vieja de Basecamp o algo que espera al cliente no suma). Así lo
+ *    vencido va primero, después las menciones y lo que vence pronto, después las asignaciones; a
+ *    igual puntaje, lo más nuevo arriba.
  */
 
 export type Motivo = "mencion" | "asignacion" | "tuya" | "hilo" | "marca";
+
+/** Qué pasó. Lo pone la base (bc_recibir_evento y notificacion_tipo, supabase/migracion-notificaciones.sql). */
+export type Tipo =
+  | "mencion"
+  | "asignacion"
+  | "te_toca"
+  | "comentario"
+  | "respuesta"
+  | "fecha"
+  | "reabierta"
+  | "nueva"
+  | "movida"
+  | "terminada"
+  | "publicada"
+  | "otro";
+
+export type Prioridad = "alta" | "media" | "baja";
+
+export const TIPOS: Record<Tipo, { label: string; prioridad: Prioridad; rango: number }> = {
+  mencion: { label: "Te nombraron", prioridad: "alta", rango: 5 },
+  asignacion: { label: "Te la asignaron", prioridad: "alta", rango: 4 },
+  te_toca: { label: "Te toca", prioridad: "alta", rango: 4 },
+  comentario: { label: "Tu tarea", prioridad: "media", rango: 3 },
+  fecha: { label: "Cambió la fecha", prioridad: "media", rango: 3 },
+  reabierta: { label: "La reabrieron", prioridad: "media", rango: 3 },
+  nueva: { label: "Tarea nueva", prioridad: "media", rango: 3 },
+  otro: { label: "Tu tarea", prioridad: "media", rango: 3 },
+  respuesta: { label: "Tu conversación", prioridad: "media", rango: 2 },
+  movida: { label: "Se movió", prioridad: "baja", rango: 1 },
+  terminada: { label: "Se terminó", prioridad: "baja", rango: 1 },
+  publicada: { label: "Publicaron", prioridad: "baja", rango: 1 },
+};
 
 /** El evento con el que la campanita le pide al Board que abra una tarea (si ya se está en /board). */
 export const ABRIR_TAREA = "board:abrir-tarea";
@@ -27,6 +65,8 @@ export type Notificacion = {
   id: number;
   origen: "basecamp" | "app";
   motivo: Motivo;
+  /** null si la base todavía no tiene la columna (falta correr la migración): sale del motivo. */
+  tipo?: Tipo | null;
   hilo_id: number | null;
   tarea_id: number | null;
   proyecto_id: number | null;
@@ -61,21 +101,22 @@ export type Notificacion = {
   pausada: boolean | null;
 };
 
-export type Nivel = "ahora" | "tuyas" | "marcas" | "leidas";
+export type Nivel = "ahora" | "tuyas" | "sin-apuro" | "marcas" | "leidas";
 export type Filtro = "para-mi" | "menciones" | "todo";
 export type Orden = "prioridad" | "recientes";
 
 export type Grupo = {
   clave: string;
   nivel: Nivel;
-  /** El motivo más fuerte (entre las sin leer; si están todas leídas, entre todas). */
+  /** El motivo y el tipo de la notificación más fuerte (entre las sin leer; si están todas leídas, entre todas). */
   motivo: Motivo;
+  tipo: Tipo;
   /** Qué tan urgente es la tarea (null si no es una card del Board). */
   tono: Tono | null;
   urgente: boolean;
   /** La más nueva del grupo (de ahí sale la fecha). */
   ultima: Notificacion;
-  /** La que se muestra y se abre: la más nueva con el motivo más fuerte (ej: la mención, no la respuesta de después). */
+  /** La que se muestra y se abre: la más nueva de las más fuertes (ej: la mención, no la respuesta de después). */
   principal: Notificacion;
   noLeidas: number;
   /** Ids para marcar como leídas. */
@@ -87,27 +128,46 @@ export type Grupo = {
   fecha: string;
 };
 
-export const RANGO: Record<Motivo, number> = { mencion: 5, asignacion: 4, tuya: 3, hilo: 2, marca: 1 };
-
-export const MOTIVO_LABEL: Record<Motivo, string> = {
-  mencion: "Te nombraron",
-  asignacion: "Te la asignaron",
-  tuya: "Tu tarea",
-  hilo: "Tu conversación",
-  marca: "Tu marca",
-};
-
 export const NIVEL_LABEL: Record<Nivel, string> = {
   ahora: "Para vos, ahora",
   tuyas: "Tus tareas y conversaciones",
+  "sin-apuro": "Sin apuro",
   marcas: "En tus marcas",
   leidas: "Anteriores",
 };
 
+/**
+ * El tipo de una notificación. Si la base todavía no lo trae (falta correr la migración), sale del
+ * motivo y de lo que pasó en Basecamp, igual que en notificacion_tipo.
+ */
+export function tipoDe(n: Pick<Notificacion, "tipo" | "motivo" | "origen" | "kind" | "presentacion_id">): Tipo {
+  if (n.tipo && n.tipo in TIPOS) return n.tipo;
+  if (n.motivo === "mencion" || n.motivo === "asignacion") return n.motivo;
+  if (n.presentacion_id) return n.motivo === "hilo" ? "respuesta" : "comentario";
+  if (n.origen === "app") return n.motivo === "tuya" ? "te_toca" : "otro";
+  const kind = n.kind ?? "";
+  if (kind === "comment_created") return n.motivo === "hilo" ? "respuesta" : "comentario";
+  if (/_(moved|adopted|moved_in)$/.test(kind)) return "movida";
+  if (/_uncompleted$/.test(kind)) return "reabierta";
+  if (/_completed$/.test(kind)) return "terminada";
+  if (kind === "kanban_card_due_on_changed" || kind === "todo_rescheduled" || kind === "todo_scheduled") return "fecha";
+  if (kind === "kanban_card_created") return "nueva";
+  if (/^(message|document)_(created|active)$/.test(kind)) return "publicada";
+  return "otro";
+}
+
+/** Lo que dice arriba de cada fila: qué pasó, o "Tu marca" si es de una marca tuya y no es tuyo. */
+export const etiqueta = (g: Pick<Grupo, "motivo" | "tipo">) => (g.motivo === "marca" ? "Tu marca" : TIPOS[g.tipo].label);
+
+/** Qué tan fuerte es una notificación. Lo de tu marca que no es tuyo, lo mínimo: en la misma tarea, lo tuyo gana. */
+const MARCA = 0.5;
+const rango = (n: Notificacion) => (n.motivo === "marca" ? MARCA : TIPOS[tipoDe(n)].rango);
+
 const URGENCIA: Partial<Record<Tono, number>> = { vencida: 4, pronto: 2 };
 
 /** El puntaje de un grupo para ordenar por prioridad (ver arriba). */
-export const puntaje = (g: Pick<Grupo, "motivo" | "tono">) => RANGO[g.motivo] + (URGENCIA[g.tono ?? "nueva"] ?? 0);
+export const puntaje = (g: Pick<Grupo, "motivo" | "tipo" | "tono">) =>
+  (g.motivo === "marca" ? MARCA : TIPOS[g.tipo].rango) + (TIPOS[g.tipo].prioridad === "baja" ? 0 : (URGENCIA[g.tono ?? "nueva"] ?? 0));
 
 /** Qué tan urgente es la tarea de la notificación. null si no es una card (un mensaje, un to-do…). */
 export function tonoDeNotificacion(n: Notificacion, hoy = new Date()): Tono | null {
@@ -128,12 +188,15 @@ export function tonoDeNotificacion(n: Notificacion, hoy = new Date()): Tono | nu
   );
 }
 
-const fuerte = (lista: Notificacion[]) => lista.reduce<Motivo>((m, n) => (RANGO[n.motivo] > RANGO[m] ? n.motivo : m), lista[0].motivo);
+/** La más fuerte de la lista; a igual fuerza, la primera (la lista va de la más nueva a la más vieja). */
+const fuerte = (lista: Notificacion[]) => lista.reduce((m, n) => (rango(n) > rango(m) ? n : m), lista[0]);
 
-function nivelDe(motivo: Motivo, noLeidas: number, urgente: boolean): Nivel {
+function nivelDe(motivo: Motivo, tipo: Tipo, noLeidas: number, urgente: boolean): Nivel {
   if (!noLeidas) return "leidas";
-  if (motivo === "mencion" || motivo === "asignacion") return "ahora";
   if (motivo === "marca") return "marcas";
+  const prioridad = TIPOS[tipo].prioridad;
+  if (prioridad === "alta") return "ahora";
+  if (prioridad === "baja") return "sin-apuro";
   return urgente ? "ahora" : "tuyas";
 }
 
@@ -152,16 +215,18 @@ export function agrupar(lista: Notificacion[], hoy = new Date()): Grupo[] {
   return [...porClave].map(([clave, items]) => {
     const orden = [...items].sort((a, b) => b.creada.localeCompare(a.creada));
     const sinLeer = orden.filter((n) => !n.leida);
-    const motivo = fuerte(sinLeer.length ? sinLeer : orden);
     const ultima = orden[0];
-    const principal = (sinLeer.length ? sinLeer : orden).find((n) => n.motivo === motivo) ?? ultima;
+    const principal = fuerte(sinLeer.length ? sinLeer : orden);
+    const motivo = principal.motivo;
+    const tipo = tipoDe(principal);
     // La urgencia es de la tarea: cualquiera del grupo que la traiga (las del Board y las de Basecamp son la misma card).
     const tono = tonoDeNotificacion(orden.find((n) => n.tarea_id != null) ?? ultima, hoy);
     const urgente = tono != null && (URGENCIA[tono] ?? 0) > 0;
     return {
       clave,
-      nivel: nivelDe(motivo, sinLeer.length, urgente),
+      nivel: nivelDe(motivo, tipo, sinLeer.length, urgente),
       motivo,
+      tipo,
       tono,
       urgente,
       ultima,
@@ -176,7 +241,7 @@ export function agrupar(lista: Notificacion[], hoy = new Date()): Grupo[] {
   });
 }
 
-const NIVELES: Nivel[] = ["ahora", "tuyas", "marcas", "leidas"];
+const NIVELES: Nivel[] = ["ahora", "tuyas", "sin-apuro", "marcas", "leidas"];
 
 /** Lo que entra en cada filtro. "Para mí" deja afuera lo de tus marcas que no es tuyo. */
 export function pasaFiltro(g: Grupo, filtro: Filtro) {
@@ -212,7 +277,7 @@ export function secciones(grupos: Grupo[], filtro: Filtro, orden: Orden): { nive
   );
 }
 
-/** El número de la campanita: lo sin leer que es para vos (lo de tus marcas no suma). */
+/** El número de la campanita: lo sin leer que es para vos (lo sin apuro y lo de tus marcas no suman). */
 export function contador(grupos: Grupo[]) {
   const paraVos = grupos.filter((g) => g.nivel === "ahora" || g.nivel === "tuyas");
   return { total: paraVos.length, urgentes: paraVos.filter((g) => g.nivel === "ahora").length };

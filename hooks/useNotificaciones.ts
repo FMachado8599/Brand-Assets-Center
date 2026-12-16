@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { toast } from "@/components/ui/toaster";
 import { hasSupabase, supabase } from "@/lib/supabase";
-import { agrupar, contador, MOTIVO_LABEL, type Grupo, type Notificacion } from "@/lib/notificaciones/prioridad";
+import { agrupar, contador, etiqueta, type Grupo, type Notificacion } from "@/lib/notificaciones/prioridad";
 
 /** Cuántos días para atrás se muestran (la base las guarda 45). */
 const DIAS = 21;
@@ -77,7 +77,7 @@ function avisarUrgentes(lista: Notificacion[], yaHabiaCargado: boolean) {
     const nuevas = g.idsNoLeidas.filter((id) => !avisadas.has(id));
     nuevas.forEach((id) => avisadas.add(id));
     if (yaHabiaCargado && nuevas.length) {
-      toast(`${MOTIVO_LABEL[g.motivo]}: ${g.ultima.titulo ?? g.ultima.proyecto ?? "Basecamp"}`);
+      toast(`${etiqueta(g)}: ${g.ultima.titulo ?? g.ultima.proyecto ?? "Basecamp"}`);
     }
   }
 }
