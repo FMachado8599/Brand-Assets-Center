@@ -1,27 +1,11 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Check, Copy } from "lucide-react";
-import { codigoQR } from "@/lib/qr";
+import { CodigoQR } from "@/components/ui/codigo-qr";
 import { anotarUso } from "@/lib/uso/registrar";
 import { cn } from "@/lib/utils";
 import { apagado, relieve, resplandor, vidrio } from "./estilo";
-
-/** Dibuja el código QR como un solo path (un cuadradito por módulo oscuro). */
-function QR({ texto, className }: { texto: string; className?: string }) {
-  const m = useMemo(() => codigoQR(texto), [texto]);
-  if (!m) return <p className={cn("text-xs", apagado)}>El link es demasiado largo para un QR.</p>;
-  const margen = 3;
-  const lado = m.length + margen * 2;
-  let d = "";
-  m.forEach((fila, y) => fila.forEach((oscuro, x) => oscuro && (d += `M${x + margen} ${y + margen}h1v1h-1z`)));
-  return (
-    // Módulos oscuros sobre blanco: es lo que mejor leen las cámaras.
-    <svg viewBox={`0 0 ${lado} ${lado}`} className={cn("rounded-2xl bg-white", className)} shapeRendering="crispEdges" role="img" aria-label="Código QR para unirse al Jam">
-      <path d={d} fill="#121212" />
-    </svg>
-  );
-}
 
 /**
  * Tarjeta aparte con el QR del Jam, para unirse desde el celular, y el link para copiar.
@@ -68,14 +52,15 @@ export function JamQr({
             // En compu, el cuadrado más grande que entre en el lugar libre (lo más chico entre el ancho y
             // el alto que quedan: cqw/cqh). En el celular no hay alto fijo y va con el ancho de la tarjeta.
             <div className="grid place-items-center lg:min-h-0 lg:flex-1 lg:[container-type:size]">
-              <QR
+              <CodigoQR
+                label="Código QR para unirse al Jam"
                 texto={link}
                 className="aspect-square w-full rounded-3xl shadow-[0_0_40px_-8px_rgba(30,215,96,0.55)] lg:h-[min(100cqw,100cqh)] lg:w-[min(100cqw,100cqh)]"
               />
             </div>
           ) : (
             <div className="rounded-3xl bg-white p-2 shadow-[0_0_40px_-8px_rgba(30,215,96,0.55)]">
-              <QR texto={link} className="block aspect-square w-full" />
+              <CodigoQR texto={link} label="Código QR para unirse al Jam" className="block aspect-square w-full" />
             </div>
           )}
           <div className="mt-3 flex shrink-0 items-center gap-2">
