@@ -1,7 +1,7 @@
 "use client";
 
 import { inkOn, initials } from "@/lib/clients/color";
-import type { Brand, LogoBg } from "@/lib/types";
+import type { Brand, LogoBg, LogoMargin } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** El fondo detrás del logo, según lo que se eligió en la ficha. */
@@ -14,14 +14,17 @@ export function logoBackground(brand: Pick<Brand, "color" | "logo_bg" | "logo_bg
   return "#ffffff";
 }
 
+/** El margen en px (sobre un cuadro de 256) como padding en %, para que escale con el cuadro. */
+export const marginPadding = (margin: LogoMargin | null | undefined) => (margin ? `${(margin / 256) * 100}%` : undefined);
+
 /** Un logo SVG se puede pintar de otro color: se usa como máscara sobre un color liso. */
 export const isSvgUrl = (url: string | null | undefined) => !!url && /\.svg($|\?)/i.test(url);
 
 /** El logo pintado de `tint` (un SVG, que no es foto de perfil), ocupando todo el recuadro. */
-export function TintedLogo({ url, tint, className }: { url: string; tint: string; className?: string }) {
+export function TintedLogo({ url, tint, className, padding }: { url: string; tint: string; className?: string; padding?: string }) {
   const mask = `url("${url}") center / contain no-repeat`;
   return (
-    <span aria-hidden className={cn("block h-full w-full", className)}>
+    <span aria-hidden className={cn("block h-full w-full", className)} style={{ padding }}>
       <span className="block h-full w-full" style={{ background: tint, mask, WebkitMask: mask }} />
     </span>
   );
@@ -41,7 +44,7 @@ export function ClientMark({
   pad = "p-[14%]",
   photoPad,
 }: {
-  brand: Pick<Brand, "name" | "color" | "logo_url" | "logo_bg" | "logo_from"> & Pick<Partial<Brand>, "logo_bg_color" | "logo_tint">;
+  brand: Pick<Brand, "name" | "color" | "logo_url" | "logo_bg" | "logo_from"> & Pick<Partial<Brand>, "logo_bg_color" | "logo_tint" | "logo_margin">;
   className?: string;
   /** Aire alrededor del logo. */
   pad?: string;
@@ -50,6 +53,7 @@ export function ClientMark({
 }) {
   if (brand.logo_url) {
     const photo = !!brand.logo_from;
+    const margin = photo ? undefined : marginPadding(brand.logo_margin);
     return (
       <span
         className={cn(
@@ -62,14 +66,15 @@ export function ClientMark({
         style={{ background: logoBackground(brand) }}
       >
         {!photo && brand.logo_tint && isSvgUrl(brand.logo_url) ? (
-          <TintedLogo url={brand.logo_url} tint={brand.logo_tint} className={pad} />
+          <TintedLogo url={brand.logo_url} tint={brand.logo_tint} className={margin ? undefined : pad} padding={margin} />
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={brand.logo_url}
             alt=""
             draggable={false}
-            className={photo ? "h-full w-full object-cover" : cn("h-full w-full object-contain", pad)}
+            className={photo ? "h-full w-full object-cover" : cn("h-full w-full object-contain", !margin && pad)}
+            style={!photo && margin ? { padding: margin } : undefined}
           />
         )}
       </span>

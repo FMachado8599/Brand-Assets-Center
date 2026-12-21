@@ -138,6 +138,7 @@ export function HeaderLogo({
           photo={!!brand.logo_from}
           background={logoBackground(brand)}
           tint={isSvgUrl(brand.logo_url) ? brand.logo_tint : null}
+          margin={brand.logo_margin}
           onFile={(file) => upload(file)}
           busy={busy}
           pickOnClick={false}
@@ -326,6 +327,29 @@ export function HeaderLogo({
               colors={colorChoices(brand)}
               onChange={(hex) => save({ logo_bg_color: hex }, hex ? "Fondo cambiado" : "Fondo: el de siempre")}
             />
+            <div className="flex items-center gap-2">
+              <span className="w-10 shrink-0 text-xs font-medium text-muted-foreground">Margen</span>
+              <div role="radiogroup" aria-label="Margen del logo" className="flex items-center gap-1 rounded-full bg-secondary/70 p-1">
+                {([0, 8, 16, 32] as const).map((m) => {
+                  const on = (brand.logo_margin ?? 0) === m;
+                  return (
+                    <button
+                      key={m}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => !on && save({ logo_margin: m || null }, m ? `Margen de ${m} px` : "Sin margen")}
+                      className={cn(
+                        "h-6 min-w-[2.5rem] rounded-full px-2 text-xs font-medium transition-colors",
+                        on ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      {m ? `${m} px` : "Sin"}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
             {isSvgUrl(brand.logo_url) ? (
               <ColorRow
                 label="Logo"

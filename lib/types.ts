@@ -2,6 +2,7 @@ import type { BrandSocial } from "@/lib/clients/socials";
 
 /** Fondo del logo: papel, negro o el color del cliente. */
 export type LogoBg = "light" | "dark" | "brand";
+export type LogoMargin = 0 | 8 | 16 | 32;
 
 /** Un color de la paleta de un cliente. */
 export type BrandColor = { hex: string; name: string };
@@ -72,6 +73,8 @@ export type Brand = {
   logo_bg_color?: string | null;
   /** El color con el que se pinta el logo, si es un SVG (#RRGGBB). */
   logo_tint?: string | null;
+  /** Aire alrededor del logo, en px sobre un cuadro de 256 (migracion-logo-margen.sql). */
+  logo_margin?: LogoMargin | null;
   palette?: BrandColor[];
   /** Familias tipográficas ("Montserrat"): pueden estar subidas o no. */
   font_families?: string[];
