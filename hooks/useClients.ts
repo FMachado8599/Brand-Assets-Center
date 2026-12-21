@@ -58,6 +58,8 @@ function tidy(brand: Brand): Brand {
     notes: brand.notes ?? "",
     socials: cleanSocials(brand.socials),
     logo_from: brand.logo_from ?? null,
+    logo_bg_color: brand.logo_bg_color ?? null,
+    logo_tint: brand.logo_tint ?? null,
     voz_marca: brand.voz_marca ?? {},
     logos: cleanLogos(brand.logos, logoGroups),
     logo_groups: logoGroups,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Check, Download, Pencil, Upload, X } from "lucide-react";
+import { Check, Download, Pencil, RotateCcw, Upload, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "@/components/ui/toaster";
 import { Hint } from "@/components/ui/tooltip";
@@ -13,7 +13,7 @@ import { brandsRepo, clientErrorMessage, type BrandPatch } from "@/lib/repos/bra
 import { anotarUso } from "@/lib/uso/registrar";
 import type { Brand, BrandLogo, LogoBg } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { logoBackground } from "../ClientMark";
+import { isSvgUrl, logoBackground } from "../ClientMark";
 import { LogoDrop } from "../LogoDrop";
 import { fetchProfilePhoto, PhotoOption } from "./Socials";
 
@@ -137,6 +137,7 @@ export function HeaderLogo({
           preview={brand.logo_url ?? null}
           photo={!!brand.logo_from}
           background={logoBackground(brand)}
+          tint={isSvgUrl(brand.logo_url) ? brand.logo_tint : null}
           onFile={(file) => upload(file)}
           busy={busy}
           pickOnClick={false}
@@ -209,7 +210,7 @@ export function HeaderLogo({
         />
       </div>
 
-      <PopoverContent align="start" className="w-[22rem] p-4">
+      <PopoverContent align="start" side="bottom" className="w-[22rem] p-4">
         <p className="eyebrow mb-2">Sus logos</p>
         {logos.length || loose ? (
           <ul className="grid grid-cols-4 gap-2">
@@ -290,12 +291,12 @@ export function HeaderLogo({
                   <button
                     type="button"
                     role="radio"
-                    aria-checked={(brand.logo_bg ?? "light") === b.value}
+                    aria-checked={!brand.logo_bg_color && (brand.logo_bg ?? "light") === b.value}
                     aria-label={b.label}
-                    onClick={() => save({ logo_bg: b.value })}
+                    onClick={() => save({ logo_bg: b.value, ...(brand.logo_bg_color ? { logo_bg_color: null } : {}) })}
                     className={cn(
                       "h-6 w-6 rounded-full ring-1 ring-inset ring-foreground/15 ring-offset-2 ring-offset-secondary transition-transform hover:scale-110",
-                      (brand.logo_bg ?? "light") === b.value && "ring-2 ring-foreground"
+                      !brand.logo_bg_color && (brand.logo_bg ?? "light") === b.value && "ring-2 ring-foreground"
                     )}
                     style={{ background: logoBackground(brand, b.value) }}
                   />
@@ -315,6 +316,28 @@ export function HeaderLogo({
             </Hint>
           </div>
         )}
+
+        {brand.logo_url && !brand.logo_from && (
+          <div className="mt-4 grid gap-3 border-t border-foreground/10 pt-3">
+            <p className="eyebrow">Editar logo</p>
+            <ColorRow
+              label="Fondo"
+              value={brand.logo_bg_color ?? null}
+              colors={colorChoices(brand)}
+              onChange={(hex) => save({ logo_bg_color: hex }, hex ? "Fondo cambiado" : "Fondo: el de siempre")}
+            />
+            {isSvgUrl(brand.logo_url) ? (
+              <ColorRow
+                label="Logo"
+                value={brand.logo_tint ?? null}
+                colors={colorChoices(brand)}
+                onChange={(hex) => save({ logo_tint: hex }, hex ? "Color del logo cambiado" : "Logo: sus colores originales")}
+              />
+            ) : (
+              <p className="text-xs text-muted-foreground">El color del logo se cambia solo en SVG: subí el logo en ese formato.</p>
+            )}
+          </div>
+        )}
       </PopoverContent>
     </Popover>
   );
@@ -325,5 +348,77 @@ function Selected() {
     <span className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-foreground text-background shadow">
       <Check className="h-3 w-3" strokeWidth={3} />
     </span>
+  );
+}
+
+/** Colores para elegir: blanco, negro, el del cliente y los de su paleta (sin repetir). */
+function colorChoices(brand: Brand) {
+  const all = ["#ffffff", "#0b0b0e", brand.color, ...(brand.palette ?? []).map((c) => c.hex)];
+  const seen = new Set<string>();
+  return all.filter((hex) => /^#[0-9a-f]{6}$/i.test(hex) && !seen.has(hex.toLowerCase()) && seen.add(hex.toLowerCase())).slice(0, 10);
+}
+
+/** Una fila: qué se pinta, los colores a un click, uno a medida y volver al original. */
+function ColorRow({
+  label,
+  value,
+  colors,
+  onChange,
+}: {
+  label: string;
+  value: string | null;
+  colors: string[];
+  onChange: (hex: string | null) => void;
+}) {
+  const custom = !!value && !colors.some((c) => c.toLowerCase() === value.toLowerCase());
+  return (
+    <div className="flex items-center gap-2">
+      <span className="w-10 shrink-0 text-xs font-medium text-muted-foreground">{label}</span>
+      <div role="radiogroup" aria-label={label} className="flex flex-1 flex-wrap items-center gap-1.5">
+        {colors.map((hex) => {
+          const on = value?.toLowerCase() === hex.toLowerCase();
+          return (
+            <button
+              key={hex}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              aria-label={`${label} ${hex}`}
+              onClick={() => onChange(hex)}
+              className={cn("h-6 w-6 rounded-full ring-1 ring-inset ring-foreground/15 transition-transform hover:scale-110", on && "ring-2 ring-foreground ring-offset-2 ring-offset-card")}
+              style={{ background: hex }}
+            />
+          );
+        })}
+        <Hint label="Otro color">
+          <label
+            className={cn(
+              "relative h-6 w-6 cursor-pointer overflow-hidden rounded-full ring-1 ring-inset ring-foreground/15 transition-transform hover:scale-110",
+              custom && "ring-2 ring-foreground ring-offset-2 ring-offset-card"
+            )}
+            style={{ background: custom ? value! : "conic-gradient(red, yellow, lime, aqua, blue, magenta, red)" }}
+          >
+            <input
+              type="color"
+              aria-label={`${label}: otro color`}
+              value={value && /^#[0-9a-f]{6}$/i.test(value) ? value : "#ffffff"}
+              onChange={(e) => onChange(e.target.value)}
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+            />
+          </label>
+        </Hint>
+      </div>
+      <Hint label="Volver al original">
+        <button
+          type="button"
+          onClick={() => onChange(null)}
+          disabled={!value}
+          aria-label={`${label}: volver al original`}
+          className="grid h-7 w-7 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-30"
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+        </button>
+      </Hint>
+    </div>
   );
 }

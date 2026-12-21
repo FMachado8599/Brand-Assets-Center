@@ -68,6 +68,10 @@ export type Brand = {
   logo_path?: string | null;
   /** Sobre qué fondo se ve bien el logo (uno blanco no se ve sobre papel). */
   logo_bg?: LogoBg;
+  /** Un fondo a elegir a mano (#RRGGBB): manda sobre logo_bg (migracion-logo-colores.sql). */
+  logo_bg_color?: string | null;
+  /** El color con el que se pinta el logo, si es un SVG (#RRGGBB). */
+  logo_tint?: string | null;
   palette?: BrandColor[];
   /** Familias tipográficas ("Montserrat"): pueden estar subidas o no. */
   font_families?: string[];

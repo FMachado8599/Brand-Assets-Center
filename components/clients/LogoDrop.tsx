@@ -5,6 +5,7 @@ import { ImagePlus, Loader2 } from "lucide-react";
 import { toast } from "@/components/ui/toaster";
 import { LOGO_ACCEPT, logoProblem } from "@/lib/clients/logo";
 import { cn } from "@/lib/utils";
+import { TintedLogo } from "./ClientMark";
 
 /**
  * Un lugar para soltar (o elegir) el logo. Si ya hay uno, lo muestra sobre
@@ -18,6 +19,7 @@ export function LogoDrop({
   className,
   hint = "Soltá el logo o hacé click",
   photo,
+  tint,
   pickOnClick = true,
   children,
 }: {
@@ -25,6 +27,8 @@ export function LogoDrop({
   /** El logo es una foto de perfil: ocupa todo el recuadro. */
   photo?: boolean;
   background?: string;
+  /** Pinta el logo de este color (solo para un SVG). */
+  tint?: string | null;
   onFile: (file: File) => void;
   busy?: boolean;
   className?: string;
@@ -67,13 +71,17 @@ export function LogoDrop({
     >
       {preview && !pickOnClick ? (
         <div className="absolute inset-0 grid grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center rounded-2xl">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={preview}
-            alt=""
-            draggable={false}
-            className={photo ? "h-full w-full object-cover" : "h-full w-full object-contain"}
-          />
+          {tint && !photo ? (
+            <TintedLogo url={preview} tint={tint} />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={preview}
+              alt=""
+              draggable={false}
+              className={photo ? "h-full w-full object-cover" : "h-full w-full object-contain"}
+            />
+          )}
         </div>
       ) : (
         <button
