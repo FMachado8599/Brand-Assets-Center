@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ClientMark } from "@/components/clients/ClientMark";
 import type { Contacto } from "@/lib/correo/contactos";
 import { nombreDireccion, type Direccion } from "@/lib/correo/types";
 import { cn } from "@/lib/utils";
@@ -14,7 +15,7 @@ function tono(email: string) {
 
 /**
  * La cara de quien manda (o recibe) un mail: su foto, si la app la conoce (perfil, asignada o Basecamp),
- * o un círculo con su inicial. El tamaño lo da quien lo usa (className).
+ * o, si es de un cliente, el logo del cliente, o un círculo con su inicial. El tamaño lo da quien lo usa (className).
  */
 export function Avatar({ d, contacto, className }: { d?: Direccion; contacto?: Contacto | null; className?: string }) {
   const [rota, setRota] = useState<string | null>(null);
@@ -36,6 +37,10 @@ export function Avatar({ d, contacto, className }: { d?: Direccion; contacto?: C
       />
     );
   }
+
+  // Sin foto pero de un cliente: va el logo del cliente, así se ve de qué empresa es de un vistazo.
+  const cliente = contacto?.clientes.find((c) => c.logo_url);
+  if (cliente) return <ClientMark brand={cliente} className={cn(base, "h-10 w-10", className)} pad="p-[14%]" />;
 
   const texto = contacto?.nombre || (d ? nombreDireccion(d) : "?");
   return (
