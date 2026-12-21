@@ -297,6 +297,28 @@ export async function cuentaInstagram(db: SupabaseClient) {
 
   return {
     usuario,
+    /**
+     * La foto de perfil de una cuenta al tamaño original (1080 px), sin el círculo: la que Instagram muestra
+     * al entrar con sesión. Sin sesión solo se ve a 100 px. null si la cuenta no existe o no tiene foto.
+     */
+    async fotoDePerfil(handle: string): Promise<string | null> {
+      try {
+        const perfil = await pedir(`users/web_profile_info/?username=${encodeURIComponent(handle)}`, sesion);
+        const user = (perfil.data as { user?: { id?: string; profile_pic_url_hd?: string; profile_pic_url?: string } } | undefined)?.user;
+        if (!user) return null;
+        let src: string | undefined;
+        if (user.id && /^\d+$/.test(user.id)) {
+          const info = await pedir(`users/${user.id}/info/`, sesion).catch(() => null);
+          const u = info?.user as { hd_profile_pic_url_info?: { url?: string }; profile_pic_url?: string } | undefined;
+          src = u?.hd_profile_pic_url_info?.url;
+        }
+        return src ?? user.profile_pic_url_hd ?? user.profile_pic_url ?? null;
+      } catch (err) {
+        if (!(err instanceof CuentaError) || !err.estado) throw err;
+        if (conexion.datos.estado !== err.estado) await anotar(err.estado);
+        throw new DownloadError(err.estado === "verificar" ? mensajeVerificar(usuario) : mensajeVencida(usuario), 502);
+      }
+    },
     async media(code: string): Promise<ApiMedia | null> {
       try {
         const data = await pedir(`media/${mediaPk(code)}/info/`, sesion);

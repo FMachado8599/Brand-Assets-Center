@@ -22,7 +22,7 @@ export function LogoDrop({
   children,
 }: {
   preview: string | null;
-  /** El logo es una foto de perfil: se muestra redonda, como en la red. */
+  /** El logo es una foto de perfil: ocupa todo el recuadro. */
   photo?: boolean;
   background?: string;
   onFile: (file: File) => void;
@@ -72,7 +72,7 @@ export function LogoDrop({
             src={preview}
             alt=""
             draggable={false}
-            className={photo ? "aspect-square h-[72%] rounded-full object-cover shadow-sm" : "h-full w-full object-contain p-[14%]"}
+            className={photo ? "h-full w-full object-cover" : "h-full w-full object-contain"}
           />
         </div>
       ) : (
@@ -89,7 +89,7 @@ export function LogoDrop({
               src={preview}
               alt=""
               draggable={false}
-              className={photo ? "aspect-square h-[72%] rounded-full object-cover shadow-sm" : "h-full w-full object-contain p-[14%]"}
+              className={photo ? "h-full w-full object-cover" : "h-full w-full object-contain"}
             />
           ) : (
             <span className="flex flex-col items-center gap-1.5 px-3 text-center text-xs text-muted-foreground">

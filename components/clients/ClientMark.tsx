@@ -16,8 +16,8 @@ export function logoBackground(brand: Pick<Brand, "color" | "logo_bg">, bg: Logo
  * tiene, sus iniciales sobre su color. El tamaño y el redondeo los da quien
  * lo usa (className).
  *
- * Si el logo es la foto de perfil de una de sus redes, se muestra como en la
- * red: redonda y sin aire (la foto ya trae su fondo y su margen).
+ * Si el logo es la foto de perfil de una de sus redes, ocupa todo el recuadro
+ * (cuadrada, sin círculo: la foto ya trae su fondo y su margen).
  */
 export function ClientMark({
   brand,
@@ -50,7 +50,7 @@ export function ClientMark({
           src={brand.logo_url}
           alt=""
           draggable={false}
-          className={photo ? "aspect-square h-full max-w-full rounded-full object-cover" : cn("h-full w-full object-contain", pad)}
+          className={photo ? "h-full w-full object-cover" : cn("h-full w-full object-contain", pad)}
         />
       </span>
     );

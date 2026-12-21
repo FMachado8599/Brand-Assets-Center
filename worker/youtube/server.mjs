@@ -380,7 +380,7 @@ function event(data) {
 /* ───────────── Instagram ───────────── */
 
 /** Lo único que se le pide a Instagram desde acá: su API (los datos de un posteo o de la cuenta). */
-const INSTAGRAM_API = /^https:\/\/(i|www)\.instagram\.com\/api\/v1\/[\w/.-]+$/;
+const INSTAGRAM_API = /^https:\/\/(i|www)\.instagram\.com\/api\/v1\/[\w/.-]+(\?[\w=&.%-]*)?$/;
 const HOP_HEADERS = /^(host|connection|content-length|transfer-encoding|keep-alive|upgrade|te|trailer)$/i;
 
 /**
