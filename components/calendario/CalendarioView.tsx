@@ -10,6 +10,7 @@ import {
   CalendarPlus,
   ChevronLeft,
   ChevronRight,
+  Filter,
   Layers,
   Loader2,
   Settings2,
@@ -137,6 +138,8 @@ function CalendarioMes({ hoy }: { hoy: string }) {
   const [sel, setSel] = useState(hoy);
   const [vista, setVista] = useStoredState<Vista>("calendario:vista", "mias");
   const [capas, setCapas] = useStoredState<Capas>("calendario:capas", { tareas: true, cumples: true, reuniones: true, feriados: true });
+  // Marcas elegidas para filtrar (vacío = sin filtro). Vale para las entregas y las reuniones.
+  const [marcasSel, setMarcasSel] = useStoredState<string[]>("calendario:marcas", []);
   const [agendar, setAgendar] = useState(false);
   const [suscribir, setSuscribir] = useState(false);
 
@@ -162,6 +165,11 @@ function CalendarioMes({ hoy }: { hoy: string }) {
 
   const brandPorId = useMemo(() => new Map(clients.map((b) => [b.id, b])), [clients]);
 
+  const yoMail = yo?.email?.toLowerCase() ?? null;
+  // Una reunión es tuya si la agendaste o te invitaron (un webinar al que te sumaron entra por acá).
+  const reunionMia = (e: EventoEstudio) => Boolean(yoMail && (e.creadoPor?.toLowerCase() === yoMail || e.invitados.some((i) => i.email.toLowerCase() === yoMail)));
+  const pasaMarca = (brandId: string | null) => marcasSel.length === 0 || (brandId !== null && marcasSel.includes(brandId));
+
   const esMia = (t: TareaCal) => t.responsable_id === yo?.equipo_id || (yo?.bc_persona_id != null && t.asignados.includes(yo.bc_persona_id));
 
   const porDia = useMemo(() => {
@@ -179,11 +187,20 @@ function CalendarioMes({ hoy }: { hoy: string }) {
         for (const a of anios) sumar(cumpleEn(c, a), { tipo: "cumple", persona: p });
       }
     }
-    if (capas.reuniones) for (const e of google.datos?.eventos ?? []) for (const d of diasDeEvento(e)) sumar(d, { tipo: "reunion", evento: e });
+    if (capas.reuniones) {
+      for (const e of google.datos?.eventos ?? []) {
+        const mia = reunionMia(e);
+        if (vistaReal === "mias" && !mia) continue;
+        if (vistaReal === "marcas" && !(mia || (e.brandId && misMarcas.has(e.brandId)))) continue;
+        if (!pasaMarca(e.brandId)) continue;
+        for (const d of diasDeEvento(e)) sumar(d, { tipo: "reunion", evento: e });
+      }
+    }
     if (capas.tareas) {
       for (const t of tareas ?? []) {
         if (vistaReal === "mias" && !esMia(t)) continue;
         if (vistaReal === "marcas" && !(esMia(t) || (t.brand_id && misMarcas.has(t.brand_id)))) continue;
+        if (!pasaMarca(t.brand_id)) continue;
         sumar(t.fecha, { tipo: "tarea", tarea: t, marca: t.brand_id ? (brandPorId.get(t.brand_id) ?? null) : null });
       }
     }
@@ -199,7 +216,7 @@ function CalendarioMes({ hoy }: { hoy: string }) {
     }
     return m;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [desde, hasta, capas, google.datos, data, tareas, vistaReal, misMarcas, brandPorId, yo?.equipo_id, yo?.bc_persona_id]);
+  }, [desde, hasta, capas, google.datos, data, tareas, vistaReal, misMarcas, marcasSel, brandPorId, yo?.equipo_id, yo?.bc_persona_id, yo?.email]);
 
   // Fuera de oficina: de hoy hasta el día que vuelve (no se sabe desde cuándo).
   const fueraEn = (dia: string) =>
@@ -247,16 +264,42 @@ function CalendarioMes({ hoy }: { hoy: string }) {
         <BarDivider />
         {!sinEquipo && (
           <BarSegmented<Vista>
-            label="Qué entregas mostrar"
+            label="Qué mostrar: lo mío, mis marcas o todo"
             value={vistaReal}
             onChange={setVista}
             options={[
-              { value: "mias", label: "Mías" },
+              { value: "mias", label: "Mi agenda" },
               { value: "marcas", label: "Mis marcas" },
               { value: "todo", label: "Todo" },
             ]}
           />
         )}
+        <BarPopover label="Filtrar por marca" icon={Filter} align="end" className="w-72">
+          <PanelTitle title="Marcas" hint={marcasSel.length ? `${marcasSel.length} elegidas: se ven solo sus entregas y reuniones.` : "Sin filtro: se ven todas."} />
+          <ul className="max-h-72 space-y-2 overflow-y-auto">
+            {[...clients]
+              .sort((a, b) => Number(misMarcas.has(b.id)) - Number(misMarcas.has(a.id)) || a.name.localeCompare(b.name))
+              .map((b) => (
+                <li key={b.id} className="flex items-center justify-between gap-3 text-sm">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: b.color || "var(--tono-neutro)" }} />
+                    <span className="truncate">{b.name}</span>
+                    {misMarcas.has(b.id) && <span className="text-[10px] text-muted-foreground">tuya</span>}
+                  </span>
+                  <Switch
+                    checked={marcasSel.includes(b.id)}
+                    onCheckedChange={(v) => setMarcasSel(v ? [...marcasSel, b.id] : marcasSel.filter((x) => x !== b.id))}
+                    aria-label={b.name}
+                  />
+                </li>
+              ))}
+          </ul>
+          {marcasSel.length > 0 && (
+            <button type="button" onClick={() => setMarcasSel([])} className="mt-3 text-xs font-medium text-muted-foreground hover:text-foreground">
+              Quitar el filtro
+            </button>
+          )}
+        </BarPopover>
         <BarPopover label="Qué se ve" icon={Layers} align="end" className="w-72">
           <PanelTitle title="Qué se ve" hint="Se recuerda en tu cuenta." />
           <ul className="space-y-2.5">
