@@ -94,8 +94,8 @@ export function Calendario({
 }
 
 /**
- * El feed como va a quedar en el perfil: lo más nuevo arriba a la izquierda, en la grilla 3:4 de
- * Instagram. Las historias y los banners no van al feed.
+ * El feed como va a quedar en el perfil: arriba las historias (el círculo de Instagram), abajo la
+ * grilla 3:4 con lo más nuevo arriba a la izquierda. Los banners no van al feed.
  */
 export function FeedGrid({
   piezas,
@@ -108,39 +108,76 @@ export function FeedGrid({
 }) {
   const medioUrl = useMedioUrl();
   const feed = piezas.filter((p) => p.formato !== "historia" && p.formato !== "banner").sort((a, b) => b.fecha.localeCompare(a.fecha) || b.orden - a.orden);
-  if (!feed.length) {
+  const historias = piezas.filter((p) => p.formato === "historia").sort((a, b) => a.fecha.localeCompare(b.fecha) || a.orden - b.orden);
+  if (!feed.length && !historias.length) {
     return (
       <div className={cn("grid aspect-[3/4] place-items-center rounded-xl border border-dashed border-foreground/15 p-6 text-center text-sm text-muted-foreground", className)}>
-        Los posts, carruseles y reels van a aparecer acá como en el perfil.
+        Los posts, carruseles, reels e historias van a aparecer acá como en el perfil.
       </div>
     );
   }
   return (
-    <div className={cn("grid grid-cols-3 gap-[2px] overflow-hidden rounded-xl bg-foreground/10", className)}>
-      {feed.map((p) => {
-        const img = p.formato === "reel" ? portadaDe(p) ?? finales(p)[0] : finales(p)[0];
-        return (
-          <button
-            key={p.id}
-            type="button"
-            onClick={() => onPieza?.(p.id)}
-            className="group relative aspect-[3/4] overflow-hidden bg-secondary"
-            aria-label={`${FORMATOS[p.formato].label} del ${partes(p.fecha).dia}`}
-          >
-            {img ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={medioUrl(img, 400)} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" draggable={false} />
-            ) : (
-              <span className="flex h-full w-full flex-col items-center justify-center gap-1 p-2" style={{ background: `${FORMATOS[p.formato].color}33` }}>
-                <span className="font-display text-2xl leading-none">{partes(p.fecha).dia}</span>
-                <span className="line-clamp-2 text-center text-[10px] text-muted-foreground">{p.titulo || "Pendiente"}</span>
-              </span>
-            )}
-            {p.formato === "carrusel" && <GalleryHorizontalEnd className="absolute right-1.5 top-1.5 h-3.5 w-3.5 text-white drop-shadow" />}
-            {p.formato === "reel" && <Clapperboard className="absolute right-1.5 top-1.5 h-3.5 w-3.5 text-white drop-shadow" />}
-          </button>
-        );
-      })}
+    <div className={className}>
+      {historias.length > 0 && (
+        <div className="no-scrollbar mb-3 flex gap-3 overflow-x-auto pb-1" aria-label="Historias">
+          {historias.map((p) => {
+            // Una adaptación sin material propio usa el de la pieza que adapta.
+            const padre = p.adapta_de ? piezas.find((x) => x.id === p.adapta_de) : undefined;
+            const img = finales(p)[0] ?? (padre ? finales(padre)[0] : undefined);
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => onPieza?.(p.id)}
+                className="group flex w-[4.25rem] shrink-0 flex-col items-center gap-1"
+                aria-label={`Historia del ${partes(p.fecha).dia}`}
+              >
+                <span className="rounded-full bg-gradient-to-tr from-amber-400 via-rose-500 to-fuchsia-600 p-[2.5px] transition-transform duration-200 group-hover:scale-105">
+                  <span className="block rounded-full bg-card p-[2px]">
+                    {img ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={medioUrl(img, 200)} alt="" className="h-14 w-14 rounded-full object-cover" draggable={false} />
+                    ) : (
+                      <span className="grid h-14 w-14 place-items-center rounded-full font-display text-xl leading-none" style={{ background: `${FORMATOS.historia.color}33` }}>
+                        {partes(p.fecha).dia}
+                      </span>
+                    )}
+                  </span>
+                </span>
+                <span className="w-full truncate text-center text-[10px] text-muted-foreground">{p.titulo || `Día ${partes(p.fecha).dia}`}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {feed.length > 0 && (
+        <div className="grid grid-cols-3 gap-[2px] overflow-hidden rounded-xl bg-foreground/10">
+          {feed.map((p) => {
+            const img = p.formato === "reel" ? portadaDe(p) ?? finales(p)[0] : finales(p)[0];
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => onPieza?.(p.id)}
+                className="group relative aspect-[3/4] overflow-hidden bg-secondary"
+                aria-label={`${FORMATOS[p.formato].label} del ${partes(p.fecha).dia}`}
+              >
+                {img ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={medioUrl(img, 400)} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" draggable={false} />
+                ) : (
+                  <span className="flex h-full w-full flex-col items-center justify-center gap-1 p-2" style={{ background: `${FORMATOS[p.formato].color}33` }}>
+                    <span className="font-display text-2xl leading-none">{partes(p.fecha).dia}</span>
+                    <span className="line-clamp-2 text-center text-[10px] text-muted-foreground">{p.titulo || "Pendiente"}</span>
+                  </span>
+                )}
+                {p.formato === "carrusel" && <GalleryHorizontalEnd className="absolute right-1.5 top-1.5 h-3.5 w-3.5 text-white drop-shadow" />}
+                {p.formato === "reel" && <Clapperboard className="absolute right-1.5 top-1.5 h-3.5 w-3.5 text-white drop-shadow" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

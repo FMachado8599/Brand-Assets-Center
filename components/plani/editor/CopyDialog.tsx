@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Hash, Smile } from "lucide-react";
 import { HashtagPanel } from "@/components/redaccion/HashtagPanel";
 import { WritingEditor, type HashtagOption, type WritingEditorHandle } from "@/components/redaccion/WritingEditor";
@@ -42,6 +42,13 @@ export function CopyDialog({
   update: (patch: PiezaPatch, ahora?: boolean) => void;
 }) {
   const [panel, setPanel] = useState<"emojis" | "hashtags">("emojis");
+  // El panel de emojis y hashtags entra deslizándose un instante después de abrir el copy: así se nota que está ahí.
+  const [panelEntro, setPanelEntro] = useState(false);
+  useEffect(() => {
+    if (!open) return setPanelEntro(false);
+    const t = setTimeout(() => setPanelEntro(true), 220);
+    return () => clearTimeout(t);
+  }, [open]);
   const editor = useRef<WritingEditorHandle>(null);
   const emojis = useSharedEmojis();
   const kits = useBrandKits();
@@ -83,7 +90,9 @@ export function CopyDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="h-[min(46rem,94vh)] max-w-6xl p-0"
+        // Sin overflow oculto: el panel de emojis y hashtags flota por fuera. En pantallas anchas el popup se
+        // corre a la izquierda para que el conjunto quede centrado.
+        className="h-[min(46rem,94vh)] max-w-3xl overflow-visible p-0 xl:left-[calc(50%-10.5rem)]"
         // Al abrir, el cursor va directo al texto (al final), no al diálogo.
         onOpenAutoFocus={(e) => {
           e.preventDefault();
@@ -102,7 +111,7 @@ export function CopyDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid min-h-0 flex-1 gap-5 overflow-y-auto px-5 pb-5 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_20rem] md:overflow-hidden">
+        <div className="grid min-h-0 flex-1 gap-5 overflow-y-auto px-5 pb-5 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] md:overflow-hidden">
           <div className={cn("mx-auto hidden w-full md:block md:overflow-y-auto", anchoMockup(pieza))}>
             <Mockup pieza={pieza} brand={brand} />
           </div>
@@ -142,53 +151,61 @@ export function CopyDialog({
               </span>
             </div>
           </div>
-
-          <div className="flex h-[26rem] min-h-0 flex-col overflow-hidden rounded-2xl border border-foreground/[0.06] bg-card md:h-auto">
-            <div className="flex gap-1 p-2">
-              {(
-                [
-                  ["emojis", "Emojis", Smile],
-                  ["hashtags", "Hashtags", Hash],
-                ] as const
-              ).map(([k, l, Icon]) => (
-                <button
-                  key={k}
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => setPanel(k)}
-                  className={cn(
-                    "flex h-8 flex-1 items-center justify-center gap-1.5 rounded-full text-xs font-medium transition-colors",
-                    panel === k ? "bg-foreground text-background" : "hover:bg-secondary"
-                  )}
-                >
-                  <Icon className="h-3.5 w-3.5" /> {l}
-                </button>
-              ))}
-            </div>
-            <div className="min-h-0 flex-1">
-              {panel === "emojis" ? (
-                <EmojiPicker brandId={brand.id} brandName={brand.name} onPick={(e) => editor.current?.insert(e.char)} />
-              ) : (
-                <HashtagPanel
-                  brandName={brand.name}
-                  saved={kit.hashtags}
-                  inText={enTexto}
-                  recent={deLaPlani}
-                  onInsert={(tags) => {
-                    const faltan = tags.length === 1 ? tags : tags.filter((t) => !enTexto.some((x) => x.toLowerCase() === t.toLowerCase()));
-                    if (!faltan.length) return toast("Ya están todos en el texto");
-                    editor.current?.insert(faltan.map((t) => `#${t}`).join(" "), { spaced: true });
-                  }}
-                  onSave={(tags) => {
-                    kits.addHashtags(brand.id, tags);
-                    toast(tags.length === 1 ? `#${tags[0]} guardado en ${brand.name}` : `${tags.length} hashtags guardados en ${brand.name}`);
-                  }}
-                  onForget={(tag) => kits.removeHashtag(brand.id, tag)}
-                />
-              )}
-            </div>
-          </div>
         </div>
+
+        <aside
+          aria-label="Emojis y hashtags"
+          className={cn(
+            // Pantalla ancha: flota a la derecha del popup. Angosta: sube desde abajo, dentro del popup.
+            "absolute z-10 flex min-h-0 flex-col overflow-hidden rounded-2xl border border-foreground/[0.08] bg-card shadow-2xl transition-[transform,opacity] duration-500 ease-in-out",
+            "inset-x-2 bottom-2 h-[55%] xl:inset-x-auto xl:bottom-0 xl:left-full xl:top-0 xl:ml-3 xl:h-auto xl:w-80",
+            panelEntro ? "translate-x-0 translate-y-0 opacity-100" : "pointer-events-none opacity-0 max-xl:translate-y-10 xl:translate-x-12"
+          )}
+        >
+          <div className="flex gap-1 p-2">
+            {(
+              [
+                ["emojis", "Emojis", Smile],
+                ["hashtags", "Hashtags", Hash],
+              ] as const
+            ).map(([k, l, Icon]) => (
+              <button
+                key={k}
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setPanel(k)}
+                className={cn(
+                  "flex h-8 flex-1 items-center justify-center gap-1.5 rounded-full text-xs font-medium transition-colors",
+                  panel === k ? "bg-foreground text-background" : "hover:bg-secondary"
+                )}
+              >
+                <Icon className="h-3.5 w-3.5" /> {l}
+              </button>
+            ))}
+          </div>
+          <div className="min-h-0 flex-1">
+            {panel === "emojis" ? (
+              <EmojiPicker brandId={brand.id} brandName={brand.name} onPick={(e) => editor.current?.insert(e.char)} />
+            ) : (
+              <HashtagPanel
+                brandName={brand.name}
+                saved={kit.hashtags}
+                inText={enTexto}
+                recent={deLaPlani}
+                onInsert={(tags) => {
+                  const faltan = tags.length === 1 ? tags : tags.filter((t) => !enTexto.some((x) => x.toLowerCase() === t.toLowerCase()));
+                  if (!faltan.length) return toast("Ya están todos en el texto");
+                  editor.current?.insert(faltan.map((t) => `#${t}`).join(" "), { spaced: true });
+                }}
+                onSave={(tags) => {
+                  kits.addHashtags(brand.id, tags);
+                  toast(tags.length === 1 ? `#${tags[0]} guardado en ${brand.name}` : `${tags.length} hashtags guardados en ${brand.name}`);
+                }}
+                onForget={(tag) => kits.removeHashtag(brand.id, tag)}
+              />
+            )}
+          </div>
+        </aside>
       </DialogContent>
     </Dialog>
   );

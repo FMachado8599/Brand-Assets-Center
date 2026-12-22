@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
+  ArrowUp,
   CalendarPlus,
   Check,
   Copy,
@@ -24,7 +25,6 @@ import {
 import { MissingConfig } from "@/components/board/MissingConfig";
 import { ClientMark } from "@/components/clients/ClientMark";
 import {
-  BarAction,
   BarButton,
   BarDivider,
   BarMigas,
@@ -51,11 +51,11 @@ import { CIERRE, ESTADOS, estadoInfo, FORMATOS, FORMATO_ORDEN, MESES, ROL_DE_EST
 import { copyTexto } from "@/lib/plani/copy";
 import { descargar, nombreArchivo } from "@/lib/plani/descargas";
 import { anotarUso } from "@/lib/uso/registrar";
-import { enElMes, etiquetaArchivo, etiquetaDia, hoyISO, primerDiaLibre } from "@/lib/plani/fechas";
+import { enElMes, etiquetaArchivo, etiquetaDia, fechaAlFinal, hoyISO } from "@/lib/plani/fechas";
 import { nombreScript, scriptIllustrator } from "@/lib/plani/illustrator";
 import { planiRepo } from "@/lib/plani/repo";
 import type { CategorySummary } from "@/lib/emojis/types";
-import type { Formato, Medio, Pieza, PlaniEstado, Rol } from "@/lib/plani/types";
+import type { Formato, Medio, Pieza, PiezaPatch, PlaniEstado, Rol } from "@/lib/plani/types";
 import { hasSupabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { BasecampMark, BasecampTarea, TareaPicker } from "../BasecampTarea";
@@ -82,6 +82,53 @@ function irA(elId: string) {
     delay: 350,
     easing: "ease-out",
   });
+}
+
+/** Una pieza recién creada entra desde arriba, un poco más grande, y se acomoda en su lugar. */
+function aparecer(elId: string) {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  let intentos = 0;
+  const probar = () => {
+    const el = document.getElementById(elId);
+    if (!el) {
+      if (intentos++ < 15) requestAnimationFrame(probar);
+      return;
+    }
+    el.animate(
+      [
+        { opacity: 0, transform: "translateY(-28px) scale(1.06)" },
+        { opacity: 1, transform: "translateY(0) scale(1)" },
+      ],
+      // Con un retraso para que primero llegue el scroll y la entrada se vea.
+      { duration: 750, delay: 280, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "backwards" }
+    );
+  };
+  probar();
+}
+
+/** Un botón flotante, abajo de la barra, para volver al principio cuando ya se scrolleó. */
+function VolverArriba() {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setVisible(window.scrollY > 700);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  return (
+    <button
+      type="button"
+      onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+      aria-label="Volver arriba"
+      tabIndex={visible ? 0 : -1}
+      className={cn(
+        "fixed left-1/2 top-[5rem] z-30 inline-flex h-9 -translate-x-1/2 items-center gap-1.5 rounded-full border border-foreground/[0.08] bg-card/95 px-4 text-xs font-semibold shadow-lg backdrop-blur transition-all duration-300 ease-in-out hover:bg-secondary",
+        visible ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-2 opacity-0"
+      )}
+    >
+      <ArrowUp className="h-3.5 w-3.5" /> Arriba
+    </button>
+  );
 }
 
 /**
@@ -176,9 +223,21 @@ function Editor({ id }: { id: string }) {
   const crear = useCallback(
     async (fecha: string, formato: Formato, extra: Partial<Pieza> = {}) => {
       const nueva = await store.addPieza(fecha, formato, extra);
-      if (nueva) setTimeout(() => irA(`pieza-${extra.adapta_de ?? nueva.id}`), 80);
+      if (!nueva) return;
+      setTimeout(() => irA(`pieza-${extra.adapta_de ?? nueva.id}`), 80);
+      // Una adaptación va adentro del bloque de su pieza: ahí no hay una card nueva que animar.
+      if (!extra.adapta_de) aparecer(`pieza-${nueva.id}`);
     },
     [store]
+  );
+
+  /** Cambiar la fecha mueve la pieza a otro día: el scroll la sigue, así no se pierde de vista. */
+  const actualizarPieza = useCallback(
+    (piezaId: string, patch: PiezaPatch, ahora?: boolean) => {
+      store.updatePieza(piezaId, patch, ahora);
+      if (patch.fecha) setTimeout(() => irAPieza(piezaId), 150);
+    },
+    [store.updatePieza, irAPieza] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const borrar = useCallback(
@@ -340,7 +399,8 @@ function Editor({ id }: { id: string }) {
 
   if (!hasSupabase) return <MissingConfig />;
 
-  const sugerida = plani ? primerDiaLibre(plani.anio, plani.mes, new Set(piezas.map((p) => p.fecha))) : hoyISO();
+  // Una pieza nueva queda al final de la presentación (el día hábil que sigue al último), sin saltar arriba.
+  const sugerida = plani ? fechaAlFinal(plani.anio, plani.mes, piezas.map((p) => p.fecha)) : hoyISO();
   const conMaterial = piezas.filter((p) => p.medios.some((m) => m.rol === "final")).length;
   const programadas = piezas.filter((p) => p.programada).length;
   const aprobadas = piezas.filter((p) => p.estado_cliente === "aprobada").length;
@@ -501,20 +561,6 @@ function Editor({ id }: { id: string }) {
             </div>
           </BarPopover>
           <EstadoGuardado estado={guardado} />
-          <NuevaPiezaMenu
-            fecha={nuevaFecha ?? sugerida}
-            conFecha
-            onCrear={(f, fmt) => crear(f, fmt)}
-            open={nuevaOpen}
-            onOpenChange={(o) => {
-              setNuevaOpen(o);
-              if (!o) setNuevaFecha(null);
-            }}
-          >
-            <BarAction label="Nueva pieza" icon={Plus}>
-              Pieza
-            </BarAction>
-          </NuevaPiezaMenu>
         </>
       )}
     </ContextBar>
@@ -716,7 +762,7 @@ function Editor({ id }: { id: string }) {
                       adaptaciones={adaptacionesDe.get(p.id) ?? []}
                       brand={cliente}
                       rol={rol}
-                      update={store.updatePieza}
+                      update={actualizarPieza}
                       onDuplicar={store.duplicarPieza}
                       onBorrar={borrar}
                       onAdaptar={adaptar}
@@ -741,6 +787,30 @@ function Editor({ id }: { id: string }) {
           )}
         </section>
       </main>
+
+      {/* + Pieza, flotando solo abajo y al medio: siempre a mano, scrolleando por donde se scrollee. */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-6 z-40 flex justify-center">
+        <NuevaPiezaMenu
+          fecha={nuevaFecha ?? sugerida}
+          conFecha
+          align="center"
+          onCrear={(f, fmt) => crear(f, fmt)}
+          open={nuevaOpen}
+          onOpenChange={(o) => {
+            setNuevaOpen(o);
+            if (!o) setNuevaFecha(null);
+          }}
+        >
+          <button
+            type="button"
+            aria-label="Nueva pieza"
+            className="pointer-events-auto inline-flex h-12 items-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-[0_10px_30px_-8px_hsl(40_45%_20%/0.55)] transition-transform duration-200 hover:scale-[1.04] active:scale-95"
+          >
+            <Plus className="h-4 w-4" /> Pieza
+          </button>
+        </NuevaPiezaMenu>
+      </div>
+      <VolverArriba />
 
       <Lightbox
         medios={lightbox?.medios ?? []}
