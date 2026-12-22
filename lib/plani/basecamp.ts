@@ -142,9 +142,13 @@ export const basecampRepo = {
   /**
    * "Para arrancar": de a pocas, las tareas que se reconocen como de algún tipo y no tienen
    * presentación (presentaciones_para_arrancar), sin el brief. Se pide una más para saber si hay más.
+   * `marcas`: las que van primero (las del que mira); la base ordena, así todas las páginas siguen el mismo orden.
    */
-  async paraArrancar(limite: number, desde = 0, buscar = "") {
-    const { data, error } = await supabase.rpc("presentaciones_para_arrancar", { p_limite: limite + 1, p_desde: desde, p_buscar: buscar.trim() || null });
+  async paraArrancar(limite: number, desde = 0, buscar = "", marcas: string[] = []) {
+    const args = { p_limite: limite + 1, p_desde: desde, p_buscar: buscar.trim() || null };
+    let { data, error } = await supabase.rpc("presentaciones_para_arrancar", { ...args, p_marcas: marcas.length ? marcas : null });
+    // Sin la migración de "mis marcas" todavía: como antes, sin ese orden.
+    if (error && marcas.length) ({ data, error } = await supabase.rpc("presentaciones_para_arrancar", args));
     if (error) return { data: [] as TareaParaArrancar[], hayMas: false, error };
     const filas = (data ?? []) as FilaParaArrancar[];
     const tareas = filas.slice(0, limite).map(

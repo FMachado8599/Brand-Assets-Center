@@ -2,12 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronLeft, ChevronRight, Loader2, Plus, Search } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Loader2, Plus, Search, Star } from "lucide-react";
 import { ClientMark } from "@/components/clients/ClientMark";
 import { openNewClient } from "@/components/clients/newClient";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toaster";
 import { useClients } from "@/hooks/useClients";
+import { useFavoriteClients } from "@/hooks/useFavoriteClients";
 import { useIntegraciones } from "@/hooks/useIntegraciones";
 import { agregarTipo, useTipos } from "@/hooks/useTipos";
 import { periodoDelTitulo, type TareaCompleta } from "@/lib/plani/basecamp";
@@ -43,6 +44,7 @@ export function NuevaPlaniDialog({
 }) {
   const router = useRouter();
   const { clients } = useClients();
+  const favoritas = useFavoriteClients();
   const { hayBasecamp } = useIntegraciones();
   const { tipos, tipoDe } = useTipos();
   const base = mesQueViene();
@@ -72,12 +74,36 @@ export function NuevaPlaniDialog({
     setQ("");
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const lista = useMemo(() => {
+  // Tus marcas (principales y secundarias) primero; después, el resto.
+  const { tuyas, resto } = useMemo(() => {
     const f = fold(q.trim());
-    return f ? clients.filter((c) => fold(c.name).includes(f)) : clients;
-  }, [clients, q]);
+    const lista = f ? clients.filter((c) => fold(c.name).includes(f)) : clients;
+    return { tuyas: lista.filter((c) => favoritas.has(c.id)), resto: lista.filter((c) => !favoritas.has(c.id)) };
+  }, [clients, q, favoritas.ids]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const brand = clients.find((c) => c.id === brandId) ?? null;
+  const opciones = (lista: typeof clients) =>
+    lista.map((c) => (
+        <li key={c.id}>
+          <button
+            type="button"
+            onClick={() => {
+              setBrandId(c.id);
+              if (tarea && brandId !== c.id) setTarea(null);
+            }}
+            aria-pressed={c.id === brandId}
+            className={cn(
+              "flex w-full items-center gap-2 rounded-xl border p-1.5 pr-2.5 text-left text-sm transition-colors",
+              c.id === brandId ? "border-foreground bg-foreground text-background" : "border-foreground/[0.06] bg-card hover:bg-secondary"
+            )}
+          >
+            <ClientMark brand={c} className="h-8 w-8 rounded-lg text-[10px]" pad="p-[14%]" />
+            <span className="min-w-0 flex-1 truncate font-medium">{c.name}</span>
+            {c.id === brandId && <Check className="h-3.5 w-3.5 shrink-0" />}
+          </button>
+        </li>
+      ));
+
   const moverMes = (d: number) => {
     let m = mes + d;
     let a = anio;
@@ -182,28 +208,22 @@ export function NuevaPlaniDialog({
                 className="h-9 w-full rounded-xl border border-foreground/[0.08] bg-background/60 pl-8 pr-3 text-sm outline-none focus:border-foreground/25"
               />
             </label>
-            <ul className="grid max-h-56 grid-cols-2 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-3">
-              {lista.map((c) => (
-                <li key={c.id}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setBrandId(c.id);
-                      if (tarea && brandId !== c.id) setTarea(null);
-                    }}
-                    aria-pressed={c.id === brandId}
-                    className={cn(
-                      "flex w-full items-center gap-2 rounded-xl border p-1.5 pr-2.5 text-left text-sm transition-colors",
-                      c.id === brandId ? "border-foreground bg-foreground text-background" : "border-foreground/[0.06] bg-card hover:bg-secondary"
-                    )}
-                  >
-                    <ClientMark brand={c} className="h-8 w-8 rounded-lg text-[10px]" pad="p-[14%]" />
-                    <span className="min-w-0 flex-1 truncate font-medium">{c.name}</span>
-                    {c.id === brandId && <Check className="h-3.5 w-3.5 shrink-0" />}
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <div className="max-h-56 space-y-3 overflow-y-auto pr-1">
+              {tuyas.length > 0 && (
+                <div>
+                  <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                    <Star className="h-3 w-3 fill-primary text-primary" /> Tus marcas
+                  </p>
+                  <ul className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">{opciones(tuyas)}</ul>
+                </div>
+              )}
+              {resto.length > 0 && (
+                <div>
+                  {tuyas.length > 0 && <p className="mb-1.5 text-[11px] font-medium text-muted-foreground">Todos los clientes</p>}
+                  <ul className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">{opciones(resto)}</ul>
+                </div>
+              )}
+            </div>
           </section>
 
           <section className="flex flex-wrap items-end gap-4">
