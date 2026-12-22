@@ -203,14 +203,12 @@ export function ClientProfile({ id }: { id: string }) {
       {brand && (
         <>
           <BarButton
-            label={favorites.has(id) ? "Quitar de favoritos" : "Agregar a favoritos (va primero en Clientes)"}
+            label={favorites.has(id) ? "Quitar de tus marcas" : "Sumar a tus marcas (va primero en Clientes y Presentaciones)"}
             icon={Star}
             glyph={<Star className={cn("h-[18px] w-[18px]", favorites.has(id) && "fill-current")} />}
             pressed={favorites.has(id)}
             onClick={() => {
-              const was = favorites.has(id);
-              favorites.toggle(id);
-              toast(was ? `${brand.name} ya no está en favoritos` : `${brand.name} está en favoritos`);
+              favorites.toggle(id, brand.name).then((r) => r === "principal" && toast(`${brand.name} es una de tus principales: se saca desde Mis marcas (en Clientes)`));
             }}
           />
           <BarButton

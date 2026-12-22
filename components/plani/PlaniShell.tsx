@@ -4,12 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAlArrancarConMarca } from "@/components/inicio/MarcaActiva";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, ChevronLeft, ChevronRight, Loader2, Plug, Plus, Search } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, Loader2, Plug, Plus, Search, Star } from "lucide-react";
 import { MissingConfig } from "@/components/board/MissingConfig";
 import { ClientMark } from "@/components/clients/ClientMark";
 import { BarAction, BarButton, BarDivider, BarPopover, BarSearch, ContextBar, PanelTitle } from "@/components/shell/ContextBar";
 import { useBasecampSync } from "@/hooks/useBasecampSync";
 import { useClients } from "@/hooks/useClients";
+import { useFavoriteClients } from "@/hooks/useFavoriteClients";
 import { useEquipo } from "@/hooks/useEquipo";
 import { useIntegraciones } from "@/hooks/useIntegraciones";
 import { useOAuthResult } from "@/hooks/useOAuthResult";
@@ -51,6 +52,9 @@ export function PlaniShell() {
   const { clients } = useClients();
   const { hayBasecamp, data: integraciones } = useIntegraciones();
   const { admin } = useEquipo();
+  const favoritas = useFavoriteClients();
+  // Las marcas del que mira (principales y secundarias): una clave estable para no volver a pedir de más.
+  const misMarcasClave = useMemo(() => [...favoritas.ids].sort().join(","), [favoritas.ids]);
   // Sin sincronizar al abrir: los avisos de Basecamp ya mantienen todo al día (y si alguien
   // sincroniza, "Para arrancar" se vuelve a pedir al terminar).
   const sync = useBasecampSync();
@@ -93,18 +97,19 @@ export function PlaniShell() {
   const traer = useCallback(async (desde: number, buscar: string) => {
     const n = ++pedido.current;
     setTrayendo(true);
-    const r = await basecampRepo.paraArrancar(POR_PAGINA, desde, buscar);
+    const r = await basecampRepo.paraArrancar(POR_PAGINA, desde, buscar, misMarcasClave ? misMarcasClave.split(",") : []);
     if (n !== pedido.current) return;
     setTrayendo(false);
     setSugeridas((prev) => (desde ? [...(prev ?? []), ...r.data] : r.data));
     setHayMas(r.hayMas);
-  }, []);
+  }, [misMarcasClave]);
   const tableroListo = planis !== null;
   useEffect(() => {
-    if (!hayBasecamp || !tableroListo) return;
+    // Hasta saber cuáles son sus marcas: si no, se pide dos veces (y la primera sin su orden).
+    if (!hayBasecamp || !tableroListo || !favoritas.loaded) return;
     const t = setTimeout(() => traer(0, buscarTarea), buscarTarea ? 300 : 0);
     return () => clearTimeout(t);
-  }, [hayBasecamp, tableroListo, buscarTarea, sync.ultimo, traer]);
+  }, [hayBasecamp, tableroListo, favoritas.loaded, buscarTarea, sync.ultimo, traer]);
 
   const porCliente = useMemo(() => new Map(clients.map((c) => [c.id, c])), [clients]);
   const q = fold(query.trim());
@@ -132,6 +137,9 @@ export function PlaniShell() {
         .filter((x): x is { tarea: TareaParaArrancar; tipo: TipoPresentacion } => !!x.tipo && (!tipoFiltro || x.tipo.id === tipoFiltro)),
     [sugeridas, tipos, tipoFiltro]
   );
+
+  // Lo que falta arrancar de sus marcas (la base las trae primero): la pila de arriba de "Nueva".
+  const deMisMarcas = useMemo(() => paraArrancar.filter((x) => x.tarea.brand_id && favoritas.has(x.tarea.brand_id)), [paraArrancar, favoritas.ids]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 3. Con todo a la vista, se precargan las presentaciones de la etapa de cada uno (un diseñador,
   // las que están en Diseño), para que abrirlas sea al toque.
@@ -203,7 +211,7 @@ export function PlaniShell() {
             <p className="site-label text-foreground/50">
               Presentaciones <span className="text-primary">\</span> {delMes.length} {delMes.length === 1 ? "presentación" : "presentaciones"}
             </p>
-            <RevealTitle className="mt-4 font-display text-[clamp(3.2rem,10vw,7rem)] leading-[0.86] tracking-[-0.025em]" deps={[anio, mes]}>
+            <RevealTitle key={`${anio}-${mes}`} className="mt-4 font-display text-[clamp(3.2rem,10vw,7rem)] leading-[0.86] tracking-[-0.025em]" deps={[anio, mes]}>
               {MESES[mes - 1]} <em className="text-foreground/25">{anio}</em>
             </RevealTitle>
           </div>
@@ -271,6 +279,13 @@ export function PlaniShell() {
                       deOtroMes={p.anio !== anio || p.mes !== mes ? `${MESES[p.mes - 1]}${p.anio !== anio ? ` ${p.anio}` : ""}` : null}
                     />
                   ))}
+                  {e.value === "redaccion" && deMisMarcas.length > 0 && (
+                    <PilaParaArrancar
+                      items={deMisMarcas}
+                      porCliente={porCliente}
+                      onCrear={(t, tipo) => setNueva({ brandId: t.brand_id, tarea: t, tipo: tipo.id, ...(periodoDelTitulo(t.titulo) ?? { anio, mes }) })}
+                    />
+                  )}
                   {e.value === "redaccion" && (
                     <button
                       type="button"
@@ -370,6 +385,79 @@ export function PlaniShell() {
 
       <NuevaPlaniDialog open={nueva !== null} onOpenChange={(o) => !o && setNueva(null)} inicial={nueva ?? undefined} />
     </>
+  );
+}
+
+/**
+ * Las tareas de Basecamp de tus marcas que todavía no tienen presentación, en pila arriba de "Nueva":
+ * se ve la de arriba y las de atrás asoman. "Ver todas" las abre en lista; crear una la arranca ya con
+ * el cliente, el tipo y el mes de la tarea.
+ */
+function PilaParaArrancar({
+  items,
+  porCliente,
+  onCrear,
+}: {
+  items: { tarea: TareaParaArrancar; tipo: TipoPresentacion }[];
+  porCliente: Map<string, Brand>;
+  onCrear: (t: TareaParaArrancar, tipo: TipoPresentacion) => void;
+}) {
+  const [abierta, setAbierta] = useState(false);
+  const visibles = abierta ? items : items.slice(0, 3);
+  return (
+    <div className="mb-1">
+      <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+        <Star className="h-3 w-3 fill-primary text-primary" /> De tus marcas · {items.length} para arrancar
+      </p>
+      <ul
+        className={cn("relative grid transition-[gap] duration-300 ease-smooth", abierta ? "gap-2" : "gap-0")}
+        // Plegada: cada una asoma 10px arriba de la de adelante (el padding de abajo lo compensa).
+        style={abierta ? undefined : { paddingBottom: `${(visibles.length - 1) * 10}px` }}
+      >
+        {visibles.map(({ tarea: t, tipo }, i) => {
+          const brand = t.brand_id ? (porCliente.get(t.brand_id) ?? null) : null;
+          const atras = !abierta && i > 0;
+          return (
+            <li
+              key={t.id}
+              className={cn(
+                "rounded-[1.25rem] border border-foreground/[0.06] bg-card shadow-[0_1px_2px_hsl(40_30%_20%/0.06)] transition-[transform,opacity] duration-300 ease-smooth",
+                !abierta && "col-start-1 row-start-1"
+              )}
+              style={
+                abierta
+                  ? undefined
+                  : { transform: `translateY(${i * 10}px) scale(${1 - i * 0.04})`, zIndex: visibles.length - i, transformOrigin: "top center" }
+              }
+            >
+              <button
+                type="button"
+                disabled={atras}
+                onClick={() => onCrear(t, tipo)}
+                title="Crear la presentación"
+                className={cn("flex w-full items-start gap-2.5 p-3 text-left", atras && "pointer-events-none opacity-60")}
+              >
+                {brand ? <ClientMark brand={brand} className="h-9 w-9 rounded-xl text-[10px]" pad="p-[14%]" /> : <BasecampMark className="mt-1 h-6 w-6" />}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[11px] text-muted-foreground">{brand?.name ?? t.proyecto?.nombre}</span>
+                  <span className="line-clamp-2 text-[13px] font-semibold leading-snug">{t.titulo}</span>
+                </span>
+                <Plus className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {items.length > 1 && (
+        <button
+          type="button"
+          onClick={() => setAbierta((v) => !v)}
+          className="mt-2 w-full text-center text-xs font-medium text-muted-foreground hover:text-foreground"
+        >
+          {abierta ? "Plegar" : `Ver las ${items.length}`}
+        </button>
+      )}
+    </div>
   );
 }
 

@@ -13,6 +13,7 @@ import { Hint } from "@/components/ui/tooltip";
 import { useBasecampSync } from "@/hooks/useBasecampSync";
 import { useClients } from "@/hooks/useClients";
 import { useEquipo } from "@/hooks/useEquipo";
+import { MarcasDialog } from "@/components/tareas/equipo/MarcasDialog";
 import { useFavoriteClients } from "@/hooks/useFavoriteClients";
 import { useRedacciones } from "@/hooks/useRedacciones";
 import { useIntegraciones } from "@/hooks/useIntegraciones";
@@ -45,8 +46,8 @@ type Stats = [number, string, string][];
 
 /**
  * Clientes: todos de un vistazo, con su logo y sus colores. Cada uno abre su
- * ficha, donde está todo lo que tiene a su nombre. Los favoritos (de cada uno)
- * van primero, aparte.
+ * ficha, donde está todo lo que tiene a su nombre. Los favoritos (de cada uno: sus
+ * marcas principales y secundarias, que se eligen desde acá o en el perfil) van primero, aparte.
  */
 export function ClientsShell() {
   const router = useRouter();
@@ -54,12 +55,14 @@ export function ClientsShell() {
   const { cards, products } = useData();
   const redacciones = useRedacciones();
   const favorites = useFavoriteClients();
+  const [marcasAbierto, setMarcasAbierto] = useState(false);
   const [storedView, setView, viewLoaded] = useStoredState<View>("clientes:vista", "fichas");
   const view = isView(storedView) ? storedView : "fichas";
   const viewIndex = VIEWS.findIndex((v) => v.value === view);
   const [query, setQuery] = useState("");
   const { hayBasecamp, data: integraciones } = useIntegraciones();
-  const { admin } = useEquipo();
+  const equipo = useEquipo();
+  const { admin } = equipo;
   const sync = useBasecampSync({ auto: true });
   // Los clientes que vienen de un proyecto de Basecamp llevan su marquita.
   const [deBasecamp, setDeBasecamp] = useState<Set<string>>(new Set());
@@ -114,7 +117,7 @@ export function ClientsShell() {
           stats={statsOf(client)}
           basecamp={deBasecamp.has(client.id)}
           favorite={favorites.has(client.id)}
-          onFavorite={() => favorites.toggle(client.id)}
+          onFavorite={() => favorites.toggle(client.id, client.name).then((r) => r === "principal" && setMarcasAbierto(true))}
         />
       ))}
       {withNew && <NewItem view={view} onClick={() => create()} />}
@@ -154,6 +157,14 @@ export function ClientsShell() {
           <PanelTitle title="Conexiones del estudio" hint="Los proyectos de Basecamp se suman solos como clientes." />
           <ConexionesPanel />
         </BarPopover>
+        {equipo.data && favorites.yo && (
+          <BarButton
+            label="Mis marcas: principales y secundarias (van primero)"
+            icon={Star}
+            glyph={<Star className="h-[18px] w-[18px]" />}
+            onClick={() => setMarcasAbierto(true)}
+          />
+        )}
         <BarAction label="Nuevo cliente" icon={Plus} onClick={() => create()} />
       </ContextBar>
 
@@ -214,6 +225,10 @@ export function ClientsShell() {
           </div>
         )}
       </main>
+
+      {equipo.data && favorites.yo && marcasAbierto && (
+        <MarcasDialog persona={favorites.yo} data={equipo.data} marcas={clients} editable admin={equipo.admin} propia onClose={() => setMarcasAbierto(false)} />
+      )}
     </>
   );
 }
