@@ -82,5 +82,23 @@ export function primerDiaLibre(anio: number, mes: number, ocupadas: Set<string>)
   return isoDe(anio, mes, 1);
 }
 
+/**
+ * Dónde va una pieza nueva para que quede al final de la presentación: el día hábil siguiente al
+ * último que tiene piezas (o ese mismo día si el mes ya no da más). Con la presentación vacía, el
+ * primer día libre.
+ */
+export function fechaAlFinal(anio: number, mes: number, fechas: string[]) {
+  if (!fechas.length) return primerDiaLibre(anio, mes, new Set());
+  const ultima = fechas.reduce((a, b) => (b > a ? b : a));
+  if (!enElMes(ultima, anio, mes)) return ultima;
+  const { dia } = partes(ultima);
+  for (let d = dia + 1; d <= diasDelMes(anio, mes); d++) {
+    const f = isoDe(anio, mes, d);
+    const dow = aDate(f).getDay();
+    if (dow !== 0 && dow !== 6) return f;
+  }
+  return ultima;
+}
+
 /** "14:30:00" → "14:30" */
 export const horaCorta = (hora: string | null) => (hora ? hora.slice(0, 5) : "");

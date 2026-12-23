@@ -85,8 +85,10 @@ export function EstadoStepper({ value, onChange }: { value: PlaniEstado; onChang
       {ESTADOS.map((e, i) => {
         const hecho = i < actual;
         const aca = i === actual;
+        const ultima = i === ESTADOS.length - 1;
+        // Las etapas se reparten todo el ancho: la última se queda con lo justo y pega al borde derecho.
         return (
-          <li key={e.value} className="flex min-w-[7.5rem] flex-1 items-center">
+          <li key={e.value} className={cn("flex items-center", ultima ? "shrink-0 pl-1" : "min-w-[7.5rem] flex-1")}>
             <button
               type="button"
               onClick={() => onChange(e.value)}

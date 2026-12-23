@@ -176,7 +176,10 @@ export function PiezaCard({ pieza, adaptaciones, brand, rol, update, onDuplicar,
                 <input
                   type="date"
                   value={activa.fecha}
-                  onChange={(e) => e.target.value && set({ fecha: e.target.value }, true)}
+                  onChange={(e) => {
+                    // Al tipear el año el input va pasando por fechas como 0002 o 0020: solo vale una completa.
+                    if (Number(e.target.value.slice(0, 4)) >= 2000) set({ fecha: e.target.value }, true);
+                  }}
                   className="min-w-0 flex-1 rounded-md bg-secondary px-2 py-1 text-xs outline-none"
                   aria-label="Mover a otra fecha"
                 />
