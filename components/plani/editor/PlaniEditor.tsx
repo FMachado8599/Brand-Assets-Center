@@ -53,6 +53,7 @@ import { descargar, nombreArchivo } from "@/lib/plani/descargas";
 import { anotarUso } from "@/lib/uso/registrar";
 import { enElMes, etiquetaArchivo, etiquetaDia, fechaAlFinal, hoyISO } from "@/lib/plani/fechas";
 import { nombreScript, scriptIllustrator } from "@/lib/plani/illustrator";
+import { armarPlanMagnific, nombrePlanMagnific } from "@/lib/plani/magnific-space";
 import { planiRepo } from "@/lib/plani/repo";
 import type { CategorySummary } from "@/lib/emojis/types";
 import type { Formato, Medio, Pieza, PiezaPatch, PlaniEstado, Rol } from "@/lib/plani/types";
@@ -299,6 +300,19 @@ function Editor({ id }: { id: string }) {
     toast("En Illustrator: Archivo → Secuencias de comandos → Otra secuencia de comandos… y elegí el .jsx");
   };
 
+  const descargarPlanMagnific = () => {
+    if (!plani || !brand) return;
+    if (!piezas.length) return toast("La presentación todavía no tiene piezas", "error");
+    const blob = new Blob([JSON.stringify(armarPlanMagnific(plani, brand.name, piezas), null, 2)], { type: "application/json;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = nombrePlanMagnific(plani, brand.name);
+    a.click();
+    anotarUso({ accion: "descarga", tipo: "archivo", formato: "json", item: brand.name });
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast("Plan para Magnific descargado: un panel por día, con indicaciones y referencias");
+  };
+
   /** Todo el material de la presentación en un .zip, con una carpeta por día. */
   const descargarTodo = async () => {
     if (!plani || !brand || bajando !== null) return;
@@ -430,7 +444,10 @@ function Editor({ id }: { id: string }) {
           <BarDivider />
           <BarButton label="Presentación" icon={Presentation} onClick={() => router.push(`/presentaciones/${plani.id}/presentar`)} />
           {rol === "diseno" ? (
-            <BarButton label="Mesas de trabajo para Illustrator (.jsx)" icon={FileDown} onClick={descargarIllustrator} />
+            <>
+              <BarButton label="Mesas de trabajo para Illustrator (.jsx)" icon={FileDown} onClick={descargarIllustrator} />
+              <BarButton label="Plan para Magnific (.json)" icon={FileDown} onClick={descargarPlanMagnific} />
+            </>
           ) : rol === "cm" ? (
             <BarButton
               label={bajando !== null ? `Bajando… ${Math.round(bajando * 100)}%` : "Bajar todo el material (.zip)"}
