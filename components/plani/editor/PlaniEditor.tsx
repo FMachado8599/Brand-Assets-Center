@@ -417,12 +417,12 @@ function Editor({ id }: { id: string }) {
       <BarMigas
         migas={[{ href: "/presentaciones", titulo: "Presentaciones" }]}
         titulo={plani && brand ? `${brand.name} · ${MESES[plani.mes - 1]}` : undefined}
-        desde="lg"
+        desde="2xl"
       >
         {plani && brand ? (
           <span className="flex max-w-[12rem] items-center gap-2 px-1.5">
             <ClientMark brand={brand} className="h-7 w-7 rounded-full text-[10px]" pad="p-[18%]" />
-            <span className="hidden truncate text-sm font-semibold tracking-tight text-cream lg:inline">
+            <span className="hidden truncate text-sm font-semibold tracking-tight text-cream xl:inline">
               {brand.name} · {MESES[plani.mes - 1]}
             </span>
           </span>
@@ -437,15 +437,7 @@ function Editor({ id }: { id: string }) {
           <BarDivider />
           <BarButton label="Presentación" icon={Presentation} onClick={() => router.push(`/presentaciones/${plani.id}/presentar`)} />
           {rol === "diseno" ? (
-            <>
-              <BarButton label="Mesas de trabajo para Illustrator (.jsx)" icon={FileDown} onClick={descargarIllustrator} />
-              <BarAction
-                compact
-                label="Pasar a Magnific"
-                icon={Workflow}
-                onClick={() => (piezas.length ? setMagnificAbierto(true) : toast("La presentación todavía no tiene piezas", "error"))}
-              />
-            </>
+            <BarButton label="Mesas de trabajo para Illustrator (.jsx)" icon={FileDown} onClick={descargarIllustrator} />
           ) : rol === "cm" ? (
             <BarButton
               label={bajando !== null ? `Bajando… ${Math.round(bajando * 100)}%` : "Bajar todo el material (.zip)"}
@@ -575,6 +567,19 @@ function Editor({ id }: { id: string }) {
               </button>
             </div>
           </BarPopover>
+          {/* En las tres vistas. En notebooks se acorta para que la barra entre entera. */}
+          <Hint label="Pasar a Magnific">
+            <BarAction
+              label="Pasar a Magnific"
+              icon={Workflow}
+              compact={false}
+              className="gap-0 md:px-3 xl:gap-1.5 xl:px-4"
+              onClick={() => (piezas.length ? setMagnificAbierto(true) : toast("La presentación todavía no tiene piezas", "error"))}
+            >
+              <span className="hidden min-[1360px]:inline">Pasar a </span>
+              <span className="hidden xl:inline">Magnific</span>
+            </BarAction>
+          </Hint>
           <EstadoGuardado estado={guardado} />
         </>
       )}
