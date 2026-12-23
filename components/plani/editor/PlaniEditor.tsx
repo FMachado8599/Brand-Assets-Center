@@ -21,6 +21,7 @@ import {
   RefreshCw,
   Share2,
   Trash2,
+  Workflow,
 } from "lucide-react";
 import { MissingConfig } from "@/components/board/MissingConfig";
 import { ClientMark } from "@/components/clients/ClientMark";
@@ -53,7 +54,6 @@ import { descargar, nombreArchivo } from "@/lib/plani/descargas";
 import { anotarUso } from "@/lib/uso/registrar";
 import { enElMes, etiquetaArchivo, etiquetaDia, fechaAlFinal, hoyISO } from "@/lib/plani/fechas";
 import { nombreScript, scriptIllustrator } from "@/lib/plani/illustrator";
-import { armarPlanMagnific, nombrePlanMagnific, resolverReferencias } from "@/lib/plani/magnific-space";
 import { planiRepo } from "@/lib/plani/repo";
 import type { CategorySummary } from "@/lib/emojis/types";
 import type { Formato, Medio, Pieza, PiezaPatch, PlaniEstado, Rol } from "@/lib/plani/types";
@@ -71,6 +71,7 @@ import { Lightbox } from "../Lightbox";
 import { Calendario, FeedGrid } from "../Overview";
 import { RevealTitle } from "../Reveal";
 import { EstadoStepper, NuevaPiezaMenu } from "./bits";
+import { ExportarMagnific } from "./ExportarMagnific";
 import { PiezaCard } from "./PiezaCard";
 
 /** Lleva hasta un día o una pieza y la marca un momento. */
@@ -177,7 +178,7 @@ function Editor({ id }: { id: string }) {
   const [pickTarea, setPickTarea] = useState(false);
   const [lightbox, setLightbox] = useState<{ medios: Medio[]; index: number } | null>(null);
   const [bajando, setBajando] = useState<number | null>(null);
-  const [armandoPlan, setArmandoPlan] = useState(false);
+  const [magnificAbierto, setMagnificAbierto] = useState(false);
   const comentarios = useComentarios(id);
   const gente = useGenteParaMencionar();
 
@@ -299,32 +300,6 @@ function Editor({ id }: { id: string }) {
     anotarUso({ accion: "descarga", tipo: "script", formato: "jsx", item: brand.name });
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     toast("En Illustrator: Archivo → Secuencias de comandos → Otra secuencia de comandos… y elegí el .jsx");
-  };
-
-  const descargarPlanMagnific = async () => {
-    if (!plani || !brand || armandoPlan) return;
-    if (!piezas.length) return toast("La presentación todavía no tiene piezas", "error");
-    setArmandoPlan(true);
-    try {
-      // Los links de Pinterest e Instagram se leen con lo mismo que Descargas: el plan lleva las imágenes ya resueltas.
-      const plan = await resolverReferencias(armarPlanMagnific(plani, brand.name, piezas), async (url) => {
-        const r = await fetch(`/api/descargas/info?url=${encodeURIComponent(url)}`);
-        const data = await r.json().catch(() => null);
-        if (!r.ok) throw new Error(data?.error ?? "No se pudo leer el link");
-        return data;
-      });
-      const fallas = plan.paneles.flatMap((d) => d.piezas.flatMap((p) => p.referencias.filter((r) => r.error))).length;
-      const blob = new Blob([JSON.stringify(plan, null, 2)], { type: "application/json;charset=utf-8" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = nombrePlanMagnific(plani, brand.name);
-      a.click();
-      anotarUso({ accion: "descarga", tipo: "archivo", formato: "json", item: brand.name });
-      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-      toast(fallas ? `Plan para Magnific descargado · ${fallas} link${fallas === 1 ? "" : "s"} no se pudieron leer (figuran con su error)` : "Plan para Magnific descargado: un panel por día, con indicaciones y referencias");
-    } finally {
-      setArmandoPlan(false);
-    }
   };
 
   /** Todo el material de la presentación en un .zip, con una carpeta por día. */
@@ -461,10 +436,9 @@ function Editor({ id }: { id: string }) {
             <>
               <BarButton label="Mesas de trabajo para Illustrator (.jsx)" icon={FileDown} onClick={descargarIllustrator} />
               <BarButton
-                label={armandoPlan ? "Leyendo las referencias…" : "Plan para Magnific (.json)"}
-                icon={FileDown}
-                glyph={armandoPlan ? <Loader2 className="h-[18px] w-[18px] animate-spin" /> : undefined}
-                onClick={descargarPlanMagnific}
+                label="Pasar a Magnific"
+                icon={Workflow}
+                onClick={() => (piezas.length ? setMagnificAbierto(true) : toast("La presentación todavía no tiene piezas", "error"))}
               />
             </>
           ) : rol === "cm" ? (
@@ -848,6 +822,7 @@ function Editor({ id }: { id: string }) {
       </div>
       <VolverArriba />
 
+      {plani && brand && <ExportarMagnific key={plani.id} open={magnificAbierto} onOpenChange={setMagnificAbierto} plani={plani} cliente={brand.name} piezas={piezas} />}
       <Lightbox
         medios={lightbox?.medios ?? []}
         index={lightbox?.index ?? null}

@@ -15,15 +15,16 @@ type Guardado = { state: string; volver: string; invitacion?: string };
 
 /**
  * volver: a qué pantalla volver (si no, el ?volver= del pedido). invitacion: la llave del link con el
- * que alguien autoriza sin entrar a la app (Basecamp), para usarla a la vuelta.
+ * que alguien autoriza sin entrar a la app (Basecamp), para usarla a la vuelta. state: si el link de
+ * autorizar ya se armó con uno (Magnific).
  */
 export function empezarOAuth(
   request: NextRequest,
   proveedor: Proveedor,
   authorizeUrl: (state: string) => string,
-  opciones: { volver?: string; invitacion?: string } = {}
+  opciones: { volver?: string; invitacion?: string; state?: string } = {}
 ) {
-  const state = randomState();
+  const state = opciones.state ?? randomState();
   const volver = safeNext(opciones.volver ?? request.nextUrl.searchParams.get("volver"));
   const response = NextResponse.redirect(authorizeUrl(state));
   const guardado: Guardado = { state, volver, ...(opciones.invitacion ? { invitacion: opciones.invitacion } : {}) };

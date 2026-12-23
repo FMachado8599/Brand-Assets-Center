@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpRight, EyeOff, FolderOpen, HardDrive, Loader2, RefreshCw, Search, Unplug } from "lucide-react";
+import { ArrowUpRight, EyeOff, FolderOpen, HardDrive, Loader2, RefreshCw, Search, Unplug, Workflow } from "lucide-react";
 import { ClientMark } from "@/components/clients/ClientMark";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toaster";
@@ -25,17 +25,17 @@ function hace(iso: string | null | undefined) {
   return new Date(iso).toLocaleDateString("es-UY", { day: "numeric", month: "short" });
 }
 
-async function desconectar(proveedor: "basecamp" | "google") {
+async function desconectar(proveedor: "basecamp" | "google" | "magnific") {
   const r = await fetch(`/api/integraciones?proveedor=${proveedor}`, { method: "DELETE" });
   if (!r.ok) toast("No se pudo desconectar", "error");
-  else toast(proveedor === "basecamp" ? "Basecamp desconectado" : "Drive desconectado");
+  else toast(proveedor === "basecamp" ? "Basecamp desconectado" : proveedor === "magnific" ? "Magnific desconectado" : "Drive desconectado");
   refreshIntegraciones();
 }
 
 /**
- * Las conexiones del estudio, para el popover de la barra: Basecamp (proyectos → clientes, tareas)
- * y el Drive (material final). Una sola conexión de cada una para todos, y las manejan los admins:
- * Basecamp en Ajustes → Basecamp; el Drive, acá.
+ * Las conexiones del estudio, para el popover de la barra: Basecamp (proyectos → clientes, tareas),
+ * el Drive (material final) y Magnific (los Spaces). Una sola conexión de cada una para todos, y las
+ * manejan los admins: Basecamp en Ajustes → Basecamp; las otras, acá.
  */
 export function ConexionesPanel() {
   const { data, error, sinMigracion, loaded, hayBasecamp } = useIntegraciones();
@@ -60,6 +60,7 @@ export function ConexionesPanel() {
 
   const bc = data.basecamp;
   const g = data.google;
+  const m = data.magnific;
   const resumen = data.sync?.resumen;
 
   return (
@@ -175,6 +176,32 @@ export function ConexionesPanel() {
               <p className="mt-1.5 text-xs text-muted-foreground">Lo conecta un admin de la app.</p>
             )}
           </>
+        )}
+      </section>
+
+      <section className="rounded-xl bg-secondary/55 p-3">
+        <div className="flex items-center gap-2">
+          <Workflow className="h-5 w-5" />
+          <span className="flex-1 text-sm font-semibold">Magnific</span>
+          {m && admin && (
+            <button type="button" onClick={() => desconectar("magnific")} title="Desconectar" aria-label="Desconectar Magnific" className="grid h-7 w-7 place-items-center rounded-full text-muted-foreground hover:bg-card hover:text-foreground">
+              <Unplug className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+        <p className="mt-1.5 text-xs text-muted-foreground">
+          {m
+            ? `${m.cuenta_nombre ?? m.cuenta_id ?? "Conectado"} · los Spaces de las presentaciones se crean con esta cuenta.`
+            : "Arma el Space de cada presentación con sus referencias, indicaciones y nodos ya conectados. Conectalo con la cuenta de Magnific del estudio."}
+        </p>
+        {!data.listo.secreto ? (
+          <p className="mt-1.5 text-xs text-muted-foreground">Falta configurar en el servidor: INTEGRACIONES_SECRET.</p>
+        ) : m ? null : admin ? (
+          <a href={conectarUrl("magnific")} className="mt-2.5 inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground hover:brightness-95">
+            Conectar Magnific
+          </a>
+        ) : (
+          <p className="mt-1.5 text-xs text-muted-foreground">Lo conecta un admin de la app.</p>
         )}
       </section>
 
