@@ -40,6 +40,7 @@ import { toast } from "@/components/ui/toaster";
 import { periodoDelTitulo } from "@/lib/plani/basecamp";
 import { useClients } from "@/hooks/useClients";
 import { useIntegraciones } from "@/hooks/useIntegraciones";
+import { useOAuthResult } from "@/hooks/useOAuthResult";
 import { useComentarios } from "@/hooks/useComentarios";
 import { usePlani } from "@/hooks/usePlani";
 import { useEquipo } from "@/hooks/useEquipo";
@@ -179,6 +180,8 @@ function Editor({ id }: { id: string }) {
   const [lightbox, setLightbox] = useState<{ medios: Medio[]; index: number } | null>(null);
   const [bajando, setBajando] = useState<number | null>(null);
   const [magnificAbierto, setMagnificAbierto] = useState(false);
+  // Al volver de conectar Magnific desde acá, se sigue donde se estaba.
+  useOAuthResult((proveedor) => proveedor === "magnific" && setMagnificAbierto(true));
   const comentarios = useComentarios(id);
   const gente = useGenteParaMencionar();
 

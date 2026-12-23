@@ -959,13 +959,33 @@ Donde se prepara el material de una tarea para mostrárselo al cliente. Cada pre
 - **Para el cliente**: un link privado (`/p/<token>`) donde la ve, comenta y aprueba sin cuenta. Las credenciales del Drive nunca salen del servidor: la base solo confirma que el archivo es de esa presentación, y el servidor abre el Drive con una llave propia (sale de `INTEGRACIONES_SECRET`, que tiene que estar como *Sensitive* en Vercel).
 - **Descargas**: el material baja de a pedazos y va directo a un archivo en la compu (en Chrome y Edge), así ni un .zip de varios GB pasa por la memoria del navegador.
 
+- **Pasar a Magnific** (en la barra, con la vista de Diseño): arma el Space del mes con un panel por pieza. Ver "De la presentación a Magnific".
+
 En el código se sigue llamando `plani` (empezó como la planificación del mes): `components/plani`, `lib/plani`.
 
 ### Activarlo (una sola vez)
 
 1. En Supabase → SQL Editor, correr `supabase/migracion-presentaciones.sql`, `supabase/migracion-presentaciones-cliente.sql` y `supabase/migracion-presentaciones-board.sql`, en ese orden (después de `migracion-integraciones.sql`, `migracion-equipo.sql`, `migracion-flujo.sql` y `migracion-notificaciones.sql`). Si existían las tablas de Planificación, se renombran sin perder nada.
 2. En Google Cloud, en el cliente OAuth del Drive: sumar el permiso `https://www.googleapis.com/auth/drive` en la pantalla de consentimiento (*Data access*) y dejar la app **en producción** (*In production*): en "Testing" la conexión se vence cada 7 días. Como Google no la revisó, al conectar muestra "Google no verificó esta app": *Avanzado → Ir a …*. Solo lo ve quien conecta.
-3. Un admin conecta el Drive del estudio (Presentaciones → Basecamp y Drive) con la cuenta que tiene PAUTAS DIGITAL, y pega el link de esa carpeta como raíz. Además de lo anterior, necesita `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` e `INTEGRACIONES_SECRET`, y la dirección de vuelta `/api/auth/google/callback` en el cliente OAuth de Google Cloud.
+3. Un admin conecta el Drive del estudio (Presentaciones → Conexiones) con la cuenta que tiene PAUTAS DIGITAL, y pega el link de esa carpeta como raíz. Además de lo anterior, necesita `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` e `INTEGRACIONES_SECRET`, y la dirección de vuelta `/api/auth/google/callback` en el cliente OAuth de Google Cloud.
+
+### De la presentación a Magnific
+
+El botón **Pasar a Magnific** crea un Space nuevo ("Plani | Marca | Mes") en la carpeta de Magnific que se elija (propone la de la marca y el mes) y le arma un panel por pieza, igual que a mano:
+
+- **Referencias**: los links de Pinterest e Instagram se bajan con lo mismo que Descargas (de un video, la portada; con `?img_index=3`, solo esa foto) y se suman las que Redacción subió al Drive. Hasta 6 por pieza.
+- **Producto**: los assets que sean una imagen suelta del Drive. Si no hay, queda el lugar vacío y ya conectado, para soltarle la imagen. Los demás links (una carpeta, una web) quedan en un nodo de texto del panel.
+- **Indicaciones**: lo que escribió Redacción (en un carrusel, slide por slide).
+- **Assistant, generador y resultados**: con el modelo, el formato y las conexiones de siempre. El Assistant recibe la BIBLIA (la guía de prompts), que se copia del último Space "Plani" que la tenga: para cambiarla alcanza con editarla ahí. Nunca se guarda en este repo.
+
+**No genera imágenes ni gasta créditos**, y no toca los Spaces que ya existen: siempre crea uno nuevo. Las adaptaciones a historia no llevan panel (usan la imagen de su post). Si un panel falla, los demás siguen y se puede reintentar ese solo. También se puede bajar el plan en un `.json`, para dárselo a Claude con la conexión de Magnific.
+
+Cómo funciona: la API con key de Magnific (`MAGNIFIC_API_KEY`) no maneja Spaces, así que se usa su servidor MCP (`https://mcp.magnific.com/mcp`), que entra con la cuenta del estudio (OAuth). La app se registra sola al conectar; los tokens y ese registro se guardan cifrados en `integraciones` y se renuevan solos. Los nodos los arma `lib/magnific/space.server.ts` (un pedido por pieza, para no pasar el límite de tiempo de Vercel) y lo que se le pide al Assistant está en `lib/plani/magnific-space.ts`.
+
+**Activarlo (una sola vez)**
+
+1. Correr `supabase/migracion-magnific.sql` (`Feature | Magnific`) después de `migracion-slack.sql`. Se puede repetir: no mueve datos.
+2. Un admin toca **Conectar Magnific** (Presentaciones → Conexiones) y entra con la cuenta de Magnific del estudio. Necesita `INTEGRACIONES_SECRET`; no hace falta ninguna key.
 
 ## Cumpleaños
 

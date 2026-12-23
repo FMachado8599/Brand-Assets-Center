@@ -5,12 +5,15 @@ import { CheckCircle2, AlertCircle } from "lucide-react";
 type Toast = { id: number; message: string; kind: "ok" | "error" };
 
 let emit: ((t: Omit<Toast, "id">) => void) | null = null;
+/** Los avisos de antes de que el Toaster esté montado (ej: al volver de conectar una cuenta): se muestran al montarse. */
+const enEspera: Omit<Toast, "id">[] = [];
 
 /** Lo que tarda en leerse: los avisos cortos se van rápido; los largos (ej: "iniciá sesión…") esperan más. */
 const readingTime = (message: string) => Math.min(9000, Math.max(3200, 2000 + message.length * 55));
 
 export function toast(message: string, kind: "ok" | "error" = "ok") {
-  emit?.({ message, kind });
+  if (emit) emit({ message, kind });
+  else enEspera.push({ message, kind });
 }
 
 export function Toaster() {
@@ -22,6 +25,7 @@ export function Toaster() {
       setItems((prev) => [...prev, { ...t, id }]);
       setTimeout(() => setItems((prev) => prev.filter((i) => i.id !== id)), readingTime(t.message));
     };
+    enEspera.splice(0).forEach(emit);
     return () => {
       emit = null;
     };

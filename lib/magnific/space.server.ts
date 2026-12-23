@@ -139,6 +139,7 @@ async function imagenesDePieza(db: SupabaseClient, p: Pieza) {
     try {
       if (linkConImagen(l.url)) return await deLink(db, l.url, nombre);
       if (id) return [await deDrive(drive, id, nombre)];
+      avisos.push(`${l.label || l.url}: no es una imagen suelta, el link quedó en el panel`);
     } catch (e) {
       const motivo = e instanceof DownloadError || e instanceof Error ? e.message : "no se pudo leer";
       avisos.push(`${l.label || l.url}: ${motivo}`);
