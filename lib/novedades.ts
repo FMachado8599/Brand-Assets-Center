@@ -37,6 +37,20 @@ export const TIPO_NOVEDAD: Record<TipoNovedad, { label: string; plural: string }
 
 export const NOVEDADES: Novedad[] = [
   {
+    id: "2026-12-redaccion-word-docs",
+    fecha: "2026-12-23",
+    tipo: "nuevo",
+    herramienta: "redaccion",
+    titulo: "Redacción: importá y exportá Word y Google Docs",
+    bajada: "Si ya tenés el texto en un Word o un Google Doc, traelo; y si lo escribiste acá, llevátelo con su formato.",
+    puntos: [
+      "Importar: subí un Word (.docx) o pegá el link de un Google Doc y se abre como redacción nueva.",
+      "Exportar: bajalo como Word (.docx) o creá un Google Doc en el Drive del estudio, en Redacción / tu cliente.",
+      "Se mantienen negrita, cursiva, subrayado, tachado, títulos y listas. Colores, tablas e imágenes no.",
+    ],
+    href: "/redaccion",
+  },
+  {
     id: "2026-12-app-del-celu",
     fecha: "2026-12-16",
     tipo: "nuevo",
