@@ -8,6 +8,8 @@ import {
   Copy,
   CopyPlus,
   Download,
+  FileDown,
+  FileUp,
   Hash,
   History,
   Keyboard,
@@ -16,6 +18,7 @@ import {
   Plus,
   RemoveFormatting,
   Share2,
+  FileText,
   Trash2,
   X,
   type LucideIcon,
@@ -55,6 +58,8 @@ import { cn } from "@/lib/utils";
 import { Bubble, ClientPicker, PANELS, SyncBadge, TitleInput, type PanelKind } from "./EditorParts";
 import { EmojiPanel } from "./EmojiPanel";
 import { HashtagPanel } from "./HashtagPanel";
+import { descargar, docToDocx, nombreDocx } from "@/lib/redaccion/word";
+import { ImportarWord, type Importada } from "./ImportarWord";
 import { RecentList } from "./RecentList";
 import { Kbd, WritingEditor, type HashtagOption, type WritingEditorHandle } from "./WritingEditor";
 
@@ -131,6 +136,7 @@ export function RedaccionShell({ categories }: { categories: CategorySummary[] }
   const [panelFocus, setPanelFocus] = useState(false);
   const [listsOpen, setListsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   /** La que se creó al empezar a escribir una nueva: los cambios siguientes van a ella aunque todavía no se haya vuelto a pintar. */
   const created = useRef<string | null>(null);
@@ -378,6 +384,44 @@ export function RedaccionShell({ categories }: { categories: CategorySummary[] }
     }
   };
 
+  /** Exporta el texto con formato a Word (se descarga) o a Google Doc (se crea en el Drive del estudio). */
+  const exportDocx = async (destino: "word" | "google") => {
+    setExportOpen(false);
+    const out = editor.current?.exports();
+    if (!out || !text.trim()) return toast("Todavía no hay nada para exportar", "error");
+    const titulo = current?.title ?? DEFAULT_TITLE;
+    const item = brands.find((b) => b.id === brandId)?.name ?? null;
+    try {
+      const blob = await docToDocx(out.doc);
+      if (destino === "word") {
+        descargar(blob, nombreDocx(titulo));
+        anotarUso({ accion: "descarga", tipo: "texto", formato: "docx", item });
+        return;
+      }
+      toast("Creando el Google Doc…");
+      const form = new FormData();
+      form.set("archivo", blob, nombreDocx(titulo));
+      form.set("titulo", titulo);
+      if (brandId) form.set("brandId", brandId);
+      const r = await fetch("/api/redaccion/google", { method: "POST", body: form });
+      const d = (await r.json().catch(() => ({}))) as { url?: string; carpeta?: string; error?: string };
+      if (!r.ok || !d.url) throw new Error(d.error ?? "No se pudo crear el Google Doc");
+      anotarUso({ accion: "descarga", tipo: "texto", formato: "gdoc", item });
+      if (window.open(d.url, "_blank", "noopener")) toast(`Creado en Drive (${d.carpeta})`);
+      else toast((await copyPlain(d.url)) ? `Creado en Drive (${d.carpeta}). Link copiado.` : `Creado en Drive (${d.carpeta})`);
+    } catch (e) {
+      toast((e as Error).message || "No se pudo exportar", "error");
+    }
+  };
+
+  /** Lo importado entra como redacción nueva, con el cliente que se estaba usando. */
+  const importar = (i: Importada) => {
+    dropIfEmpty(current);
+    const item = store.create({ title: i.title, html: i.html, body: i.body, brandId: current ? current.brandId : draftBrand });
+    show(item.id);
+    setListsOpen(false);
+  };
+
   const share = async () => {
     setExportOpen(false);
     try {
@@ -563,6 +607,9 @@ export function RedaccionShell({ categories }: { categories: CategorySummary[] }
             <Shortcuts />
           </BarPopover>
         </span>
+        <BarPopover label="Importar" icon={FileUp} className="w-72 p-1.5" open={importOpen} onOpenChange={setImportOpen}>
+          <ImportarWord onImport={importar} onDone={() => setImportOpen(false)} />
+        </BarPopover>
         <BarPopover label="Exportar" icon={Share2} className="w-72 p-1.5" open={exportOpen} onOpenChange={setExportOpen}>
           <ExportItem icon={ClipboardCopy} label="Copiar todo" hint="Ctrl Enter" onClick={() => copy("all")} />
           <ExportItem icon={RemoveFormatting} label="Copiar sin formato" onClick={() => copy("plain")} />
@@ -573,6 +620,8 @@ export function RedaccionShell({ categories }: { categories: CategorySummary[] }
           <ExportItem icon={Hash} label="Copiar solo los hashtags" onClick={() => copy("hashtags")} />
           <div className="my-1 h-px bg-border" />
           <ExportItem icon={Download} label="Descargar .txt" onClick={download} />
+          <ExportItem icon={FileDown} label="Descargar Word (.docx)" hint="con formato" onClick={() => exportDocx("word")} />
+          <ExportItem icon={FileText} label="Crear Google Doc" hint="en Drive" onClick={() => exportDocx("google")} />
           {canShare && <ExportItem icon={Share2} label="Compartir…" hint="WhatsApp, mail…" onClick={share} />}
         </BarPopover>
         <BarAction label={copied ? "Copiado" : "Copiar texto"} icon={copied ? Check : ClipboardCopy} onClick={() => copy("all")}>
