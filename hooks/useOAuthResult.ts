@@ -5,18 +5,18 @@ import { toast } from "@/components/ui/toaster";
 import { refreshIntegraciones } from "@/hooks/useIntegraciones";
 
 /**
- * Al volver de conectar Basecamp o Google, la URL trae el resultado (?basecamp=conectado,
+ * Al volver de conectar Basecamp, Google o Magnific, la URL trae el resultado (?basecamp=conectado,
  * ?google=error&motivo=…): se avisa y se limpia la URL.
  */
-export function useOAuthResult(onConectado?: (proveedor: "basecamp" | "google") => void) {
+export function useOAuthResult(onConectado?: (proveedor: "basecamp" | "google" | "magnific") => void) {
   useEffect(() => {
     const url = new URL(window.location.href);
     let tocado = false;
-    for (const proveedor of ["basecamp", "google"] as const) {
+    for (const proveedor of ["basecamp", "google", "magnific"] as const) {
       const r = url.searchParams.get(proveedor);
       if (!r) continue;
       tocado = true;
-      const nombre = proveedor === "basecamp" ? "Basecamp" : "el Drive";
+      const nombre = proveedor === "basecamp" ? "Basecamp" : proveedor === "magnific" ? "Magnific" : "el Drive";
       if (r === "conectado") {
         toast(`Listo: ${nombre} quedó conectado`);
         onConectado?.(proveedor);

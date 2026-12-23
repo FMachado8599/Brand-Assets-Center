@@ -21,10 +21,12 @@ import {
   RefreshCw,
   Share2,
   Trash2,
+  Workflow,
 } from "lucide-react";
 import { MissingConfig } from "@/components/board/MissingConfig";
 import { ClientMark } from "@/components/clients/ClientMark";
 import {
+  BarAction,
   BarButton,
   BarDivider,
   BarMigas,
@@ -39,6 +41,7 @@ import { toast } from "@/components/ui/toaster";
 import { periodoDelTitulo } from "@/lib/plani/basecamp";
 import { useClients } from "@/hooks/useClients";
 import { useIntegraciones } from "@/hooks/useIntegraciones";
+import { useOAuthResult } from "@/hooks/useOAuthResult";
 import { useComentarios } from "@/hooks/useComentarios";
 import { usePlani } from "@/hooks/usePlani";
 import { useEquipo } from "@/hooks/useEquipo";
@@ -70,6 +73,7 @@ import { Lightbox } from "../Lightbox";
 import { Calendario, FeedGrid } from "../Overview";
 import { RevealTitle } from "../Reveal";
 import { EstadoStepper, NuevaPiezaMenu } from "./bits";
+import { ExportarMagnific } from "./ExportarMagnific";
 import { PiezaCard } from "./PiezaCard";
 
 /** Lleva hasta un día o una pieza y la marca un momento. */
@@ -176,6 +180,9 @@ function Editor({ id }: { id: string }) {
   const [pickTarea, setPickTarea] = useState(false);
   const [lightbox, setLightbox] = useState<{ medios: Medio[]; index: number } | null>(null);
   const [bajando, setBajando] = useState<number | null>(null);
+  const [magnificAbierto, setMagnificAbierto] = useState(false);
+  // Al volver de conectar Magnific desde acá, se sigue donde se estaba.
+  useOAuthResult((proveedor) => proveedor === "magnific" && setMagnificAbierto(true));
   const comentarios = useComentarios(id);
   const gente = useGenteParaMencionar();
 
@@ -430,7 +437,15 @@ function Editor({ id }: { id: string }) {
           <BarDivider />
           <BarButton label="Presentación" icon={Presentation} onClick={() => router.push(`/presentaciones/${plani.id}/presentar`)} />
           {rol === "diseno" ? (
-            <BarButton label="Mesas de trabajo para Illustrator (.jsx)" icon={FileDown} onClick={descargarIllustrator} />
+            <>
+              <BarButton label="Mesas de trabajo para Illustrator (.jsx)" icon={FileDown} onClick={descargarIllustrator} />
+              <BarAction
+                compact
+                label="Pasar a Magnific"
+                icon={Workflow}
+                onClick={() => (piezas.length ? setMagnificAbierto(true) : toast("La presentación todavía no tiene piezas", "error"))}
+              />
+            </>
           ) : rol === "cm" ? (
             <BarButton
               label={bajando !== null ? `Bajando… ${Math.round(bajando * 100)}%` : "Bajar todo el material (.zip)"}
@@ -812,6 +827,7 @@ function Editor({ id }: { id: string }) {
       </div>
       <VolverArriba />
 
+      {plani && brand && <ExportarMagnific key={plani.id} open={magnificAbierto} onOpenChange={setMagnificAbierto} plani={plani} cliente={brand.name} tipo={tipo.nombre} piezas={piezas} />}
       <Lightbox
         medios={lightbox?.medios ?? []}
         index={lightbox?.index ?? null}

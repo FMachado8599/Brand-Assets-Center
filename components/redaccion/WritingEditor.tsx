@@ -58,7 +58,7 @@ export type WritingEditorHandle = {
    */
   escape: () => boolean;
   /** El texto en cada formato de exportación (ver lib/redaccion/export). */
-  exports: () => { html: string; plain: string; whatsapp: string; unicode: string; formatted: boolean } | null;
+  exports: () => { html: string; plain: string; whatsapp: string; unicode: string; formatted: boolean; doc: DocNode } | null;
 };
 
 export type HashtagOption = { tag: string; hint?: string };
@@ -318,6 +318,7 @@ export const WritingEditor = forwardRef<WritingEditorHandle, Props>(function Wri
           whatsapp: docToWhatsApp(doc),
           unicode: docToUnicode(doc),
           formatted: hasFormatting(doc),
+          doc,
         };
       },
     }),

@@ -193,7 +193,7 @@ export function PlaniShell() {
         <BarSearch value={query} onChange={setQuery} placeholder="Buscar cliente…" busy={sync.corriendo} />
         <BarDivider />
         <BarPopover
-          label="Basecamp y Drive"
+          label="Conexiones"
           glyph={sync.corriendo ? <Loader2 className="h-[18px] w-[18px] animate-spin" /> : <Plug className="h-[18px] w-[18px]" />}
           badge={conexionesPendientes || undefined}
           align="end"

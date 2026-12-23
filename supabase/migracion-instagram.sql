@@ -20,4 +20,4 @@ end $$;
 
 alter table public.integraciones drop constraint if exists integraciones_proveedor;
 alter table public.integraciones add constraint integraciones_proveedor
-  check (proveedor in ('basecamp', 'google', 'influencity', 'instagram', 'slack'));
+  check (proveedor in ('basecamp', 'google', 'influencity', 'instagram', 'slack', 'magnific'));

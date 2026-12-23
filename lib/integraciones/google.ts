@@ -14,6 +14,8 @@ const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const API = "https://www.googleapis.com/drive/v3";
 const UPLOAD = "https://www.googleapis.com/upload/drive/v3";
 const FOLDER = "application/vnd.google-apps.folder";
+const GOOGLE_DOC = "application/vnd.google-apps.document";
+const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 /**
  * Drive completo, no solo drive.file: la app trabaja sobre las carpetas que ya tiene el estudio
@@ -306,6 +308,43 @@ export class Drive {
       body: JSON.stringify({ trashed: true }),
     });
     if (!r.ok && r.status !== 404) throw new Error(`Drive no pudo mover el archivo a la papelera (${r.status})`);
+  }
+
+  /**
+   * Sube un .docx y Drive lo convierte en Google Doc (editable, con el formato). Va en una sola
+   * pedida "multipart": son textos, no hace falta la subida resumable de los videos.
+   */
+  async subirComoDoc(input: { nombre: string; docx: ArrayBuffer; carpeta: string }) {
+    const limite = `herramientas${Date.now().toString(36)}`;
+    const meta = JSON.stringify({ name: limpiarNombre(input.nombre), mimeType: GOOGLE_DOC, parents: [input.carpeta] });
+    const enc = new TextEncoder();
+    const cuerpo = new Blob([
+      enc.encode(`--${limite}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n`),
+      enc.encode(`--${limite}\r\nContent-Type: ${DOCX}\r\n\r\n`),
+      input.docx,
+      enc.encode(`\r\n--${limite}--`),
+    ]);
+    return this.json<DriveFile>(`${UPLOAD}/files?uploadType=multipart&supportsAllDrives=true&fields=id,name,webViewLink`, {
+      method: "POST",
+      headers: { "Content-Type": `multipart/related; boundary=${limite}` },
+      body: cuerpo,
+    });
+  }
+
+  /** Un Google Doc (o un .docx que ya está en Drive) como bytes de .docx, con su nombre. */
+  async leerComoDocx(id: string) {
+    const f = await this.file(id, "id,name,mimeType");
+    const esDoc = f.mimeType === GOOGLE_DOC;
+    if (!esDoc && f.mimeType !== DOCX) throw new Error("Ese link no es un Google Doc ni un archivo de Word.");
+    const url = esDoc
+      ? `${API}/files/${encodeURIComponent(id)}/export?mimeType=${encodeURIComponent(DOCX)}`
+      : `${API}/files/${encodeURIComponent(id)}?alt=media&supportsAllDrives=true`;
+    const r = await this.fetch(url);
+    if (!r.ok) {
+      const body = await r.json().catch(() => ({}));
+      throw new Error(`Drive no pudo leer el documento (${r.status}): ${body?.error?.message ?? "sin detalle"}`);
+    }
+    return { nombre: f.name, docx: await r.arrayBuffer() };
   }
 
   /** El contenido del archivo, tal cual (con Range, para que los videos se puedan adelantar). */

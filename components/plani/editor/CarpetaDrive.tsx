@@ -177,10 +177,10 @@ function ElegirCarpeta({
 
         {!estado.completo ? (
           <p className="rounded-xl bg-secondary/60 p-3 text-sm">
-            Falta volver a conectar el Drive con el permiso para ver las carpetas del estudio (lo hace un admin, en Presentaciones → Basecamp y Drive).
+            Falta volver a conectar el Drive con el permiso para ver las carpetas del estudio (lo hace un admin, en Presentaciones → Conexiones).
           </p>
         ) : !estado.raiz ? (
-          <p className="rounded-xl bg-secondary/60 p-3 text-sm">Falta que un admin elija la carpeta raíz (ej: PAUTAS DIGITAL), en Presentaciones → Basecamp y Drive.</p>
+          <p className="rounded-xl bg-secondary/60 p-3 text-sm">Falta que un admin elija la carpeta raíz (ej: PAUTAS DIGITAL), en Presentaciones → Conexiones.</p>
         ) : (
           <div className="space-y-5">
             {sug && sug.pasos.length > 0 && (
