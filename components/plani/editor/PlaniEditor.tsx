@@ -53,7 +53,7 @@ import { descargar, nombreArchivo } from "@/lib/plani/descargas";
 import { anotarUso } from "@/lib/uso/registrar";
 import { enElMes, etiquetaArchivo, etiquetaDia, fechaAlFinal, hoyISO } from "@/lib/plani/fechas";
 import { nombreScript, scriptIllustrator } from "@/lib/plani/illustrator";
-import { armarPlanMagnific, nombrePlanMagnific } from "@/lib/plani/magnific-space";
+import { armarPlanMagnific, nombrePlanMagnific, resolverReferencias } from "@/lib/plani/magnific-space";
 import { planiRepo } from "@/lib/plani/repo";
 import type { CategorySummary } from "@/lib/emojis/types";
 import type { Formato, Medio, Pieza, PiezaPatch, PlaniEstado, Rol } from "@/lib/plani/types";
@@ -177,6 +177,7 @@ function Editor({ id }: { id: string }) {
   const [pickTarea, setPickTarea] = useState(false);
   const [lightbox, setLightbox] = useState<{ medios: Medio[]; index: number } | null>(null);
   const [bajando, setBajando] = useState<number | null>(null);
+  const [armandoPlan, setArmandoPlan] = useState(false);
   const comentarios = useComentarios(id);
   const gente = useGenteParaMencionar();
 
@@ -300,17 +301,30 @@ function Editor({ id }: { id: string }) {
     toast("En Illustrator: Archivo → Secuencias de comandos → Otra secuencia de comandos… y elegí el .jsx");
   };
 
-  const descargarPlanMagnific = () => {
-    if (!plani || !brand) return;
+  const descargarPlanMagnific = async () => {
+    if (!plani || !brand || armandoPlan) return;
     if (!piezas.length) return toast("La presentación todavía no tiene piezas", "error");
-    const blob = new Blob([JSON.stringify(armarPlanMagnific(plani, brand.name, piezas), null, 2)], { type: "application/json;charset=utf-8" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = nombrePlanMagnific(plani, brand.name);
-    a.click();
-    anotarUso({ accion: "descarga", tipo: "archivo", formato: "json", item: brand.name });
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    toast("Plan para Magnific descargado: un panel por día, con indicaciones y referencias");
+    setArmandoPlan(true);
+    try {
+      // Los links de Pinterest e Instagram se leen con lo mismo que Descargas: el plan lleva las imágenes ya resueltas.
+      const plan = await resolverReferencias(armarPlanMagnific(plani, brand.name, piezas), async (url) => {
+        const r = await fetch(`/api/descargas/info?url=${encodeURIComponent(url)}`);
+        const data = await r.json().catch(() => null);
+        if (!r.ok) throw new Error(data?.error ?? "No se pudo leer el link");
+        return data;
+      });
+      const fallas = plan.paneles.flatMap((d) => d.piezas.flatMap((p) => p.referencias.filter((r) => r.error))).length;
+      const blob = new Blob([JSON.stringify(plan, null, 2)], { type: "application/json;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = nombrePlanMagnific(plani, brand.name);
+      a.click();
+      anotarUso({ accion: "descarga", tipo: "archivo", formato: "json", item: brand.name });
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      toast(fallas ? `Plan para Magnific descargado · ${fallas} link${fallas === 1 ? "" : "s"} no se pudieron leer (figuran con su error)` : "Plan para Magnific descargado: un panel por día, con indicaciones y referencias");
+    } finally {
+      setArmandoPlan(false);
+    }
   };
 
   /** Todo el material de la presentación en un .zip, con una carpeta por día. */
@@ -446,7 +460,12 @@ function Editor({ id }: { id: string }) {
           {rol === "diseno" ? (
             <>
               <BarButton label="Mesas de trabajo para Illustrator (.jsx)" icon={FileDown} onClick={descargarIllustrator} />
-              <BarButton label="Plan para Magnific (.json)" icon={FileDown} onClick={descargarPlanMagnific} />
+              <BarButton
+                label={armandoPlan ? "Leyendo las referencias…" : "Plan para Magnific (.json)"}
+                icon={FileDown}
+                glyph={armandoPlan ? <Loader2 className="h-[18px] w-[18px] animate-spin" /> : undefined}
+                onClick={descargarPlanMagnific}
+              />
             </>
           ) : rol === "cm" ? (
             <BarButton

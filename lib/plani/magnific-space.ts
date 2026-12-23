@@ -1,3 +1,5 @@
+import { parseLink } from "@/lib/downloads/links";
+import type { MediaInfo } from "@/lib/downloads/types";
 import { nombreFormato } from "./config";
 import { copyTexto } from "./copy";
 import { etiquetaDia } from "./fechas";
@@ -23,6 +25,18 @@ export const INSTRUCCION_ASSISTANT =
   "Match tone, shadows, lights and reflections. Keep the main subject inside the central 4:5 area, with clean space for a text overlay added later in design. " +
   "Do not write any overlay text. End the prompt with a keep clause: people, camera angle, lighting and setting stay unchanged.";
 
+/**
+ * Un link de inspiración. Si es de Pinterest o Instagram, `imagenes` trae lo que se baja de ahí
+ * (links directos, públicos y por unos días); si no se pudo leer, `error` dice por qué.
+ */
+export type ReferenciaMagnific = {
+  url: string;
+  label: string;
+  plataforma?: "pinterest" | "instagram";
+  imagenes?: { url: string; ancho?: number; alto?: number; video?: boolean }[];
+  error?: string;
+};
+
 export type PiezaMagnific = {
   id: string;
   titulo: string;
@@ -34,7 +48,7 @@ export type PiezaMagnific = {
   slides: string[];
   copy: string;
   /** Links de inspiración (Pinterest, Instagram, webs): lo que va como Referencia en el panel. */
-  referencias: { url: string; label: string }[];
+  referencias: ReferenciaMagnific[];
   /** Links de assets (producto, logos): lo que va como imagen del producto. */
   assets: { url: string; label: string }[];
   /** Nombres de las referencias subidas a Drive (no tienen link público: se bajan desde la app). */
@@ -90,4 +104,51 @@ export function armarPlanMagnific(plani: Plani, cliente: string, piezas: Pieza[]
 
 export function nombrePlanMagnific(plani: Plani, cliente: string) {
   return `${cliente} - ${MESES[plani.mes - 1]} ${plani.anio} - plan para Magnific.json`.replace(/[<>:"/\\|?*]+/g, "-");
+}
+
+/** De un posteo, las imágenes que sirven de referencia: las fotos tal cual y, de un video, su portada. */
+export function imagenesDe(info: Pick<MediaInfo, "files">): NonNullable<ReferenciaMagnific["imagenes"]> {
+  return info.files.flatMap((f) => {
+    if (f.kind === "image") return [{ url: f.url, ancho: f.width, alto: f.height }];
+    return f.cover ? [{ url: f.cover.url, ancho: f.cover.width, alto: f.cover.height, video: true }] : [];
+  });
+}
+
+/**
+ * Completa las referencias de Pinterest e Instagram con sus imágenes, usando lo mismo que Descargas
+ * (`leer` pide /api/descargas/info). Un link que falla no frena a los demás: queda con su `error`.
+ * Los de otras webs se dejan como están. De a pocos a la vez para no saturar a Instagram.
+ */
+export async function resolverReferencias(
+  plan: PlanMagnific,
+  leer: (url: string) => Promise<MediaInfo>,
+  alAvanzar?: (hechas: number, total: number) => void
+): Promise<PlanMagnific> {
+  const pendientes: ReferenciaMagnific[] = [];
+  for (const panel of plan.paneles)
+    for (const pieza of panel.piezas)
+      for (const ref of pieza.referencias) {
+        const link = parseLink(ref.url);
+        if (link && (link.platform === "pinterest" || link.platform === "instagram")) {
+          ref.plataforma = link.platform;
+          pendientes.push(ref);
+        }
+      }
+
+  let hechas = 0;
+  const cola = [...pendientes];
+  const trabajador = async () => {
+    for (let ref = cola.shift(); ref; ref = cola.shift()) {
+      try {
+        const imagenes = imagenesDe(await leer(ref.url));
+        if (imagenes.length) ref.imagenes = imagenes;
+        else ref.error = "El posteo no tiene imágenes para bajar";
+      } catch (e) {
+        ref.error = e instanceof Error ? e.message : "No se pudo leer el link";
+      }
+      alAvanzar?.(++hechas, pendientes.length);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(3, pendientes.length) }, trabajador));
+  return plan;
 }
