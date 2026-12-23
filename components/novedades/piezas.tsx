@@ -6,6 +6,7 @@ import { ArrowRight, ArrowUpRight, Check, Sparkles, Wrench, type LucideIcon } fr
 import { moduloPorId } from "@/lib/modules";
 import { TIPO_NOVEDAD, type Novedad, type TipoNovedad } from "@/lib/novedades";
 import { cn } from "@/lib/utils";
+import { ARTE } from "./arte";
 
 /**
  * Las piezas de una novedad: el chip del tipo, el ícono, la tarjeta, la destacada y los filtros. Las
@@ -139,6 +140,7 @@ export function Tarjeta({
       )}
       style={{ animationDelay: `${demora}ms` }}
     >
+      {ARTE[n.id]?.()}
       <div className="flex items-center gap-2.5">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-secondary">
           <IconoDe novedad={n} className="h-[18px] w-[18px]" />
