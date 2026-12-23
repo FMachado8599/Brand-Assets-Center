@@ -27,6 +27,8 @@ export type Integraciones = {
       calendario_nombre?: string | null;
     };
   } | null;
+  /** La cuenta de Magnific del estudio, para armar los Spaces de las presentaciones. */
+  magnific: { cuenta_id: string | null; cuenta_nombre: string | null; conectada_por: string | null; conectada: string } | null;
   sync: SyncInfo | null;
 };
 
@@ -71,6 +73,7 @@ export function useIntegraciones() {
   return {
     ...snap,
     driveOk: Boolean(snap.data?.google),
+    magnificOk: Boolean(snap.data?.magnific),
     /** La conexión se ve (solo la ven los admins): se puede sincronizar o desconectar. */
     basecampOk: Boolean(snap.data?.basecamp),
     /** Hay datos de Basecamp para leer (tareas, proyectos): para todo el estudio, sea admin o no. */
@@ -80,7 +83,7 @@ export function useIntegraciones() {
 }
 
 /** A dónde mandar para conectar, volviendo a la pantalla actual. */
-export function conectarUrl(proveedor: "basecamp" | "google") {
+export function conectarUrl(proveedor: "basecamp" | "google" | "magnific") {
   const volver = typeof window === "undefined" ? "/" : window.location.pathname + window.location.search;
   return `/api/integraciones/${proveedor}/conectar?volver=${encodeURIComponent(volver)}`;
 }

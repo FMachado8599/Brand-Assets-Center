@@ -37,6 +37,21 @@ export const TIPO_NOVEDAD: Record<TipoNovedad, { label: string; plural: string }
 
 export const NOVEDADES: Novedad[] = [
   {
+    id: "2026-12-presentacion-a-magnific",
+    fecha: "2026-12-23",
+    tipo: "nuevo",
+    herramienta: "presentaciones",
+    titulo: "Pasar la presentación a Magnific",
+    bajada: "Las indicaciones y las referencias, ya bajadas, en un Space con un grupo por día.",
+    puntos: [
+      "En la presentación, con la vista de Diseño: Pasar a Magnific. Va entera, un día solo o las piezas que elijas.",
+      "Cada presentación tiene su Space: lo que sumes después va al mismo, en el grupo de su día.",
+      "Elegís la carpeta (hub, persona, marca) y qué se crea por pieza: texto, imágenes, asistente y generadores de imágenes y de video. Queda guardado para la marca.",
+      "No genera nada: no gasta créditos.",
+    ],
+    href: "/presentaciones",
+  },
+  {
     id: "2026-12-app-del-celu",
     fecha: "2026-12-16",
     tipo: "nuevo",
