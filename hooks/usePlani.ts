@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/components/ui/toaster";
 import { piezaNueva, planiErrorMessage, planiRepo, type CambioEstado } from "@/lib/plani/repo";
-import type { Formato, Pieza, PiezaPatch, Plani, PlaniEstado, PlaniPatch } from "@/lib/plani/types";
+import type { Formato, Pieza, PiezaNueva, PiezaPatch, Plani, PlaniEstado, PlaniPatch } from "@/lib/plani/types";
 
 const SAVE_DELAY = 700;
 
@@ -153,6 +153,20 @@ export function usePlani(id: string) {
     [id, piezas]
   );
 
+  /** Varias piezas de una vez (al traerlas de Google Slides): o quedan todas o no queda ninguna. */
+  const addPiezas = useCallback(async (lista: PiezaNueva[]) => {
+    if (!lista.length) return true;
+    empezar();
+    const { data, error } = await planiRepo.createPiezas(lista);
+    terminar(!error);
+    if (error || !data) {
+      toast(planiErrorMessage(error ?? { message: "No se pudieron crear las piezas" }), "error");
+      return false;
+    }
+    setPiezas((prev) => [...prev, ...data].sort(ordenar));
+    return true;
+  }, []);
+
   const removePieza = useCallback(
     async (piezaId: string) => {
       clearTimeout(timers.current.get(piezaId));
@@ -245,6 +259,7 @@ export function usePlani(id: string) {
     recargar: () => cargar(true),
     updatePieza,
     addPieza,
+    addPiezas,
     removePieza,
     duplicarPieza,
     updatePlani,

@@ -51,6 +51,21 @@ export const NOVEDADES: Novedad[] = [
     href: "/redaccion",
   },
   {
+    id: "2026-12-traer-de-google-slides",
+    fecha: "2026-12-23",
+    tipo: "nuevo",
+    herramienta: "presentaciones",
+    titulo: "Traé una plani de Google Slides",
+    bajada: "Los días, los copys y los comentarios de la presentación pasan a ser piezas de la app.",
+    puntos: [
+      "En la presentación: Más → Traer piezas de Google Slides. Pegá el link o subí el PowerPoint que bajás de Slides.",
+      "Los links de los comentarios van a referencias y lo demás a indicaciones. “Adaptar a historia” une la historia con su post.",
+      "Antes de guardar ves qué entendió de cada slide y corregís el día o el formato.",
+      "Si la traés de nuevo, no repite nada: solo suma lo que falte.",
+    ],
+    href: "/presentaciones",
+  },
+  {
     id: "2026-12-presentacion-a-magnific",
     fecha: "2026-12-23",
     tipo: "nuevo",
