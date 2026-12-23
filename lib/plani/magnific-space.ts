@@ -6,16 +6,38 @@ import { etiquetaDia } from "./fechas";
 import type { Pieza, Plani } from "./types";
 
 /**
- * Cómo se lleva una presentación a Magnific: un Space "Plani | Marca | Mes" con un nodo de texto BIBLIA (la
- * guía de prompts) y un panel por pieza, llamado como su día ("Viernes 8"). En cada panel, de izquierda a
- * derecha: las referencias, el producto, las indicaciones de Redacción, un Assistant que escribe el prompt, un
- * generador de imágenes y la lista de resultados.
+ * Cómo se lleva una presentación a Magnific: un Space por trabajo, sea del tipo que sea ("Plani | Marca | Mes",
+ * "Leads / Ads | Marca | Mes"), con un grupo por día ("Viernes 8"). Adentro del grupo, cada pieza es una fila. Qué
+ * lleva la fila lo elige cada uno (NODOS): de entrada, el cuadro de texto con lo que pidió Redacción y, a la
+ * derecha, sus referencias y assets como imágenes.
  *
  * Acá está solo lo que no depende de Magnific: qué piezas van, cómo se llaman y qué se le pide al Assistant.
  * Quien arma los nodos es lib/magnific/space.server.ts.
  */
 
-/** Los ajustes del Assistant y del generador, los mismos en todos los paneles. */
+/** Lo que se puede crear por pieza, en el orden en que quedan en la fila. */
+export const NODOS = [
+  { id: "texto", label: "Texto", detalle: "Lo que pidió Redacción" },
+  { id: "imagenes", label: "Imágenes", detalle: "Las referencias y los assets, ya bajados" },
+  { id: "asistente", label: "Asistente", detalle: "Escribe el prompt, con la BIBLIA como guía" },
+  { id: "imagen", label: "Generador de imágenes", detalle: "Con su lista de resultados" },
+  { id: "video", label: "Generador de video", detalle: "Arranca de la imagen generada o, si no hay generador, usa las referencias" },
+] as const;
+
+export type NodoId = (typeof NODOS)[number]["id"];
+
+export const NODOS_DE_ENTRADA: NodoId[] = ["texto", "imagenes"];
+
+/** El Assistant y los generadores trabajan a partir del texto: con ellos va siempre. */
+export const necesitaTexto = (nodos: readonly NodoId[]) => nodos.some((n) => n === "asistente" || n === "imagen" || n === "video");
+
+/** La elección, en orden y sin nada raro (viene de una preferencia guardada o de un pedido). */
+export function limpiarNodos(v: unknown): NodoId[] {
+  const pedidos = Array.isArray(v) ? NODOS.map((n) => n.id).filter((id) => v.includes(id)) : [];
+  return necesitaTexto(pedidos) && !pedidos.includes("texto") ? ["texto", ...pedidos] : pedidos;
+}
+
+/** Los ajustes del Assistant y del generador, los mismos en todas las piezas. */
 export const AJUSTES = {
   assistant: { model: "GPT56_TERRA" },
   generador: { mode: "imagen-nano-banana-3", resolution: "2k", numberOfGenerations: 3 },
@@ -30,35 +52,50 @@ export function aspectoGenerador(p: Pick<Pieza, "proporcion" | "ancho" | "alto">
   return p.proporcion === "libre" && (p.ancho ?? 0) > (p.alto ?? 0) ? "16:9" : "9:16";
 }
 
-export function nombreSpace(plani: Pick<Plani, "mes">, cliente: string) {
-  return `Plani | ${cliente} | ${MESES[plani.mes - 1]}`;
+/** "Plani" para la planificación (así se llaman desde siempre en Magnific); los demás, con el nombre de su tipo. */
+export function nombreSpace(plani: Pick<Plani, "mes" | "tipo">, cliente: string, tipo: string) {
+  return `${plani.tipo === "planificacion" ? "Plani" : tipo} | ${cliente} | ${MESES[plani.mes - 1]}`;
 }
 
 type PiezaMinima = Pick<Pieza, "id" | "fecha" | "orden" | "titulo" | "formato" | "adapta_de">;
 
-/** Las piezas que llevan panel, en orden, con su nombre. Las adaptaciones a historia no: usan la imagen de su post. */
-export function panelesDe<T extends PiezaMinima>(piezas: T[]): { nombre: string; pieza: T }[] {
+export type Grupo<T> = { fecha: string; nombre: string; piezas: { nombre: string; pieza: T }[] };
+
+/**
+ * Las piezas en grupos, uno por día y en orden. Las adaptaciones a historia no van: tienen las mismas
+ * indicaciones y referencias que su post.
+ */
+export function gruposDe<T extends PiezaMinima>(piezas: T[]): Grupo<T>[] {
   const ids = new Set(piezas.map((p) => p.id));
   const propias = piezas
     .filter((p) => !p.adapta_de || !ids.has(p.adapta_de))
     .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.orden - b.orden);
-  const porDia = new Map<string, number>();
-  for (const p of propias) porDia.set(p.fecha, (porDia.get(p.fecha) ?? 0) + 1);
-  const usados = new Map<string, number>();
-  return propias.map((pieza) => {
-    let nombre = etiquetaDia(pieza.fecha);
-    // Con más de una pieza en el día, el nombre dice cuál es.
-    if (porDia.get(pieza.fecha)! > 1) nombre += ` · ${pieza.titulo.trim().slice(0, 40) || FORMATOS[pieza.formato].label}`;
-    const n = (usados.get(nombre) ?? 0) + 1;
-    usados.set(nombre, n);
-    return { nombre: n > 1 ? `${nombre} (${n})` : nombre, pieza };
-  });
+  // "Viernes 8" alcanza mientras sea todo del mismo mes; si no, dice de cuál.
+  const variosMeses = new Set(propias.map((p) => p.fecha.slice(0, 7))).size > 1;
+  const grupos = new Map<string, Grupo<T>>();
+  for (const pieza of propias) {
+    const { fecha } = pieza;
+    if (!grupos.has(fecha)) {
+      const mes = variosMeses ? ` de ${MESES[Number(fecha.slice(5, 7)) - 1].toLowerCase()}` : "";
+      grupos.set(fecha, { fecha, nombre: etiquetaDia(fecha) + mes, piezas: [] });
+    }
+    const delDia = grupos.get(fecha)!.piezas;
+    // Sin los signos con los que Magnific escribe las menciones: el nombre también va adentro de una.
+    const base = pieza.titulo.replace(/[:@[\]]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || FORMATOS[pieza.formato].label;
+    let nombre = base;
+    for (let n = 2; delDia.some((x) => x.nombre === nombre); n++) nombre = `${base} (${n})`;
+    delDia.push({ nombre, pieza });
+  }
+  return [...grupos.values()];
 }
 
-/** Lo que pidió Redacción, para el nodo de indicaciones. En un carrusel, slide por slide. */
-export function indicacionesDe(p: Pick<Pieza, "titulo" | "formato" | "instrucciones" | "slides">) {
+/** El cuadro de texto de la pieza: qué es y lo que pidió Redacción. En un carrusel, slide por slide. */
+export function textoDe(p: Pick<Pieza, "titulo" | "formato" | "proporcion" | "ancho" | "alto" | "instrucciones" | "slides">) {
+  const medida = p.formato === "banner" && p.ancho && p.alto ? ` ${p.ancho}×${p.alto}` : "";
   const slides = p.formato === "carrusel" ? p.slides.map((s, i) => (s.instruccion.trim() ? `Slide ${i + 1}: ${s.instruccion.trim()}` : "")) : [];
-  return [p.titulo.trim(), p.instrucciones.trim(), ...slides].filter(Boolean).join("\n\n");
+  return [[p.titulo.trim(), nombreFormato(p.formato, p.proporcion) + medida].filter(Boolean).join(" · "), p.instrucciones.trim(), ...slides]
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 /**
@@ -69,22 +106,21 @@ export function instruccionAssistant(n: {
   biblia: string | null;
   referencias: string[];
   producto: string[];
-  indicaciones: string | null;
+  indicaciones: string;
   aspecto: "9:16" | "16:9";
 }) {
   const [principal, ...otras] = n.referencias;
-  const producto = n.producto.join(" and ");
+  const producto = n.producto.length ? `the product in ${n.producto.join(" and ")}` : "the product";
   const partes = [n.biblia ? `Using ${n.biblia} as guide, write one image prompt:` : "Write one image prompt for Nano Banana 3:"];
   partes.push(
     principal
-      ? `Recreate ${principal} but replacing its product with the one in ${producto} and eliminating the text, the logos and any other brand of the reference.` +
+      ? `Recreate ${principal} but replacing its product with ${producto} and eliminating the text, the logos and any other brand of the reference.` +
           (otras.length ? `\nUse ${otras.join(", ")} as extra references for mood and composition.` : "")
-      : `Create a photorealistic scene with the product in ${producto} as the hero.`
+      : `Create a photorealistic scene with ${producto} as the hero.`
   );
-  if (n.indicaciones)
-    partes.push(
-      `Follow the art direction in ${n.indicaciones}. It is written in Spanish and may mention copy or design notes: take only what describes the image, never write it as text.`
-    );
+  partes.push(
+    `Follow the art direction in ${n.indicaciones}. It is written in Spanish and may mention copy or design notes: take only what describes the image, never write it as text.`
+  );
   partes.push(
     [
       "Make sure the product fits the composition in terms of tone, shadows, lights and reflections.",
@@ -133,49 +169,54 @@ export type PlanMagnific = {
   version: number;
   space: string;
   ajustes: typeof AJUSTES;
-  paneles: {
+  grupos: {
     nombre: string;
     fecha: string;
-    formato: string;
-    aspecto: "9:16" | "16:9";
-    indicaciones: string;
-    copy: string;
-    instruccionAssistant: string;
-    referencias: ReferenciaPlan[];
-    /** Las que Redacción subió al Drive: no tienen link público, se bajan desde la app. */
-    referenciasEnDrive: string[];
-    assets: { url: string; label: string }[];
+    piezas: {
+      nombre: string;
+      formato: string;
+      aspecto: "9:16" | "16:9";
+      texto: string;
+      copy: string;
+      instruccionAssistant: string;
+      referencias: ReferenciaPlan[];
+      /** Las que Redacción subió al Drive: no tienen link público, se bajan desde la app. */
+      referenciasEnDrive: string[];
+      assets: { url: string; label: string }[];
+    }[];
   }[];
 };
 
-export function armarPlanMagnific(plani: Plani, cliente: string, piezas: Pieza[]): PlanMagnific {
+export function armarPlanMagnific(plani: Plani, cliente: string, tipo: string, piezas: Pieza[]): PlanMagnific {
   return {
-    version: 1,
-    space: nombreSpace(plani, cliente),
+    version: 2,
+    space: nombreSpace(plani, cliente, tipo),
     ajustes: AJUSTES,
-    paneles: panelesDe(piezas).map(({ nombre, pieza: p }) => {
-      const indicaciones = indicacionesDe(p);
-      const enDrive = p.medios.filter((m) => m.rol === "referencia").map((m) => m.nombre);
-      const aspecto = aspectoGenerador(p);
-      return {
-        nombre,
-        fecha: p.fecha,
-        formato: nombreFormato(p.formato, p.proporcion),
-        aspecto,
-        indicaciones,
-        copy: copyTexto(p),
-        instruccionAssistant: instruccionAssistant({
-          biblia: "@BIBLIA",
-          referencias: p.referencias.length || enDrive.length ? [`@Referencia — ${nombre}`] : [],
-          producto: [`@Producto — ${nombre}`],
-          indicaciones: indicaciones ? `@Indicaciones — ${nombre}` : null,
+    grupos: gruposDe(piezas).map((g) => ({
+      nombre: g.nombre,
+      fecha: g.fecha,
+      piezas: g.piezas.map(({ nombre, pieza: p }) => {
+        const enDrive = p.medios.filter((m) => m.rol === "referencia").map((m) => m.nombre);
+        const aspecto = aspectoGenerador(p);
+        return {
+          nombre,
+          formato: nombreFormato(p.formato, p.proporcion),
           aspecto,
-        }),
-        referencias: p.referencias.map((l) => ({ url: l.url, label: l.label })),
-        referenciasEnDrive: enDrive,
-        assets: p.assets.map((l) => ({ url: l.url, label: l.label })),
-      };
-    }),
+          texto: textoDe(p),
+          copy: copyTexto(p),
+          instruccionAssistant: instruccionAssistant({
+            biblia: "@BIBLIA",
+            referencias: p.referencias.length || enDrive.length ? [`@Referencia — ${nombre}`] : [],
+            producto: [`@Producto — ${nombre}`],
+            indicaciones: `@${nombre}`,
+            aspecto,
+          }),
+          referencias: p.referencias.map((l) => ({ url: l.url, label: l.label })),
+          referenciasEnDrive: enDrive,
+          assets: p.assets.map((l) => ({ url: l.url, label: l.label })),
+        };
+      }),
+    })),
   };
 }
 
@@ -189,7 +230,7 @@ export function nombrePlanMagnific(plani: Plani, cliente: string) {
  * se dejan como están. De a pocos a la vez, para no saturar a Instagram.
  */
 export async function resolverReferencias(plan: PlanMagnific, leer: (url: string) => Promise<MediaInfo>): Promise<PlanMagnific> {
-  const cola = plan.paneles.flatMap((d) => d.referencias).filter((r) => linkConImagen(r.url));
+  const cola = plan.grupos.flatMap((g) => g.piezas).flatMap((p) => p.referencias).filter((r) => linkConImagen(r.url));
   const trabajador = async () => {
     for (let ref = cola.shift(); ref; ref = cola.shift()) {
       try {

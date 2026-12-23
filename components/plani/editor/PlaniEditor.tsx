@@ -26,6 +26,7 @@ import {
 import { MissingConfig } from "@/components/board/MissingConfig";
 import { ClientMark } from "@/components/clients/ClientMark";
 import {
+  BarAction,
   BarButton,
   BarDivider,
   BarMigas,
@@ -438,7 +439,8 @@ function Editor({ id }: { id: string }) {
           {rol === "diseno" ? (
             <>
               <BarButton label="Mesas de trabajo para Illustrator (.jsx)" icon={FileDown} onClick={descargarIllustrator} />
-              <BarButton
+              <BarAction
+                compact
                 label="Pasar a Magnific"
                 icon={Workflow}
                 onClick={() => (piezas.length ? setMagnificAbierto(true) : toast("La presentación todavía no tiene piezas", "error"))}
@@ -825,7 +827,7 @@ function Editor({ id }: { id: string }) {
       </div>
       <VolverArriba />
 
-      {plani && brand && <ExportarMagnific key={plani.id} open={magnificAbierto} onOpenChange={setMagnificAbierto} plani={plani} cliente={brand.name} piezas={piezas} />}
+      {plani && brand && <ExportarMagnific key={plani.id} open={magnificAbierto} onOpenChange={setMagnificAbierto} plani={plani} cliente={brand.name} tipo={tipo.nombre} piezas={piezas} />}
       <Lightbox
         medios={lightbox?.medios ?? []}
         index={lightbox?.index ?? null}

@@ -959,7 +959,7 @@ Donde se prepara el material de una tarea para mostrárselo al cliente. Cada pre
 - **Para el cliente**: un link privado (`/p/<token>`) donde la ve, comenta y aprueba sin cuenta. Las credenciales del Drive nunca salen del servidor: la base solo confirma que el archivo es de esa presentación, y el servidor abre el Drive con una llave propia (sale de `INTEGRACIONES_SECRET`, que tiene que estar como *Sensitive* en Vercel).
 - **Descargas**: el material baja de a pedazos y va directo a un archivo en la compu (en Chrome y Edge), así ni un .zip de varios GB pasa por la memoria del navegador.
 
-- **Pasar a Magnific** (en la barra, con la vista de Diseño): arma el Space del mes con un panel por pieza. Ver "De la presentación a Magnific".
+- **Pasar a Magnific** (en la barra, con la vista de Diseño): lleva las indicaciones y las referencias al Space de la presentación, con un grupo por día. Ver "De la presentación a Magnific".
 
 En el código se sigue llamando `plani` (empezó como la planificación del mes): `components/plani`, `lib/plani`.
 
@@ -971,21 +971,28 @@ En el código se sigue llamando `plani` (empezó como la planificación del mes)
 
 ### De la presentación a Magnific
 
-El botón **Pasar a Magnific** crea un Space nuevo ("Plani | Marca | Mes") en la carpeta de Magnific que se elija (propone la de la marca y el mes) y le arma un panel por pieza, igual que a mano:
+El botón **Pasar a Magnific** lleva la presentación (planificación, leads, programática, del tipo que sea) a un Space de Magnific, con **un grupo por día** ("Viernes 8") y una fila por pieza.
 
-- **Referencias**: los links de Pinterest e Instagram se bajan con lo mismo que Descargas (de un video, la portada; con `?img_index=3`, solo esa foto) y se suman las que Redacción subió al Drive. Hasta 6 por pieza.
-- **Producto**: los assets que sean una imagen suelta del Drive. Si no hay, queda el lugar vacío y ya conectado, para soltarle la imagen. Los demás links (una carpeta, una web) quedan en un nodo de texto del panel.
-- **Indicaciones**: lo que escribió Redacción (en un carrusel, slide por slide).
-- **Assistant, generador y resultados**: con el modelo, el formato y las conexiones de siempre. El Assistant recibe la BIBLIA (la guía de prompts), que se copia del último Space "Plani" que la tenga: para cambiarla alcanza con editarla ahí. Nunca se guarda en este repo.
+- **Un Space por presentación, siempre el mismo.** Se crea la primera vez ("Plani | Marca | Mes", o con el nombre del tipo) y queda guardado. Se puede pasar un día solo, o una pieza: lo que se sume después va a ese mismo Space, al grupo de su día. La ventana marca lo que ya está; si borran una pieza (o el Space) en Magnific, vuelve a figurar como pendiente. Al pasar, el Space se abre en una pestaña nueva.
+- **La carpeta** se elige recorriendo la ruta de Magnific: hub (que es un proyecto), persona, marca. Propone la de la marca y, si adentro hay una del mes, del año o del tipo de trabajo, esa.
+- **La plantilla** es qué se crea por pieza: texto, imágenes, asistente, generador de imágenes y generador de video. De entrada, texto e imágenes. Si unas piezas llevan otra cosa (los reels con video, por ejemplo), se pasan aparte.
+- La carpeta y la plantilla **se eligen una vez por marca** (lo del primer export queda para la marca) y se pueden cambiar en cada presentación.
 
-**No genera imágenes ni gasta créditos**, y no toca los Spaces que ya existen: siempre crea uno nuevo. Las adaptaciones a historia no llevan panel (usan la imagen de su post). Si un panel falla, los demás siguen y se puede reintentar ese solo. También se puede bajar el plan en un `.json`, para dárselo a Claude con la conexión de Magnific.
+Qué lleva cada cosa:
 
-Cómo funciona: la API con key de Magnific (`MAGNIFIC_API_KEY`) no maneja Spaces, así que se usa su servidor MCP (`https://mcp.magnific.com/mcp`), que entra con la cuenta del estudio (OAuth). La app se registra sola al conectar; los tokens y ese registro se guardan cifrados en `integraciones` y se renuevan solos. Los nodos los arma `lib/magnific/space.server.ts` (un pedido por pieza, para no pasar el límite de tiempo de Vercel) y lo que se le pide al Assistant está en `lib/plani/magnific-space.ts`.
+- **Texto**: lo que escribió Redacción (en un carrusel, slide por slide).
+- **Imágenes**: las referencias (los links de Pinterest e Instagram se bajan con lo mismo que Descargas; de un video, la portada; con `?img_index=3`, solo esa foto; más las que Redacción subió al Drive, hasta 6 por pieza) y los assets que sean una imagen suelta del Drive. Los demás links (una carpeta, una web) quedan en un cuadro de texto.
+- **Asistente**: con el modelo y la instrucción de siempre, conectado al texto, a las imágenes y a la BIBLIA (la guía de prompts), que se copia una vez por Space del último "Plani" que la tenga: para cambiarla alcanza con editarla ahí. Nunca se guarda en este repo.
+- **Generadores**: el prompt les llega del asistente o, sin asistente, directo del texto. El de video arranca de la imagen generada; sin generador de imágenes, usa las referencias. Si no hay foto del producto, queda el lugar vacío y ya conectado para soltarla.
+
+**No genera nada ni gasta créditos**, y no toca los Spaces que se armaron a mano. Las adaptaciones a historia no se repiten (usan la imagen de su post). Si una pieza falla, las demás siguen y se puede reintentar esa sola. También se puede bajar el plan en un `.json`, para dárselo a Claude con la conexión de Magnific.
+
+Cómo funciona: la API con key de Magnific (`MAGNIFIC_API_KEY`) no maneja Spaces, así que se usa su servidor MCP (`https://mcp.magnific.com/mcp`), que entra con la cuenta del estudio (OAuth). La app se registra sola al conectar; los tokens y ese registro se guardan cifrados en `integraciones` y se renuevan solos. Los nodos los arma `lib/magnific/space.server.ts` (un pedido por pieza, para no pasar el límite de tiempo de Vercel), que antes de cada una mira cómo está el tablero, porque en el medio cada uno mueve sus cosas, y lo que se le pide al Assistant está en `lib/plani/magnific-space.ts`.
 
 **Activarlo (una sola vez)**
 
-1. Correr `supabase/migracion-magnific.sql` (`Feature | Magnific`) después de `migracion-slack.sql`. Se puede repetir: no mueve datos.
-2. Un admin toca **Conectar Magnific** (Presentaciones → Conexiones) y entra con la cuenta de Magnific del estudio. Necesita `INTEGRACIONES_SECRET`; no hace falta ninguna key.
+1. Correr `supabase/migracion-magnific.sql` (`Feature | Magnific`) después de `migracion-presentaciones.sql` y `migracion-slack.sql`. Se puede repetir: no mueve datos.
+2. Un admin toca **Conectar Magnific** (Presentaciones → Conexiones) y entra con la cuenta de Magnific del estudio: la que ve todos los hubs, porque la app solo muestra las carpetas de esa cuenta. Necesita `INTEGRACIONES_SECRET`; no hace falta ninguna key.
 
 ## Cumpleaños
 

@@ -1,7 +1,7 @@
 import { MESES } from "@/lib/plani/config";
 
-/** Una carpeta de Magnific con el camino desde su proyecto ("HUB / Persona / MARCA / Enero"). */
-export type CarpetaMagnific = { id: string; ruta: string[] };
+/** Una carpeta de Magnific con el camino desde su proyecto ("HUB / Persona / MARCA / Enero"). En los proyectos, `madre` es null. */
+export type CarpetaMagnific = { id: string; ruta: string[]; madre: string | null };
 
 type Item = { reference: string; name: string; parent?: { id?: string | null } | null };
 
@@ -19,7 +19,15 @@ export function rutas(proyecto: Item, carpetas: Item[]): CarpetaMagnific[] {
     }
     return [proyecto.name, ...out];
   };
-  return [{ id: proyecto.reference, ruta: [proyecto.name] }, ...carpetas.map((c) => ({ id: c.reference, ruta: camino(c) }))];
+  return [{ id: proyecto.reference, ruta: [proyecto.name], madre: null }, ...carpetas.map((c) => ({ id: c.reference, ruta: camino(c), madre: c.parent?.id ?? proyecto.reference }))];
+}
+
+/** La carpeta y las que la contienen, desde el proyecto. */
+export function caminoDe(carpetas: CarpetaMagnific[], id: string | null): CarpetaMagnific[] {
+  const porId = new Map(carpetas.map((c) => [c.id, c]));
+  const camino: CarpetaMagnific[] = [];
+  for (let c = porId.get(id ?? ""); c && !camino.includes(c); c = porId.get(c.madre ?? "")) camino.unshift(c);
+  return camino;
 }
 
 const limpio = (s: string) =>
@@ -32,25 +40,46 @@ const limpio = (s: string) =>
 
 const MESES_LIMPIOS = MESES.map(limpio);
 
+const esMes = (p: string) => MESES_LIMPIOS.findIndex((m) => p === m || p.endsWith(` ${m}`));
+const esAnio = (p: string) => /^20\d\d$/.test(p);
+
 /**
- * La carpeta que parece ser la de esa marca y ese mes, para proponerla (la persona elige igual). Cada marca las
- * ordena distinto (MARCA / Plani, MARCA / PLANIS / Enero, MARCA / 2027 / Enero): suman el mes, el año y "plani",
- * y quedan afuera las de otro mes u otro año.
+ * La carpeta donde conviene crear el Space, para proponerla (la persona la puede cambiar). Si la marca ya tiene una
+ * elegida (`deMarca`), se busca adentro de esa; si no, entre las que se llaman como la marca. Cada una las ordena
+ * distinto (MARCA / Plani, MARCA / PLANIS / Enero, MARCA / 2027 / Enero): suman el mes, el año y el tipo de trabajo
+ * (`palabras`: cómo se lo nombra), y quedan afuera las de otro mes, otro año u otra cosa.
  */
-export function sugerirCarpeta(carpetas: CarpetaMagnific[], marca: string, anio: number, mes: number): string | null {
-  const buscada = limpio(marca);
-  if (!buscada) return null;
+export function sugerirCarpeta(
+  carpetas: CarpetaMagnific[],
+  o: { marca: string; anio: number; mes: number; palabras: string[]; deMarca: string | null; otrosTipos: string[] }
+): string | null {
+  const buscada = limpio(o.marca);
+  const delTipo = o.palabras.map(limpio).filter(Boolean);
+  const deTodos = [...delTipo, ...o.otrosTipos.map(limpio).filter(Boolean)];
+  const esMarca = (p: string) => Boolean(buscada) && (p === buscada || (p.length > 3 && (` ${buscada} `.includes(` ${p} `) || ` ${p} `.includes(` ${buscada} `))));
+
+  // La de la marca se guarda tal cual se eligió: si era la de un mes o la de un tipo de trabajo, vale la de más arriba.
+  const camino = caminoDe(carpetas, o.deMarca);
+  while (camino.length > 1) {
+    const p = limpio(camino[camino.length - 1].ruta.slice(-1)[0]);
+    if (esMes(p) < 0 && !esAnio(p) && !deTodos.some((t) => p.startsWith(t))) break;
+    camino.pop();
+  }
+  const base = camino.pop();
+
   let mejor: { id: string; puntos: number } | null = null;
   for (const c of carpetas) {
     const partes = c.ruta.map(limpio);
-    const i = partes.findIndex((p) => p === buscada || (p.length > 3 && (` ${buscada} `.includes(` ${p} `) || ` ${p} `.includes(` ${buscada} `))));
-    if (i < 0) continue;
+    // Desde qué parte del camino se puntúa: lo que sigue a la carpeta de la marca.
+    const desde = base ? (caminoDe(carpetas, c.id).includes(base) ? base.ruta.length : 0) : partes.findIndex(esMarca) + 1;
+    if (!desde) continue;
     let puntos = 1;
-    for (const p of partes.slice(i + 1)) {
-      const suMes = MESES_LIMPIOS.findIndex((m) => p === m || p.endsWith(` ${m}`));
-      if (suMes >= 0) puntos += suMes === mes - 1 ? 4 : -100;
-      else if (/^20\d\d$/.test(p)) puntos += Number(p) === anio ? 2 : -100;
-      else puntos += p.startsWith("plani") ? 1 : -100;
+    for (const p of partes.slice(desde)) {
+      const mes = esMes(p);
+      if (mes >= 0) puntos += mes === o.mes - 1 ? 4 : -100;
+      else if (esAnio(p)) puntos += Number(p) === o.anio ? 2 : -100;
+      else if (esMarca(p)) puntos += 3;
+      else puntos += delTipo.some((t) => p.startsWith(t)) ? 1 : -100;
     }
     if (puntos > 0 && (!mejor || puntos > mejor.puntos)) mejor = { id: c.id, puntos };
   }

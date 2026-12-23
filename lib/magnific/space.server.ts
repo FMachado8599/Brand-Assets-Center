@@ -5,7 +5,7 @@ import { getInstagramInfo } from "@/lib/downloads/instagram.server";
 import { isInstagramMedia, isPinterestMedia } from "@/lib/downloads/links";
 import { getPinterestInfo } from "@/lib/downloads/pinterest.server";
 import { Drive } from "@/lib/integraciones/google";
-import { AJUSTES, aspectoGenerador, imagenesDe, indicacionesDe, instruccionAssistant, linkConImagen } from "@/lib/plani/magnific-space";
+import { AJUSTES, aspectoGenerador, imagenesDe, instruccionAssistant, linkConImagen, necesitaTexto, textoDe, type NodoId } from "@/lib/plani/magnific-space";
 import type { Link, Pieza } from "@/lib/plani/types";
 import { rutas, type CarpetaMagnific } from "./carpetas";
 import type { Llamar } from "./conexion.server";
@@ -36,6 +36,8 @@ export async function carpetas(llamar: Llamar): Promise<CarpetaMagnific[]> {
   return listas.flat();
 }
 
+const esBiblia = (nombre: unknown) => String(nombre ?? "").trim().toUpperCase() === "BIBLIA";
+
 type Nodos = { nodes?: { id: string; type: string; name: string | null }[]; nodeData?: { elementId: string; key: string; value: unknown }[] };
 
 /** La BIBLIA (la guía de prompts) sale del último Space de una plani que la tenga: así siempre va la más nueva. */
@@ -43,35 +45,97 @@ async function buscarBiblia(llamar: Llamar): Promise<{ texto: string; de: string
   const { spaces = [] } = await llamar<{ spaces?: { id: string; name: string }[] }>("spaces_list", { query: "plani", perPage: 25 });
   for (const s of spaces.slice(0, 6)) {
     const r = await llamar<Nodos>("spaces_get_nodes", { spaceId: s.id, query: "BIBLIA", limit: 1 }).catch(() => null);
-    const nodo = r?.nodes?.find((n) => n.type === "text" && n.name?.trim().toUpperCase() === "BIBLIA");
+    const nodo = r?.nodes?.find((n) => n.type === "text" && esBiblia(n.name));
     const texto = nodo && r?.nodeData?.find((d) => d.elementId === nodo.id && d.key === "text")?.value;
     if (typeof texto === "string" && texto.trim()) return { texto, de: s.name };
   }
   return null;
 }
 
-type Resultados = { results?: { ok: boolean; nodeId?: string; errors?: { code?: string; message?: string }[] }[] };
+type Resultado = { ok: boolean; nodeId?: string; x?: number; y?: number; w?: number; h?: number; errors?: { code?: string; message?: string }[] };
+type Resultados = { results?: Resultado[] };
 
-/** Crea nodos y devuelve sus ids, en orden. Si Magnific no aceptó alguno, falla diciendo cuál. */
-async function crearNodos(llamar: Llamar, spaceId: string, nodes: { name: string; [k: string]: unknown }[]) {
-  const { results = [] } = await llamar<Resultados>("spaces_create_node", { spaceId, nodes });
+/** Crea nodos y devuelve lo que contestó Magnific de cada uno, en orden (con su lugar y su tamaño en el tablero). */
+async function crearNodos(llamar: Llamar, spaceId: string, pageId: string | undefined, nodes: { name: string; [k: string]: unknown }[]) {
+  const { results = [] } = await llamar<Resultados>("spaces_create_node", { spaceId, ...(pageId ? { pageId } : {}), nodes });
   return nodes.map((n, i) => {
     const r = results[i];
     if (!r?.ok || !r.nodeId) throw new Error(`Magnific no creó "${n.name}"${r?.errors?.[0]?.message ? `: ${r.errors[0].message}` : ""}`);
-    return r.nodeId;
+    return { ...r, nodeId: r.nodeId };
   });
 }
 
 const GRIS = "#1C1C1C";
 
-export async function crearSpace(llamar: Llamar, nombre: string, carpeta: string | null) {
-  const biblia = await buscarBiblia(llamar);
-  const { space } = await llamar<{ space?: { id: string; webUrl: string } }>("spaces_create", { name: nombre, ...(carpeta ? { folderReference: carpeta } : {}) });
+export async function crearSpace(llamar: Llamar, nombre: string, carpeta: string) {
+  const { space } = await llamar<{ space?: { id: string; webUrl: string } }>("spaces_create", { name: nombre, folderReference: carpeta });
   if (!space?.id) throw new Error("Magnific no creó el Space");
-  let bibliaId: string | null = null;
-  if (biblia) [bibliaId] = await crearNodos(llamar, space.id, [{ nodeType: "text", name: "BIBLIA", data: { text: biblia.texto, color: GRIS } }]);
   // El link de Magnific trae de dónde salió (utm_source=mcp…): no hace falta.
-  return { id: space.id, url: space.webUrl.split("?")[0], bibliaId, bibliaDe: biblia?.de ?? null };
+  return { id: space.id, url: space.webUrl.split("?")[0] };
+}
+
+/* ───────────── Lo que ya hay en el Space ───────────── */
+
+type NodoTablero = { id: string; type: string; name: string | null; x: number; y: number; width: number; height: number; pageId?: string; groupId: string | null };
+/** `carpeta`: en cuál está el Space ahora (la pueden haber cambiado en Magnific). */
+export type Tablero = { pagina: string | undefined; carpeta: string | null; nodos: NodoTablero[] };
+
+/** Lo que hay en el Space ahora, o null si ya no se puede abrir (lo borraron, o se conectó otra cuenta). */
+export async function leerTablero(llamar: Llamar, spaceId: string): Promise<Tablero | null> {
+  try {
+    const r = await llamar<{ board?: { currentPageId?: string; projectReference?: string | null }; nodes?: NodoTablero[] }>("spaces_state", { spaceId });
+    return { pagina: r.board?.currentPageId, carpeta: r.board?.projectReference ?? null, nodos: r.nodes ?? [] };
+  } catch (e) {
+    if (/^space not found/i.test((e as Error).message)) return null;
+    throw e;
+  }
+}
+
+/** El aire entre una fila y la siguiente, y entre el borde del grupo y lo de adentro. */
+const ENTRE_FILAS = 80;
+const BORDE = 40;
+
+const abajo = (n: NodoTablero) => n.y + n.height;
+
+/**
+ * Dónde va la próxima pieza de un día: abajo de todo en su grupo o, si el día todavía no tiene, en uno nuevo abajo
+ * de lo último. Se mira el tablero cada vez, porque en el medio cada uno mueve sus cosas. El grupo se busca por el
+ * nombre y, si se lo cambiaron, por las piezas de ese día que ya se pasaron (`pasadas`).
+ */
+function lugarDelDia(t: Tablero, dia: string, pasadas: string[]) {
+  const paneles = t.nodos.filter((n) => n.type === "panel");
+  const conPiezas = new Set(t.nodos.filter((n) => pasadas.includes(n.id)).map((n) => n.groupId));
+  const panel = paneles.find((n) => String(n.name ?? "").trim() === dia) ?? paneles.find((n) => conPiezas.has(n.id));
+  if (panel) {
+    const adentro = t.nodos.filter((n) => n.groupId === panel.id);
+    const fila = adentro.length
+      ? { x: Math.min(...adentro.map((n) => n.x)), y: Math.max(...adentro.map(abajo)) + ENTRE_FILAS }
+      : { x: panel.x + BORDE, y: panel.y + BORDE };
+    return { pagina: panel.pageId, grupo: panel.id, fila };
+  }
+  const sueltos = t.nodos.filter((n) => !n.groupId && n.pageId === t.pagina);
+  const ultimo = sueltos.reduce<NodoTablero | null>((a, n) => (a && abajo(a) >= abajo(n) ? a : n), null);
+  return { pagina: t.pagina, grupo: null, debajoDe: ultimo?.id ?? null };
+}
+
+/** El nodo de la BIBLIA en esa página del Space. Si no está, la trae de otra plani, la pone arriba de todo y la suma al tablero. */
+async function ponerBiblia(llamar: Llamar, spaceId: string, t: Tablero, pagina: string | undefined): Promise<string | null> {
+  const deLaPagina = t.nodos.filter((n) => n.pageId === pagina);
+  const esta = deLaPagina.find((n) => n.type === "text" && esBiblia(n.name));
+  if (esta) return esta.id;
+  const biblia = await buscarBiblia(llamar);
+  if (!biblia) return null;
+  const primero = deLaPagina.filter((n) => !n.groupId).reduce<NodoTablero | null>((a, n) => (a && a.y <= n.y ? a : n), null);
+  const [nodo] = await crearNodos(llamar, spaceId, pagina, [
+    {
+      nodeType: "text",
+      name: "BIBLIA",
+      data: { text: biblia.texto, color: GRIS },
+      ...(primero ? { layout: { relativeToNodeId: primero.id, direction: "above", alignment: "start", inheritPanel: false } } : {}),
+    },
+  ]);
+  t.nodos.push({ id: nodo.nodeId, type: "text", name: "BIBLIA", x: nodo.x ?? 0, y: nodo.y ?? 0, width: nodo.w ?? 0, height: nodo.h ?? 0, pageId: pagina, groupId: null });
+  return nodo.nodeId;
 }
 
 /* ───────────── Las imágenes de una pieza ───────────── */
@@ -81,7 +145,7 @@ type Archivo = { nombre: string; mime: string; bytes: ArrayBuffer };
 /** Lo que Magnific acepta como imagen (hasta 25 MB). */
 const MIMES = new Set(["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "image/avif"]);
 const MAX_BYTES = 25 * 1024 * 1024;
-/** Cuántas referencias entran en un panel: más que esto confunde al generador. */
+/** Cuántas referencias van por pieza: más que esto confunde al generador. */
 const MAX_REFERENCIAS = 6;
 
 async function leerImagen(r: Response, nombre: string): Promise<Archivo> {
@@ -139,7 +203,7 @@ async function imagenesDePieza(db: SupabaseClient, p: Pieza) {
     try {
       if (linkConImagen(l.url)) return await deLink(db, l.url, nombre);
       if (id) return [await deDrive(drive, id, nombre)];
-      avisos.push(`${l.label || l.url}: no es una imagen suelta, el link quedó en el panel`);
+      avisos.push(`${l.label || l.url}: no es una imagen suelta, quedó el link`);
     } catch (e) {
       const motivo = e instanceof DownloadError || e instanceof Error ? e.message : "no se pudo leer";
       avisos.push(`${l.label || l.url}: ${motivo}`);
@@ -184,107 +248,130 @@ async function subir(llamar: Llamar, a: Archivo, nombre: string, carpeta: string
   return identifier;
 }
 
-/* ───────────── El panel de una pieza ───────────── */
+/* ───────────── Una pieza, adentro del grupo de su día ───────────── */
 
-export async function agregarPanel(
+/**
+ * Suma una pieza al Space, en el grupo de su día: una fila con lo que se haya elegido (`nodos`), ya conectado.
+ * Devuelve su primer nodo (null si no había nada para crear) y lo que no salió como se esperaba.
+ */
+export async function agregarPieza(
   llamar: Llamar,
   db: SupabaseClient,
-  o: { spaceId: string; bibliaId: string | null; anteriorId: string | null; carpeta: string | null; nombre: string; pieza: Pieza }
-) {
+  o: { spaceId: string; tablero: Tablero; dia: string; pasadas: string[]; nombre: string; pieza: Pieza; nodos: NodoId[] }
+): Promise<{ nodo: string | null; avisos: string[] }> {
   const { nombre, pieza: p, spaceId } = o;
-  const imagenes = await imagenesDePieza(db, p);
+  const lleva = (n: NodoId) => o.nodos.includes(n);
+  const imagenes = lleva("imagenes") ? await imagenesDePieza(db, p) : { referencias: [], producto: [], links: [], avisos: [] };
   const { avisos, links } = imagenes;
   const conNombre = (que: string, i: number) => `${que}${i ? ` ${i + 1}` : ""} — ${nombre}`;
 
-  // Primero las imágenes, que es lo que más puede fallar: si algo sale mal, no queda un panel a medias.
+  // Primero las imágenes, que es lo que más puede fallar: si algo sale mal, no queda una pieza a medias.
   const subirTodas = (archivos: Archivo[], que: string) =>
-    Promise.all(archivos.map(async (a, i) => ({ nombre: conNombre(que, i), id: await subir(llamar, a, conNombre(que, i), o.carpeta) })));
+    Promise.all(archivos.map(async (a, i) => ({ nombre: conNombre(que, i), id: await subir(llamar, a, conNombre(que, i), o.tablero.carpeta) })));
   const [referencias, producto] = await Promise.all([subirTodas(imagenes.referencias, "Referencia"), subirTodas(imagenes.producto, "Producto")]);
 
-  const indicaciones = indicacionesDe(p);
-  const aspecto = aspectoGenerador(p);
-  const sinProducto = !producto.length;
-
-  // Cada nodo a la derecha del anterior, adentro del panel; los paneles, uno abajo del otro.
-  const nodos: { ref: string; name: string; [k: string]: unknown }[] = [
-    {
-      nodeType: "panel",
-      ref: "panel",
-      name: nombre,
-      data: { name: nombre },
-      ...(o.anteriorId ? { layout: { relativeToNodeId: o.anteriorId, direction: "below", alignment: "start", inheritPanel: false } } : {}),
-    },
-  ];
-  const sumar = (ref: string, nodeType: string, name: string, data: Record<string, unknown>) => {
-    const previo = nodos.length > 1 ? nodos[nodos.length - 1].ref : null;
-    nodos.push({ nodeType, ref, name, data, layout: { groupId: "panel", ...(previo ? { relativeToNodeId: previo, direction: "right", alignment: "start" } : {}) } });
-  };
+  const fila: { ref: string; nodeType: string; name: string; data: Record<string, unknown> }[] = [];
+  const sumar = (ref: string, nodeType: string, name: string, data: Record<string, unknown>) => fila.push({ ref, nodeType, name, data });
+  if (lleva("texto")) sumar("texto", "text", nombre, { text: textoDe(p), color: GRIS });
   referencias.forEach((r, i) => sumar(`ref${i}`, "creation", r.nombre, { creationIdentifier: r.id }));
-  // Sin foto del producto queda el lugar vacío, ya conectado: se le suelta la imagen encima en Magnific.
-  if (sinProducto) sumar("prod0", "creation", conNombre("Producto", 0), {});
   producto.forEach((r, i) => sumar(`prod${i}`, "creation", r.nombre, { creationIdentifier: r.id }));
-  if (indicaciones) sumar("indicaciones", "text", `Indicaciones — ${nombre}`, { text: indicaciones, color: GRIS });
-  sumar("assistant", "prompt-generator", `Assistant — ${nombre}`, { ...AJUSTES.assistant, instructions: "" });
-  sumar("generador", "image-generator", `Image Generator — ${nombre}`, { ...AJUSTES.generador, aspectRatio: aspecto });
-  sumar("resultados", "list", `Resultados — ${nombre}`, { itemType: "image", mode: "accumulate" });
-  // Los links que no son una imagen (una carpeta, un video…) quedan a mano, sin conectar a nada.
+  // Los links que no son una imagen (una carpeta, un video…) quedan a mano.
   if (links.length) sumar("links", "text", `Links — ${nombre}`, { text: links.map((l) => (l.label ? `${l.label}: ${l.url}` : l.url)).join("\n"), color: GRIS });
+  if (lleva("imagenes") && necesitaTexto(o.nodos) && !producto.length) {
+    // Sin foto del producto queda el lugar vacío, ya conectado: se le suelta la imagen encima en Magnific.
+    sumar("prod0", "creation", conNombre("Producto", 0), {});
+    avisos.push("Falta la imagen del producto: quedó el lugar para soltarla");
+  }
+  const aspectRatio = aspectoGenerador(p);
+  if (lleva("asistente")) sumar("asistente", "prompt-generator", `Assistant — ${nombre}`, { ...AJUSTES.assistant, instructions: "" });
+  if (lleva("imagen")) {
+    sumar("imagen", "image-generator", `Image Generator — ${nombre}`, { ...AJUSTES.generador, aspectRatio });
+    sumar("resultados", "list", `Resultados — ${nombre}`, { itemType: "image", mode: "accumulate" });
+  }
+  if (lleva("video")) sumar("video", "video-generator", `Video Generator — ${nombre}`, { aspectRatio });
+  if (!fila.length) return { nodo: null, avisos: [...avisos, "No tiene referencias ni assets para pasar"] };
 
-  const ids = await crearNodos(llamar, spaceId, nodos);
-  const id = new Map(nodos.map((n, i) => [n.ref, ids[i]]));
-  const mencion = (nodeId: string, name: string, puerto: string) => `@[${nodeId}:${name}:${puerto}]`;
-  const deImagen = (prefijo: string) =>
-    nodos.filter((n) => n.ref.startsWith(prefijo) && /\d$/.test(n.ref)).map((n) => mencion(id.get(n.ref)!, n.name, "output"));
+  let bibliaId: string | null = null;
+  if (lleva("asistente")) {
+    bibliaId = await ponerBiblia(llamar, spaceId, o.tablero, lugarDelDia(o.tablero, o.dia, o.pasadas).pagina);
+    if (!bibliaId) avisos.push("Va sin la BIBLIA: no apareció en ningún Space de planificaciones");
+  }
+  const lugar = lugarDelDia(o.tablero, o.dia, o.pasadas);
+  const grupo = lugar.grupo ?? "grupo";
+  const nuevos: { name: string; [k: string]: unknown }[] = fila.map((n, i) => ({
+    ...n,
+    // Cada nodo a la derecha del anterior. Si el lugar está ocupado, Magnific lo corre: nada queda pisado.
+    layout: { groupId: grupo, ...(i ? { relativeToNodeId: fila[i - 1].ref, direction: "right", alignment: "start" } : lugar.fila) },
+  }));
+  if (!lugar.grupo)
+    nuevos.unshift({
+      nodeType: "panel",
+      ref: "grupo",
+      name: o.dia,
+      data: { name: o.dia },
+      ...(lugar.debajoDe ? { layout: { relativeToNodeId: lugar.debajoDe, direction: "below", alignment: "start", inheritPanel: false } } : {}),
+    });
+  const creados = (await crearNodos(llamar, spaceId, lugar.pagina, nuevos)).slice(lugar.grupo ? 0 : 1);
 
-  // Al nombrar un nodo en la instrucción, Magnific lo conecta solo al Assistant.
-  const { results = [] } = await llamar<Resultados>("spaces_patch_node", {
-    spaceId,
-    patches: [
-      {
-        nodeId: id.get("assistant"),
-        patch: {
-          data: {
-            instructions: instruccionAssistant({
-              biblia: o.bibliaId ? mencion(o.bibliaId, "BIBLIA", "text") : null,
-              referencias: deImagen("ref"),
-              producto: deImagen("prod"),
-              indicaciones: indicaciones ? mencion(id.get("indicaciones")!, `Indicaciones — ${nombre}`, "text") : null,
-              aspecto,
-            }),
-          },
-        },
-      },
-    ],
-  });
-  if (!results[0]?.ok) throw new Error("Magnific no guardó la instrucción del Assistant");
+  if (necesitaTexto(o.nodos)) {
+    // La pieza ya está: si falla esto, se avisa en vez de repetirla entera.
+    try {
+      await conectar(llamar, spaceId, bibliaId, aspectRatio, fila.map((n, i) => ({ ref: n.ref, name: n.name, id: creados[i].nodeId })));
+    } catch (e) {
+      avisos.push(`Quedó sin terminar de conectar: ${(e as Error).message}`);
+    }
+  }
+  return { nodo: creados[0].nodeId, avisos };
+}
 
-  // Las del Assistant ya están por las menciones, pero se piden igual: la que existe contesta "duplicada" y listo.
-  const imagenesIds = nodos.filter((n) => /^(ref|prod)\d$/.test(n.ref)).map((n) => id.get(n.ref)!);
-  const assistant = id.get("assistant")!;
-  const generador = id.get("generador")!;
-  const conexion = (de: string, sourcePort: string, a: string, targetPort: string, dataType: string) => ({
-    sourceElementId: de,
+/**
+ * Conecta la fila. El prompt de los generadores sale del Assistant (que recibe el texto, las imágenes y la BIBLIA) o,
+ * si no se eligió, directo del texto. El video arranca de la imagen generada; sin generador de imágenes, usa las
+ * referencias (Magnific no acepta las dos cosas a la vez).
+ */
+async function conectar(llamar: Llamar, spaceId: string, bibliaId: string | null, aspecto: "9:16" | "16:9", fila: { ref: string; name: string; id: string }[]) {
+  const nodo = (ref: string) => fila.find((n) => n.ref === ref);
+  const texto = nodo("texto")!;
+  const asistente = nodo("asistente");
+  const imagen = nodo("imagen");
+  const video = nodo("video");
+  const imagenes = (prefijo: "ref" | "prod") => fila.filter((n) => new RegExp(`^${prefijo}\\d$`).test(n.ref));
+  const todas = [...imagenes("ref"), ...imagenes("prod")];
+
+  if (asistente) {
+    const mencion = (n: { id: string; name: string }, puerto: string) => `@[${n.id}:${n.name}:${puerto}]`;
+    const instructions = instruccionAssistant({
+      biblia: bibliaId ? mencion({ id: bibliaId, name: "BIBLIA" }, "text") : null,
+      referencias: imagenes("ref").map((n) => mencion(n, "output")),
+      producto: imagenes("prod").map((n) => mencion(n, "output")),
+      indicaciones: mencion(texto, "text"),
+      aspecto,
+    });
+    const { results = [] } = await llamar<Resultados>("spaces_patch_node", { spaceId, patches: [{ nodeId: asistente.id, patch: { data: { instructions } } }] });
+    if (!results[0]?.ok) throw new Error("Magnific no guardó la instrucción del Assistant");
+  }
+
+  const cable = (sourceElementId: string, sourcePort: string, targetElementId: string, targetPort: string, dataType: "text" | "image") => ({
+    sourceElementId,
     sourcePort,
-    targetElementId: a,
+    targetElementId,
     targetPort,
     dataType,
   });
-  const conexiones = [
-    ...(o.bibliaId ? [conexion(o.bibliaId, "text", assistant, "prompt", "text")] : []),
-    ...(indicaciones ? [conexion(id.get("indicaciones")!, "text", assistant, "prompt", "text")] : []),
-    ...imagenesIds.map((i) => conexion(i, "output", assistant, "attachments", "image")),
-    ...imagenesIds.map((i) => conexion(i, "output", generador, "reference", "image")),
-    conexion(assistant, "generated_prompt", generador, "prompt", "text"),
-    conexion(generador, "output", id.get("resultados")!, "images", "image"),
+  const prompt = (destino: { id: string }) =>
+    asistente ? cable(asistente.id, "generated_prompt", destino.id, "prompt", "text") : cable(texto.id, "text", destino.id, "prompt", "text");
+  const cables = [
+    // Las del Assistant ya están por las menciones, pero se piden igual: la que existe contesta "duplicada" y listo.
+    ...(asistente && bibliaId ? [cable(bibliaId, "text", asistente.id, "prompt", "text")] : []),
+    ...(asistente ? [cable(texto.id, "text", asistente.id, "prompt", "text"), ...todas.map((n) => cable(n.id, "output", asistente.id, "attachments", "image"))] : []),
+    ...(imagen ? [prompt(imagen), ...todas.map((n) => cable(n.id, "output", imagen.id, "reference", "image")), cable(imagen.id, "output", nodo("resultados")!.id, "images", "image")] : []),
+    ...(video ? [prompt(video), ...(imagen ? [cable(imagen.id, "output", video.id, "first-frame", "image")] : todas.map((n) => cable(n.id, "output", video.id, "references", "image")))] : []),
   ];
-  // Hasta 20 por pedido (con 6 referencias y 3 productos son 22).
-  for (let i = 0; i < conexiones.length; i += 20) {
-    const tanda = conexiones.slice(i, i + 20);
+  // Hasta 20 por pedido.
+  for (let i = 0; i < cables.length; i += 20) {
+    const tanda = cables.slice(i, i + 20);
     const r = await llamar<Resultados>("spaces_add_connection", { spaceId, connections: tanda });
     const falla = tanda.map((_, j) => r.results?.[j]).find((x) => !x?.ok && x?.errors?.[0]?.code !== "duplicate_connection");
-    if (falla || !r.results) throw new Error(`Faltó una conexión en "${nombre}"${falla?.errors?.[0]?.message ? `: ${falla.errors[0].message}` : ""}`);
+    if (falla || !r.results) throw new Error(falla?.errors?.[0]?.message ?? "faltó una conexión");
   }
-
-  if (sinProducto) avisos.push("Falta la imagen del producto: quedó el lugar para soltarla");
-  return { panelId: id.get("panel")!, avisos };
 }
