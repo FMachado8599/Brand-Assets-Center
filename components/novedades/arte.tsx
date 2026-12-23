@@ -22,9 +22,9 @@ const CSS = `
 `;
 
 /** El recuadro: GIF de fondo y el contenido centrado. Las dos cards miden lo mismo. */
-function Marco({ children, label, fondo, velo }: { children: ReactNode; label: string; fondo: string; velo: string }) {
+function Marco({ children, label, fondo, velo, alineado = "centro" }: { children: ReactNode; label: string; fondo: string; velo: string; alineado?: "centro" | "izquierda" }) {
   return (
-    <div role="img" aria-label={label} className="arte relative -mx-4 -mt-4 mb-4 flex h-36 items-center justify-center overflow-hidden rounded-t-2xl">
+    <div role="img" aria-label={label} className={cn("arte relative -mx-4 -mt-4 mb-4 flex h-36 items-center overflow-hidden rounded-t-2xl", alineado === "centro" ? "justify-center" : "justify-start pl-[5%]")}>
       <style>{CSS}</style>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={fondo} alt="" aria-hidden draggable={false} className="absolute inset-0 h-full w-full object-cover" />
@@ -46,20 +46,20 @@ function Logo({ src, nombre, demora = 0, className }: { src: string; nombre: str
   );
 }
 
-/** Magnific: su logo al medio, con un aro que late, sobre un fondo espacial. */
+/** Magnific: su logo a la izquierda, con un aro que late, y atrás un Space en el que alguien mueve nodos y corre. */
 export function ArteMagnific() {
   return (
-    <Marco label="Logo de Magnific" fondo="/novedades/fondo-magnific.gif" velo="bg-black/10">
+    <Marco label="Logo de Magnific" fondo="/novedades/fondo-magnific.gif" velo="bg-transparent" alineado="izquierda">
       <div className="relative">
-        <span aria-hidden className="arte-aro absolute inset-0 rounded-[22px] bg-fuchsia-400/60" />
-        <span aria-hidden className="arte-aro absolute inset-0 rounded-[22px] bg-sky-400/50" style={{ animationDelay: "1.1s" }} />
+        <span aria-hidden className="arte-aro absolute inset-0 rounded-[15px] bg-fuchsia-400/60" />
+        <span aria-hidden className="arte-aro absolute inset-0 rounded-[15px] bg-sky-400/50" style={{ animationDelay: "1.1s" }} />
         <div className="arte-flota">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/novedades/magnific.png"
             alt="Magnific"
             draggable={false}
-            className="arte-logo relative h-[88px] w-[88px] rounded-[22px] shadow-[0_8px_30px_rgba(217,70,239,.55)] ring-1 ring-white/25"
+            className="arte-logo relative h-[60px] w-[60px] rounded-[15px] shadow-[0_8px_28px_rgba(217,70,239,.55)] ring-1 ring-white/25"
           />
         </div>
       </div>
