@@ -4,17 +4,37 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ImageOff } from "lucide-react";
 import { documentoMail } from "@/lib/correo/cliente";
 
+const CLAVE_CONFIANZA = "correo-imagenes-de";
+
+function remitentesDeConfianza(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(CLAVE_CONFIANZA) ?? "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function confiarEn(email: string) {
+  try {
+    localStorage.setItem(CLAVE_CONFIANZA, JSON.stringify([...new Set([...remitentesDeConfianza(), email])].slice(-500)));
+  } catch {
+    // Sin almacenamiento: vale solo para este mail.
+  }
+}
+
 /**
  * El texto del mail, en un iframe aislado: sin scripts (sandbox sin allow-scripts), limpio con DOMPurify
  * y sin cargar nada de afuera hasta que tocás "Mostrar imágenes". Se estira a la altura del mail.
  */
-export function CuerpoMail({ html, texto }: { html: string | null; texto: string | null }) {
+export function CuerpoMail({ html, texto, remitente }: { html: string | null; texto: string | null; remitente?: string }) {
   const [imagenes, setImagenes] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
   const [alto, setAlto] = useState(200);
   const { doc, remotas } = useMemo(() => documentoMail(html, texto, imagenes), [html, texto, imagenes]);
 
-  useEffect(() => setImagenes(false), [html, texto]);
+  // Si dijiste "mostrar siempre" para este remitente, sus imágenes se ven sin pedirlo cada vez.
+  useEffect(() => setImagenes(remitente ? remitentesDeConfianza().includes(remitente) : false), [html, texto, remitente]);
 
   useEffect(() => {
     const el = frame.current;
@@ -49,6 +69,18 @@ export function CuerpoMail({ html, texto }: { html: string | null; texto: string
           <button type="button" onClick={() => setImagenes(true)} className="font-medium text-foreground underline underline-offset-2">
             Mostrar imágenes
           </button>
+          {remitente && (
+            <button
+              type="button"
+              onClick={() => {
+                confiarEn(remitente);
+                setImagenes(true);
+              }}
+              className="text-foreground underline underline-offset-2"
+            >
+              Siempre de {remitente}
+            </button>
+          )}
         </div>
       )}
       <iframe

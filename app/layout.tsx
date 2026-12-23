@@ -7,6 +7,8 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: { default: "Herramientas", template: "%s · Herramientas" },
   description: "Tarjetas con tipografía, emojis, GIFs y conversor de archivos.",
+  // Agregada a la pantalla de inicio del iPhone abre como app, sin la barra de Safari (ver app/manifest.ts).
+  appleWebApp: { capable: true, title: "Herramientas", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

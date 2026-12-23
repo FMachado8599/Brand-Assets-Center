@@ -1,3 +1,4 @@
+import { avisarAdmins, avisarSinDemorar } from "@/lib/avisos/push.server";
 import { estaFiltrada, hashear, huella, PEPPER_VERSION, problemaDeContrasena } from "@/lib/auth/contrasena.server";
 import {
   anotar,
@@ -59,6 +60,10 @@ export async function POST(req: Request) {
       .select("id")
       .single();
     if (error || !pedido) throw new Error("no se pudo guardar");
+    // Aviso al celu de los admins (si lo activaron en la app del celu): tocarlo lleva a aprobarlo.
+    await avisarSinDemorar(() =>
+      avisarAdmins({ titulo: "Pidieron acceso", cuerpo: `${nombre} (${email}) quiere entrar.`, url: "/celu/acceso", etiqueta: "acceso" })
+    );
     const confirmar = hayMail() && (await mandarConfirmacion(email, nombre, linkConfirmar(origenDe(req), String(pedido.id))));
     return responder({ ok: true, confirmar });
   } catch {

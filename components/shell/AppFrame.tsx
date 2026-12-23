@@ -9,6 +9,7 @@ import { NewClientHost } from "@/components/clients/NewClientHost";
 import { Buscador } from "@/components/inicio/Buscador";
 import { Flotantes } from "@/components/inicio/Flotantes";
 import { MarcaActivaProvider } from "@/components/inicio/MarcaActiva";
+import { CeluPestanas } from "@/components/celu/CeluPestanas";
 import { JamBurbuja } from "@/components/spotify/jam/JamBurbuja";
 import { refrescarNoLeidos } from "@/lib/correo/noLeidos";
 import { activeModule, AJUSTES, LAST_MODULE_KEY, NOVEDADES, PERFIL, type AppModule } from "@/lib/modules";
@@ -53,6 +54,10 @@ export function AppFrame({ children }: { children: ReactNode }) {
     if (delCliente) aplicarModoNoche(false);
   }, [delCliente]);
 
+  // La app del celu (/celu, la que se instala en la pantalla de inicio): sin la sidebar ni lo flotante de
+  // la compu; en su lugar, las pestañas de abajo (Acceso, Jam y Rest).
+  const celu = pathname === "/celu" || pathname.startsWith("/celu/");
+
   if (delCliente) {
     return (
       <TooltipProvider delayDuration={1000} skipDelayDuration={300}>
@@ -74,7 +79,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
             <div className="right-scroll-bar-position pointer-events-none fixed inset-x-0 top-0 z-40 flex items-start gap-1.5 p-2 sm:gap-2 sm:p-3">
               {/* Columnas laterales del mismo ancho en pantallas anchas: la barra queda centrada de verdad. */}
               <div className="flex shrink-0 lg:w-48">
-                <NavPill module={current} onClick={() => setNavOpen(true)} />
+                {!celu && <NavPill module={current} onClick={() => setNavOpen(true)} />}
               </div>
               <div className="flex min-w-0 flex-1 justify-center">
                 <ContextBarHost onTarget={setTarget} />
@@ -84,12 +89,18 @@ export function AppFrame({ children }: { children: ReactNode }) {
               </div>
             </div>
 
-            <Sidebar open={navOpen} onOpenChange={setNavOpen} current={current} />
+            {!celu && <Sidebar open={navOpen} onOpenChange={setNavOpen} current={current} />}
             {children}
-            <NewClientHost />
-            <JamBurbuja />
-            <Flotantes />
-            <Buscador />
+            {celu ? (
+              <CeluPestanas />
+            ) : (
+              <>
+                <NewClientHost />
+                <JamBurbuja />
+                <Flotantes />
+                <Buscador />
+              </>
+            )}
             <Toaster />
             <VisitTracker />
           </BarTargetProvider>

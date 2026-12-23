@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { FEEDBACK_EMAIL, STUDIO } from "@/lib/site";
+import { remitente } from "@/lib/mail.server";
 import { createSupabaseServer, hasSupabaseEnv } from "@/lib/supabase-server";
 
 export const dynamic = "force-dynamic";
@@ -11,9 +12,9 @@ export const dynamic = "force-dynamic";
  *
  *   RESEND_API_KEY   opcional: sin ella no hay mail, pero la sugerencia queda en el tablero
  *   FEEDBACK_TO      a quién llegan (por defecto FEEDBACK_EMAIL)
- *   FEEDBACK_FROM    remitente. Sin dominio verificado en Resend se usa
- *                    onboarding@resend.dev, que solo puede mandar al mail de
- *                    la cuenta de Resend: creala con el mismo mail que recibe.
+ *   FEEDBACK_FROM    remitente. Por defecto "Sugerencias <sugerencias@…>" con el dominio
+ *                    de AUTH_MAIL_FROM; sin ese dominio, onboarding@resend.dev, que solo
+ *                    puede mandar al mail de la cuenta de Resend.
  *
  * Con sesión del estudio se puede firmar con nombre y foto (showIdentity). Sin sesión
  * se manda anónima o con el nombre escrito, y no se ve el tablero.
@@ -81,6 +82,7 @@ export async function POST(req: Request) {
   }
 
   const label = kind === "error" ? "Error" : "Sugerencia";
+  const emoji = kind === "error" ? "🐞" : "💡";
   const who = name || "Anónimo";
   const firstLine = message.split("\n")[0].slice(0, 60);
   const when = new Intl.DateTimeFormat("es-UY", { dateStyle: "long", timeStyle: "short", timeZone: "America/Montevideo" }).format(new Date());
@@ -98,9 +100,9 @@ export async function POST(req: Request) {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({
-      from: process.env.FEEDBACK_FROM || `Herramientas ${STUDIO} <onboarding@resend.dev>`,
+      from: process.env.FEEDBACK_FROM || remitente("Sugerencias", "sugerencias") || `Herramientas ${STUDIO} <onboarding@resend.dev>`,
       to: [process.env.FEEDBACK_TO || FEEDBACK_EMAIL],
-      subject: `[${label}] ${firstLine}${message.length > firstLine.length ? "…" : ""}`,
+      subject: `${emoji} ${label}: ${firstLine}${message.length > firstLine.length ? "…" : ""}`,
       text,
       html,
     }),

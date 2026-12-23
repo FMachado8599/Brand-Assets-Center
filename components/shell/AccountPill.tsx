@@ -4,6 +4,7 @@ import { forwardRef, useEffect, useState, type ButtonHTMLAttributes } from "reac
 import Link from "next/link";
 import type { User } from "@supabase/supabase-js";
 import { Check, ChevronRight, Info, KeyRound, Loader2, LogIn, LogOut, Moon, Plane } from "lucide-react";
+import { AppCeluFila } from "@/components/celu/AppCeluFila";
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import { Hint, Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -186,6 +187,7 @@ export function AccountPill({ compact = false }: { compact?: boolean }) {
                 <NovedadesFila />
               </div>
             </PopoverClose>
+            <AppCeluFila />
             <button
               type="button"
               onClick={() => run(signOut)}

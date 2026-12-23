@@ -2,11 +2,12 @@
 
 import type { CSSProperties } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { ArrowUpRight, Crown, Flag } from "lucide-react";
 import { useRanking } from "@/hooks/useRanking";
 import { CACTUS_CHICO, CACTUS_GRANDE, CELDA, DINO, NUBE } from "@/lib/rest/dino/sprites";
 import type { Ficha } from "@/lib/rest/fusion";
-import { DIFICULTADES, formatPuntaje, JUEGOS, type Juego, type JuegoId } from "@/lib/rest/juegos";
+import { DIFICULTADES, formatPuntaje, hrefJuego, JUEGOS, type Juego, type JuegoId } from "@/lib/rest/juegos";
 import type { Modo } from "@/lib/rest/partidas";
 import { cn } from "@/lib/utils";
 import { FichaVista } from "./fusion/Ficha";
@@ -47,9 +48,10 @@ export function RestHub() {
 }
 
 function TarjetaJuego({ juego }: { juego: Juego }) {
+  const pathname = usePathname();
   return (
     <Link
-      href={juego.href}
+      href={hrefJuego(juego.id, pathname)}
       className="group flex h-full flex-col overflow-hidden rounded-3xl border border-foreground/15 bg-card shadow-[0_1px_0_hsl(240_12%_5%/0.04)] transition-shadow hover:shadow-md"
     >
       <div className="relative h-40 overflow-hidden border-b border-foreground/10 bg-background/50 sm:h-44">

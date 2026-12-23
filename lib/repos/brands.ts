@@ -12,6 +12,9 @@ export type BrandPatch = Partial<
     | "logo_url"
     | "logo_path"
     | "logo_bg"
+    | "logo_bg_color"
+    | "logo_tint"
+    | "logo_margin"
     | "palette"
     | "font_families"
     | "notes"
@@ -61,6 +64,12 @@ export const isDuplicateName = (message: string) => /duplicate|unique/i.test(mes
 export const isMissingClientsMigration = (message: string) =>
   /logo_url|logo_path|logo_bg|palette|font_families|notes|bucket not found|schema cache/i.test(message);
 
+/** Falta correr supabase/migracion-logo-colores.sql: las columnas del fondo y el color del logo no existen. */
+export const isMissingLogoColorsMigration = (message: string) => /logo_bg_color|logo_tint/i.test(message);
+
+/** Falta correr supabase/migracion-logo-margen.sql: la columna del margen del logo no existe. */
+export const isMissingLogoMarginMigration = (message: string) => /logo_margin/i.test(message);
+
 /** Falta correr supabase/migracion-redes.sql: las columnas de las redes no existen. */
 export const isMissingSocialsMigration = (message: string) => /socials|logo_from/i.test(message);
 
@@ -74,6 +83,8 @@ export const isMissingLogosMigration = (message: string) =>
 /** El error de guardar algo de un cliente, en palabras de la app. */
 export function clientErrorMessage(error: { message: string }) {
   if (isDuplicateName(error.message)) return "Ya hay un cliente con ese nombre";
+  if (isMissingLogoMarginMigration(error.message)) return "Falta correr supabase/migracion-logo-margen.sql en Supabase";
+  if (isMissingLogoColorsMigration(error.message)) return "Falta correr supabase/migracion-logo-colores.sql en Supabase";
   if (isMissingSocialsMigration(error.message)) return "Falta correr supabase/migracion-redes.sql en Supabase";
   if (isMissingLogosMigration(error.message)) return "Falta correr supabase/migracion-logos.sql en Supabase";
   if (isMissingClientsMigration(error.message)) return "Falta correr supabase/migracion-clientes.sql en Supabase";

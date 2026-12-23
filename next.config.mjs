@@ -20,7 +20,11 @@ const nextConfig = {
     },
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // El service worker de la app del celu: que el celu siempre busque la última versión.
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
+    ];
   },
   // Los links viejos siguen andando: Emojis pasó a ser una de las librerías (con ?c=categoría) y
   // Planificación, Presentaciones.

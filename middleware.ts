@@ -75,5 +75,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   // Todo menos archivos estáticos, íconos, librerías de /vendor e imágenes de emojis (públicas y muchas por página).
-  matcher: ["/((?!_next/static|_next/image|__nextjs|favicon.ico|icon.png|apple-icon.png|vendor/|api/emojis/img).*)"],
+  // El manifiesto, el service worker (sw.js) y los íconos de la app del celu (/pwa) también: Safari los pide sin las cookies de la sesión.
+  matcher: ["/((?!_next/static|_next/image|__nextjs|favicon.ico|icon.png|apple-icon.png|manifest.webmanifest|sw.js|pwa/|vendor/|api/emojis/img).*)"],
 };

@@ -5,6 +5,8 @@ import { ImagePlus, Loader2 } from "lucide-react";
 import { toast } from "@/components/ui/toaster";
 import { LOGO_ACCEPT, logoProblem } from "@/lib/clients/logo";
 import { cn } from "@/lib/utils";
+import { marginPadding, TintedLogo } from "./ClientMark";
+import type { LogoMargin } from "@/lib/types";
 
 /**
  * Un lugar para soltar (o elegir) el logo. Si ya hay uno, lo muestra sobre
@@ -18,13 +20,19 @@ export function LogoDrop({
   className,
   hint = "Soltá el logo o hacé click",
   photo,
+  tint,
+  margin,
   pickOnClick = true,
   children,
 }: {
   preview: string | null;
-  /** El logo es una foto de perfil: se muestra redonda, como en la red. */
+  /** El logo es una foto de perfil: ocupa todo el recuadro. */
   photo?: boolean;
   background?: string;
+  /** Pinta el logo de este color (solo para un SVG). */
+  tint?: string | null;
+  /** Aire alrededor del logo (no de las fotos de perfil). */
+  margin?: LogoMargin | null;
   onFile: (file: File) => void;
   busy?: boolean;
   className?: string;
@@ -67,13 +75,18 @@ export function LogoDrop({
     >
       {preview && !pickOnClick ? (
         <div className="absolute inset-0 grid grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center rounded-2xl">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={preview}
-            alt=""
-            draggable={false}
-            className={photo ? "aspect-square h-[72%] rounded-full object-cover shadow-sm" : "h-full w-full object-contain p-[14%]"}
-          />
+          {tint && !photo ? (
+            <TintedLogo url={preview} tint={tint} padding={marginPadding(margin)} />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={preview}
+              alt=""
+              draggable={false}
+              className={photo ? "h-full w-full object-cover" : "h-full w-full object-contain"}
+              style={!photo && margin ? { padding: marginPadding(margin) } : undefined}
+            />
+          )}
         </div>
       ) : (
         <button
@@ -89,7 +102,7 @@ export function LogoDrop({
               src={preview}
               alt=""
               draggable={false}
-              className={photo ? "aspect-square h-[72%] rounded-full object-cover shadow-sm" : "h-full w-full object-contain p-[14%]"}
+              className={photo ? "h-full w-full object-cover" : "h-full w-full object-contain"}
             />
           ) : (
             <span className="flex flex-col items-center gap-1.5 px-3 text-center text-xs text-muted-foreground">

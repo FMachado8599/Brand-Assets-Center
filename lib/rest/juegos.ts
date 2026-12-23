@@ -79,3 +79,13 @@ export function formatTiempo(ms: number) {
 export function formatPuntaje(id: JuegoId, puntaje: number) {
   return id === "buscaminas" ? formatTiempo(puntaje) : puntaje.toLocaleString("es-UY");
 }
+
+/** Dónde vive Rest: en la app de siempre (/rest) o en la del celu (/celu/rest, con las pestañas de abajo). */
+export function baseRest(pathname: string) {
+  return pathname.startsWith("/celu") ? "/celu/rest" : "/rest";
+}
+
+/** El link a un juego desde donde se está: así desde la app del celu no se sale a la de la compu. */
+export function hrefJuego(id: JuegoId, pathname: string) {
+  return `${baseRest(pathname)}/${id}`;
+}

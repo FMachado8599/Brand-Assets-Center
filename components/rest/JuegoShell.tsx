@@ -1,9 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { BarDivider, BarMigas, BarSegmented, ContextBar } from "@/components/shell/ContextBar";
-import { juego, JUEGOS, type JuegoId } from "@/lib/rest/juegos";
+import { baseRest, hrefJuego, juego, JUEGOS, type JuegoId } from "@/lib/rest/juegos";
 
 /** La página de un juego: en la barra, las migas (Rest › el juego, que ahí se cambia) y lo que sume cada uno; al costado, el ranking. */
 export function JuegoShell({
@@ -18,16 +18,17 @@ export function JuegoShell({
   children: ReactNode;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const info = juego(actual);
   return (
     <>
       <ContextBar>
         {/* Rest es la lista de juegos; el último nivel es el juego, y desde ahí se pasa a otro. */}
-        <BarMigas migas={[{ href: "/rest", titulo: "Rest" }]} titulo={info.nombre}>
+        <BarMigas migas={[{ href: baseRest(pathname), titulo: "Rest" }]} titulo={info.nombre}>
           <BarSegmented
             label="Juego"
             value={actual}
-            onChange={(id) => router.push(juego(id).href)}
+            onChange={(id) => router.push(hrefJuego(id, pathname))}
             options={JUEGOS.map((j) => ({ value: j.id, label: j.nombre }))}
           />
         </BarMigas>

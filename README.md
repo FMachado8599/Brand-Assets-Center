@@ -100,6 +100,7 @@ Abrí http://localhost:3000
 | `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET` | Slack | Sí, para conectar el bot del estudio (ver "Slack"). Usa también `INTEGRACIONES_SECRET` |
 | `CRON_SECRET` | Slack (el aviso de cada mañana) | Sí, para que corra la tarea diaria de `vercel.json`: Vercel la manda sola al llamarla. Sin ella, lo demás de Slack anda igual |
 | `APP_TIMEZONE`, `GOOGLE_FERIADOS_CALENDARIO` | Calendario y Slack | No: por defecto `America/Montevideo` y los feriados de Uruguay de Google |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | App del celu (los avisos) | Sí, para los avisos al celu (ver "App del celu"). Sin ellas la app anda igual, sin avisos |
 
 Las que no empiezan con `NEXT_PUBLIC_` viven solo en el servidor. En Vercel se cargan en **Settings → Environment Variables**.
 
@@ -532,7 +533,8 @@ Todo lo de cada cliente en un solo lugar. Son la tabla `brands` de siempre (en T
 - **La ficha** (`/clientes/<id>`), donde se edita todo y se guarda solo:
   - **Logo**: se suelta encima o, sin logo, se elige con un click (SVG, PNG, JPG, WEBP o GIF, hasta 5 MB). Con el mouse encima aparecen dos botones (en el celular están siempre): **Subir** (otro archivo) y **Editar**, que abre:
     - **Sus logos**: los que ya están subidos en Logos, para que uno pase a ser el de arriba con un click (con su fondo).
-    - **O su foto de perfil**: cada una de sus redes con su foto. Una foto de perfil se muestra redonda en toda la app, como en la red. Cada red la da de un tamaño: Facebook 720 px, YouTube 900, X 400, LinkedIn 200, Instagram y TikTok solo 100 (sin iniciar sesión no la dan más grande: se avisa que se puede ver borrosa).
+    - **Editar logo** (abajo del cuadro): el color de **fondo** a elegir (blanco, negro, el del cliente, los de su paleta u otro a medida) y, si el logo es un SVG, el **color del logo** por separado (se pinta con una máscara, el archivo no cambia; el botón de descargar baja el original). El ↺ vuelve al original. **Margen**: sin margen, 8, 16 o 32 px (sobre un cuadro de 256 px: escala con el tamaño del logo; no cuenta para las fotos de perfil). Necesita `supabase/migracion-logo-colores.sql` y `supabase/migracion-logo-margen.sql`. Los cuadros flotantes (como este) bajan o se achican con scroll si no entran en la pantalla.
+    - **O su foto de perfil**: cada una de sus redes con su foto. Una foto de perfil ocupa todo el recuadro del logo (cuadrada, sin círculo). Cada red la da de un tamaño: Facebook 720 px, YouTube 900, X 400, LinkedIn 200, TikTok 100 e Instagram 100 sin iniciar sesión; con la cuenta de Instagram del estudio conectada (ver Descargas) sale a su tamaño original (1080 px), pedida desde la PC de la oficina (hay que actualizar `worker/youtube/server.mjs`). Si la cuenta o la PC no responden, sigue con la de 100 px.
     - El fondo sobre el que se ve (claro, oscuro o su color: un logo blanco no se ve sobre papel), descargarlo y quitarlo.
     - Si el de arriba es una foto de perfil y ya hay logos subidos, debajo se sugieren para cambiarlo de un click. Sin logo y con logos o redes, **Elegir uno de sus logos** abre lo mismo.
   - **Logos** (todos los del cliente, cada uno con sus formatos): se sueltan o se eligen muchos archivos de una vez (SVG, AI, EPS, PDF, PNG, JPG, WEBP o GIF, hasta 50 MB cada uno).
@@ -855,8 +857,24 @@ Una sola música para todo el estudio, con el **Jam** de Spotify. Una persona, e
   - `cola`: sumar una canción.
   - `buscar`, `conectar` y `callback`.
 - La pantalla está en `components/spotify/jam/` (estética propia: negro y verde de Spotify, vidrio, brillos y botones en relieve, en `estilo.ts`) y `components/spotify/SpotifyJam.tsx`. La burbuja se monta en `AppFrame`.
-- El QR sale de `lib/qr.ts`, sin librerías: modo byte, corrección M, hasta 213 bytes.
+- El QR sale de `lib/qr.ts`, sin librerías: modo byte, corrección M, hasta 213 bytes. Lo dibuja `components/ui/codigo-qr.tsx`, que usa también la app del celu.
 - `SPOTIFY_ACCOUNTS_URL` y `SPOTIFY_API_URL` existen solo para probar contra una API simulada.
+
+## App del celu
+
+Herramientas también se instala en el celular como app, con su ícono en la pantalla de inicio y sin la barra del navegador. Abre en **`/celu`**, con pestañas abajo en lugar de la sidebar: **Jam** y **Rest** para todos, y **Acceso** (los pedidos para entrar, con aprobar y rechazar) solo para los admins. Es para cuentas del estudio, como el resto: hay que entrar con la cuenta una vez adentro de la app.
+
+**Cómo se llega:** tu foto (arriba a la derecha) → **App del celu**. Desde el celu lleva a `/celu?instalar`; desde la compu muestra un QR con ese link para escanearlo con el celu. Ya instalada, o estando en `/celu`, la fila no aparece (`components/celu/AppCeluFila.tsx`).
+
+**Cómo se instala:** en iPhone, en Safari: Compartir → **Agregar a inicio**. En Android, Chrome ofrece instalarla. Si `/celu` se abre en el navegador, un cartel lo explica (`components/celu/CeluInstalar.tsx`); si alguien lo cierra no vuelve, salvo que llegue con `?instalar`.
+
+- El manifiesto es `app/manifest.ts` y los metadatos del iPhone están en `app/layout.tsx`. El manifiesto, los íconos (`public/pwa`) y el service worker (`public/sw.js`) quedan fuera del middleware, porque Safari los pide sin las cookies de la sesión.
+- **Avisos al celu** (solo admins, por ahora cuando alguien pide entrar): se activan en Acceso → **Avisos en este celu**. En iPhone solo andan con la app agregada a inicio (iOS 16.4 o más nuevo). Los manda `lib/avisos/push.server.ts` con Web Push.
+
+### Activarlo (una sola vez)
+
+1. En Supabase → SQL Editor, correr `supabase/migracion-avisos-celu.sql` (guardada como *Feature \| Avisos celu*). Se puede repetir: no mueve datos.
+2. En Vercel, las claves de los avisos: `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` (esta, *Sensitive*), un par por entorno, que sale de `npx web-push generate-vapid-keys`. Si se cambian, cada celu tiene que volver a activar los avisos. Usa también `SUPABASE_SERVICE_ROLE_KEY`. `VAPID_SUBJECT` es opcional (por defecto, `APP_URL`).
 
 ---
 
