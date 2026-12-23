@@ -1,5 +1,6 @@
 import https from "node:https";
 import { BROWSER_UA } from "@/lib/downloads/http.server";
+import type { CuentaInstagram } from "@/lib/downloads/instagram-cuenta.server";
 import { socialName, socialUrl, type BrandSocial, type SocialNetwork } from "./socials";
 
 /**
@@ -43,8 +44,15 @@ const PREVIEW_BOT: Partial<Record<SocialNetwork, string>> = {
   linkedin: "LinkedInBot/1.0 (compatible; Mozilla/5.0; Apache-HttpClient +http://www.linkedin.com)",
 };
 
-export async function profilePicture(account: BrandSocial): Promise<{ bytes: ArrayBuffer; type: string }> {
-  const src = await FINDERS[account.network](account);
+/**
+ * `cuenta`: la cuenta de Instagram del estudio, si hay una conectada. Con ella Instagram da la foto de perfil
+ * en su tamaño original (1080 px); si no se puede usar (sin conectar, la PC apagada, la sesión vencida) se
+ * sigue como siempre, con la foto de 100 px que da sin iniciar sesión.
+ */
+export async function profilePicture(account: BrandSocial, cuenta?: CuentaInstagram | null): Promise<{ bytes: ArrayBuffer; type: string }> {
+  let src: string | null = null;
+  if (account.network === "instagram" && cuenta) src = await cuenta.fotoDePerfil(account.handle).catch(() => null);
+  src ??= await FINDERS[account.network](account);
   if (!src) throw notFound(account);
 
   let url: URL;

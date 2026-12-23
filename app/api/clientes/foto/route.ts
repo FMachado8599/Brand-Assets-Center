@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 import { AvatarError, profilePicture } from "@/lib/clients/avatar.server";
+import { studioSession } from "@/lib/access";
+import { cuentaInstagram } from "@/lib/downloads/instagram-cuenta.server";
+import { createSupabaseServer, hasSupabaseEnv } from "@/lib/supabase-server";
 import { isValidHandle, SOCIAL_NETWORKS, type SocialNetwork } from "@/lib/clients/socials";
 
 // Instagram se lee con node:https (ver avatar.server.ts).
@@ -19,7 +22,10 @@ export async function GET(req: Request) {
   }
 
   try {
-    const { bytes, type } = await profilePicture({ network, handle });
+    // Con la cuenta de Instagram del estudio (si hay una), la foto sale a su tamaño original.
+    const db = network === "instagram" && hasSupabaseEnv ? createSupabaseServer() : null;
+    const cuenta = db && (await studioSession(db)) ? await cuentaInstagram(db).catch(() => null) : null;
+    const { bytes, type } = await profilePicture({ network, handle }, cuenta);
     return new Response(bytes, {
       headers: {
         "Content-Type": type,

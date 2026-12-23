@@ -240,7 +240,7 @@ function Layout({ view, children }: { view: View; children: ReactNode }) {
     <ul
       className={cn(
         "grid",
-        view === "fichas" ? "grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4" : "grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7"
+        view === "fichas" ? "grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" : "grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7"
       )}
     >
       {children}
@@ -275,7 +275,7 @@ function ClientItem({
         <span className="pl-2 sm:pl-3">{star}</span>
         <Link href={href} className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-2 pr-4 transition-colors hover:bg-secondary/40">
           {/* Sin photoPad: un padding en % se mide contra el ancho de la fila, no del recuadro. */}
-          <ClientMark brand={client} className="h-11 w-11 rounded-xl text-sm" pad="p-[14%]" />
+          <ClientMark brand={client} className="h-11 w-11 rounded-xl text-sm" pad="" />
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5 text-[15px] font-semibold">
               <span className="truncate">{client.name}</span>
@@ -307,8 +307,7 @@ function ClientItem({
           <ClientMark
             brand={client}
             className="aspect-square w-full rounded-xl text-[clamp(1.25rem,3.2vw,1.75rem)]"
-            pad="p-[16%]"
-            photoPad="p-[10%]"
+            pad=""
           />
           <span className="truncate px-0.5 text-center text-xs font-medium">{client.name}</span>
         </Link>
@@ -321,15 +320,10 @@ function ClientItem({
     <li className="group relative">
       <Link
         href={href}
-        className="flex h-full flex-col overflow-hidden rounded-[1.5rem] border border-foreground/[0.06] bg-card shadow-[0_1px_2px_hsl(40_30%_20%/0.04)] transition-[transform,box-shadow] duration-300 ease-smooth hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-24px_hsl(40_45%_20%/0.45)]"
+        className="flex h-full flex-col overflow-hidden rounded-[1.25rem] border border-foreground/[0.06] bg-card shadow-[0_1px_2px_hsl(40_30%_20%/0.04)] transition-[transform,box-shadow] duration-300 ease-smooth hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-24px_hsl(40_45%_20%/0.45)]"
       >
-        <ClientMark brand={client} className="aspect-square w-full text-[clamp(2.25rem,5vw,3.25rem)]" pad="p-[16%]" photoPad="p-[12%]" />
-        <span aria-hidden className="flex h-1.5">
-          {palette.map((hex, i) => (
-            <span key={`${hex}-${i}`} className="flex-1" style={{ background: hex }} />
-          ))}
-        </span>
-        <span className="flex items-start gap-2 p-3.5">
+        <span className="flex items-center gap-3 p-2.5 pr-4">
+          <ClientMark brand={client} className="h-16 w-16 rounded-2xl text-xl" pad="" />
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-2 font-display text-[1.45rem] leading-tight">
               <span className="truncate">{client.name}</span>
@@ -343,10 +337,15 @@ function ClientItem({
               {summary.length ? summary.slice(0, 2).join(" · ") : "Ficha por completar"}
             </span>
           </span>
-          <ArrowUpRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-[transform,color] duration-300 group-hover:rotate-45 group-hover:text-foreground" />
+          <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground transition-[transform,color] duration-300 group-hover:rotate-45 group-hover:text-foreground" />
+        </span>
+        <span aria-hidden className="mt-auto flex h-1">
+          {palette.map((hex, i) => (
+            <span key={`${hex}-${i}`} className="flex-1" style={{ background: hex }} />
+          ))}
         </span>
       </Link>
-      <span className="absolute right-3 top-3">{star}</span>
+      <span className="absolute left-1.5 top-1.5">{star}</span>
     </li>
   );
 }
@@ -399,8 +398,8 @@ function NewItem({ view, onClick }: { view: View; onClick: () => void }) {
         type="button"
         onClick={onClick}
         className={cn(
-          "group flex w-full flex-col items-center justify-center gap-2 border-2 border-dashed border-foreground/15 text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground",
-          compact ? "aspect-square rounded-xl" : "h-full min-h-[12rem] rounded-[1.5rem]"
+          "group flex w-full items-center justify-center gap-2 border-2 border-dashed border-foreground/15 text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground",
+          compact ? "aspect-square flex-col rounded-xl" : "h-full min-h-[5.5rem] flex-row rounded-[1.25rem]"
         )}
       >
         <span
@@ -438,9 +437,9 @@ function SkeletonItem({ view }: { view: View }) {
     );
   }
   return (
-    <li className="overflow-hidden rounded-[1.5rem] bg-card/70">
-      <span className="skeleton block aspect-square" />
-      <span className="block space-y-2 p-3.5">
+    <li className="flex items-center gap-3 rounded-[1.25rem] bg-card/70 p-2.5">
+      <span className="skeleton h-16 w-16 rounded-2xl" />
+      <span className="flex-1 space-y-2">
         <span className="skeleton block h-5 w-1/2 rounded-full" />
         <span className="skeleton block h-3 w-1/3 rounded-full" />
       </span>
