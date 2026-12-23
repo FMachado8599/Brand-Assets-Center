@@ -6,8 +6,9 @@ import { useConfirm } from "@/components/ui/confirm";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { toast } from "@/components/ui/toaster";
+import { useEquipo } from "@/hooks/useEquipo";
+import { conectarUrl, useIntegraciones } from "@/hooks/useIntegraciones";
 import { refreshTipos } from "@/hooks/useTipos";
-import { useIntegraciones } from "@/hooks/useIntegraciones";
 import { MESES } from "@/lib/plani/config";
 import type { TipoPresentacion } from "@/lib/plani/tipos";
 import type { Pieza, Plani } from "@/lib/plani/types";
@@ -75,7 +76,8 @@ export function GoogleSlides({
   /** Para releer la presentación (quedó vinculada, se actualizó). */
   onCambio: () => void;
 }) {
-  const { driveOk, loaded } = useIntegraciones();
+  const { driveOk, loaded, data } = useIntegraciones();
+  const { admin } = useEquipo();
   const confirm = useConfirm();
   const [estado, setEstado] = useState<Estado>({ fase: "quieto" });
   const [resultado, setResultado] = useState<Resultado | null>(null);
@@ -161,7 +163,31 @@ export function GoogleSlides({
     onCambio();
   };
 
-  if (!loaded || !driveOk) return null;
+  if (!loaded || !data) return null;
+  // Lo que falta para poder usarla se dice acá: si la fila no apareciera, nadie sabría que existe.
+  const sinMigracion = plani.slides_id === undefined;
+  if (!driveOk || sinMigracion) {
+    return (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl border border-foreground/[0.06] bg-card px-3.5 py-2.5 text-sm">
+        <Presentation className="h-4 w-4 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1">
+          <b className="font-semibold">Google Slides.</b>{" "}
+          <span className="text-muted-foreground">
+            {sinMigracion
+              ? "Falta correr supabase/migracion-presentaciones-slides.sql en Supabase."
+              : !data.listo.google
+                ? "Falta configurar Google en el servidor."
+                : `Arma la presentación con las piezas y su material. Primero hay que conectar el Drive del estudio${admin ? "." : ": lo hace un admin de la app."}`}
+          </span>
+        </span>
+        {!sinMigracion && data.listo.google && admin && (
+          <a href={conectarUrl("google")} className="inline-flex h-8 items-center rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground hover:brightness-95">
+            Conectar el Drive
+          </a>
+        )}
+      </div>
+    );
+  }
 
   const problemas = [...(resultado?.errores.map((e) => `${e.bloque}: ${e.error}`) ?? []), ...(resultado?.avisos ?? [])];
   const plantilla = tipo.slides_plantilla;
