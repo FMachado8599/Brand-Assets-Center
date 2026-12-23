@@ -7,7 +7,7 @@ import { borrarConexion, esAdminApp, leerPublicas, type Proveedor } from "@/lib/
 
 export const dynamic = "force-dynamic";
 
-/** Cómo están las conexiones con Basecamp y con el Drive del estudio (sin tokens). */
+/** Cómo están las conexiones con Basecamp, con el Drive del estudio y con Magnific (sin tokens). */
 export async function GET() {
   if (!hasSupabaseEnv) return faltaSupabase();
   const db = createSupabaseServer();
@@ -18,6 +18,7 @@ export async function GET() {
     ]);
     const basecamp = conexiones.find((c) => c.proveedor === "basecamp") ?? null;
     const google = conexiones.find((c) => c.proveedor === "google") ?? null;
+    const magnific = conexiones.find((c) => c.proveedor === "magnific") ?? null;
     return NextResponse.json({
       listo: { secreto: hasSecret(), basecamp: hasBasecampEnv(), google: hasGoogleEnv() },
       basecamp,
@@ -34,6 +35,8 @@ export async function GET() {
             },
           }
         : null,
+      // Sin sus datos: ahí va el registro de la app en Magnific.
+      magnific: magnific && { cuenta_id: magnific.cuenta_id, cuenta_nombre: magnific.cuenta_nombre, conectada_por: magnific.conectada_por, conectada: magnific.conectada },
       sync: sync.data ?? null,
     });
   } catch (e) {
@@ -47,17 +50,17 @@ export async function GET() {
   }
 }
 
-/** Desconectar Basecamp, Google o Slack: se borran los tokens guardados (lo sincronizado queda). */
+/** Desconectar Basecamp, Google, Magnific o Slack: se borran los tokens guardados (lo sincronizado queda). */
 export async function DELETE(request: NextRequest) {
   if (!hasSupabaseEnv) return faltaSupabase();
   const proveedor = request.nextUrl.searchParams.get("proveedor");
-  if (proveedor !== "basecamp" && proveedor !== "google" && proveedor !== "slack") {
+  if (proveedor !== "basecamp" && proveedor !== "google" && proveedor !== "magnific" && proveedor !== "slack") {
     return NextResponse.json({ error: "Proveedor desconocido" }, { status: 400 });
   }
   try {
     const db = createSupabaseServer();
     if (!(await esAdminApp(db))) {
-      const nombre = proveedor === "basecamp" ? "Basecamp" : proveedor === "slack" ? "Slack" : "el Drive";
+      const nombre = proveedor === "basecamp" ? "Basecamp" : proveedor === "slack" ? "Slack" : proveedor === "magnific" ? "Magnific" : "el Drive";
       return NextResponse.json({ error: `Solo un admin de la app puede desconectar ${nombre}` }, { status: 403 });
     }
     await borrarConexion(db, proveedor as Proveedor);
