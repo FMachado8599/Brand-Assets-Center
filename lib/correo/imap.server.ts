@@ -1,9 +1,10 @@
 import "server-only";
-import { ImapFlow, type FetchMessageObject, type ListResponse, type MessageStructureObject, type SearchObject } from "imapflow";
+import { ImapFlow, type FetchMessageObject, type FetchQueryObject, type ListResponse, type MessageStructureObject, type SearchObject } from "imapflow";
 import { simpleParser, type AddressObject, type ParsedMail } from "mailparser";
 import { CORREO } from "./config";
 import type { AccionMensaje, Adjunto, Carpeta, CodigoError, Direccion, EstadoCarpeta, ListaMensajes, Mensaje, MensajeResumen, TipoCarpeta } from "./types";
 import { NOMBRES_CARPETA } from "./types";
+import { decodificarPalabras, limpiarNombre, titularAsunto } from "./asunto";
 
 /**
  * Todo lo que habla con el servidor de correo (IMAP). La app no guarda copia de los mails: cada pedido
@@ -137,9 +138,6 @@ export async function estadoCarpeta(imap: ImapFlow, carpeta: string): Promise<Es
 
 /* ───────────── Lista de mails ───────────── */
 
-/** El nombre tal cual lo muestra la gente: sin las comillas que le ponen algunos (Outlook manda 'Juan Pérez'). */
-const limpiarNombre = (n?: string) => n?.trim().replace(/^(['"])(.*)\1$/, "$2").trim() || null;
-
 const direcciones = (lista?: { name?: string; address?: string }[]): Direccion[] =>
   (lista ?? []).filter((a) => a.address).map((a) => ({ nombre: limpiarNombre(a.name), email: a.address!.toLowerCase() }));
 
@@ -152,14 +150,45 @@ function tieneAdjuntos(nodo?: MessageStructureObject): boolean {
   return Boolean(nombre) && nodo.disposition !== "inline" && !nodo.type?.startsWith("text/");
 }
 
-function resumen(m: FetchMessageObject): MensajeResumen {
+/** Una dirección que el servidor armó mal: le queda la palabra codificada de un nombre pegada a "missing_domain". */
+const rota = (a: { address?: string }) => !a.address || /missing_domain|^=\?/i.test(a.address);
+
+/**
+ * De, Para y Asunto leídos de los encabezados con el mismo lector que el mail abierto. El "sobre" que arma
+ * el servidor se confunde con algunos nombres (ej: los de Google con "\" y tildes) y deja el nombre
+ * codificado en la dirección; leyendo el encabezado se ve igual en la lista y adentro del mail.
+ */
+async function encabezados(m: FetchMessageObject) {
+  const env = m.envelope;
+  let de = direcciones(env?.from);
+  let para = direcciones(env?.to);
+  let asunto = decodificarPalabras(env?.subject?.trim() || "");
+  const crudo = m.headers;
+  const hayRotas = [...(env?.from ?? []), ...(env?.to ?? [])].some(rota);
+  if (crudo?.length && (hayRotas || !de.length || /=\?/.test(env?.subject ?? ""))) {
+    try {
+      const p = await simpleParser(crudo);
+      const dp = addr(p.from);
+      if (dp.length) de = dp;
+      const pp = addr(p.to);
+      if (pp.length) para = pp;
+      if (p.subject?.trim()) asunto = p.subject.trim();
+    } catch {
+      // Se queda con lo del sobre.
+    }
+  }
+  return { de: de.filter((d) => !/missing_domain/i.test(d.email)), para: para.filter((d) => !/missing_domain/i.test(d.email)), asunto };
+}
+
+async function resumen(m: FetchMessageObject): Promise<MensajeResumen> {
   const flags = m.flags ?? new Set<string>();
   const fecha = m.envelope?.date ?? (m.internalDate ? new Date(m.internalDate) : new Date(0));
+  const h = await encabezados(m);
   return {
     uid: m.uid,
-    asunto: m.envelope?.subject?.trim() || "",
-    de: direcciones(m.envelope?.from),
-    para: direcciones(m.envelope?.to),
+    asunto: titularAsunto(h.asunto, h.de[0]?.email),
+    de: h.de,
+    para: h.para,
     fecha: (isNaN(+fecha) ? new Date(0) : fecha).toISOString(),
     leido: flags.has("\\Seen"),
     destacado: flags.has("\\Flagged"),
@@ -169,7 +198,7 @@ function resumen(m: FetchMessageObject): MensajeResumen {
   };
 }
 
-const CAMPOS = { uid: true, envelope: true, flags: true, bodyStructure: true, internalDate: true, size: true } as const;
+const CAMPOS: FetchQueryObject = { uid: true, envelope: true, flags: true, bodyStructure: true, internalDate: true, size: true, headers: ["from", "to", "subject"] };
 
 /**
  * Los mails de una carpeta, los últimos primero. Con `q` busca en el asunto, la gente y el texto; con
@@ -193,7 +222,11 @@ export async function listarMensajes(
       const criterio: SearchObject = { ...(filtro ?? {}), ...(q ? { text: q } : {}) };
       const uids = ((await imap.search(criterio, { uid: true })) || []).sort((a, b) => b - a);
       const pag = uids.slice(pagina * porPagina, (pagina + 1) * porPagina);
-      if (pag.length) for await (const m of imap.fetch(pag.join(","), CAMPOS, { uid: true })) mensajes.push(resumen(m));
+      if (pag.length) {
+        const traidos: FetchMessageObject[] = [];
+        for await (const m of imap.fetch(pag.join(","), CAMPOS, { uid: true })) traidos.push(m);
+        mensajes.push(...(await Promise.all(traidos.map(resumen))));
+      }
       mensajes.sort((a, b) => b.uid - a.uid);
       return { carpeta, total: uids.length, pagina, porPagina, mensajes };
     }
@@ -202,9 +235,10 @@ export async function listarMensajes(
     const fin = existen - pagina * porPagina;
     if (fin >= 1) {
       const inicio = Math.max(1, fin - porPagina + 1);
-      const conSeq: { seq: number; m: MensajeResumen }[] = [];
-      for await (const m of imap.fetch(`${inicio}:${fin}`, CAMPOS)) conSeq.push({ seq: m.seq, m: resumen(m) });
-      conSeq.sort((a, b) => b.seq - a.seq).forEach((x) => mensajes.push(x.m));
+      const traidos: FetchMessageObject[] = [];
+      for await (const m of imap.fetch(`${inicio}:${fin}`, CAMPOS)) traidos.push(m);
+      traidos.sort((a, b) => b.seq - a.seq);
+      mensajes.push(...(await Promise.all(traidos.map(resumen))));
     }
     return { carpeta, total: existen, pagina, porPagina, mensajes };
   } finally {
@@ -226,9 +260,11 @@ export async function remitentesRecientes(imap: ImapFlow, carpeta: string, cuant
     const existen = imap.mailbox ? imap.mailbox.exists : 0;
     if (!existen) return [];
     const porMail = new Map<string, Remitente>();
-    for await (const m of imap.fetch(`${Math.max(1, existen - cuantos + 1)}:${existen}`, { envelope: true, internalDate: true })) {
+    const traidos: FetchMessageObject[] = [];
+    for await (const m of imap.fetch(`${Math.max(1, existen - cuantos + 1)}:${existen}`, { envelope: true, internalDate: true, headers: ["from"] })) traidos.push(m);
+    for (const m of traidos) {
       const fecha = (m.envelope?.date ?? (m.internalDate ? new Date(m.internalDate) : new Date(0))).toISOString();
-      for (const d of direcciones(m.envelope?.from)) {
+      for (const d of (await encabezados(m)).de) {
         if (d.email === yo) continue;
         const r = porMail.get(d.email);
         if (!r) porMail.set(d.email, { email: d.email, nombre: d.nombre, mails: 1, ultimo: fecha });
@@ -301,11 +337,12 @@ export async function leerMensaje(imap: ImapFlow, carpeta: string, uid: number):
     }
   }
 
-  const base = resumen(fetch);
+  const base = await resumen(fetch);
+  const de = addr(parsed.from).length ? addr(parsed.from) : base.de;
   return {
     ...base,
-    asunto: parsed.subject?.trim() || base.asunto,
-    de: addr(parsed.from).length ? addr(parsed.from) : base.de,
+    asunto: titularAsunto(parsed.subject?.trim() || base.asunto, de[0]?.email, parsed.text),
+    de,
     para: addr(parsed.to).length ? addr(parsed.to) : base.para,
     cc: addr(parsed.cc),
     responderA: addr(parsed.replyTo),

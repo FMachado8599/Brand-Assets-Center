@@ -117,8 +117,18 @@ export function documentoMail(html: string | null, texto: string | null, imagene
     .map((s) => s.outerHTML)
     .join("");
   raiz.querySelectorAll("style").forEach((s) => s.remove());
+  const remotas = REMOTO.test((raiz.querySelector("body") ?? raiz).innerHTML) || REMOTO.test(estilos);
+  // Sin permiso para cargar lo de afuera, las imágenes remotas se sacan: si no, quedan como íconos rotos
+  // y parece que el mail llegó sin imágenes.
+  if (!imagenes) {
+    raiz.querySelectorAll("img").forEach((img) => {
+      if (/^\s*(https?:)?\/\//i.test(img.getAttribute("src") ?? "")) {
+        img.removeAttribute("src");
+        img.setAttribute("data-remota", "");
+      }
+    });
+  }
   const cuerpo = (raiz.querySelector("body") ?? raiz).innerHTML;
-  const remotas = REMOTO.test(cuerpo) || REMOTO.test(estilos);
 
   const origen = typeof window === "undefined" ? "" : window.location.origin;
   const afuera = imagenes ? " https: http:" : "";
@@ -127,7 +137,7 @@ export function documentoMail(html: string | null, texto: string | null, imagene
     `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}">` +
     `<base target="_blank"><style>` +
     `html,body{margin:0;background:#fff}body{padding:20px 24px;font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1c1b19;overflow-wrap:anywhere}` +
-    `img{max-width:100%;height:auto}table{max-width:100%}pre{white-space:pre-wrap}a{color:#1a5fb4}` +
+    `img{max-width:100%;height:auto}img[data-remota]{display:none}table{max-width:100%}pre{white-space:pre-wrap}a{color:#1a5fb4}` +
     `blockquote{margin:0 0 0 .8ex;border-left:2px solid #d6d1c4;padding-left:1ex;color:#55524a}` +
     `</style>${estilos}</head><body>${cuerpo}</body></html>`;
   return { doc, remotas };

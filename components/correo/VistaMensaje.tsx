@@ -149,7 +149,7 @@ export function VistaMensaje({ carpeta, yo, mensaje, cargando, error, enPapelera
         </header>
         {cliente && conContexto && <ContextoCliente cliente={cliente} asunto={mensaje.asunto} onCerrar={() => setConContexto(false)} />}
         <div className="border-t">
-          <CuerpoMail html={mensaje.html} texto={mensaje.texto} />
+          <CuerpoMail html={mensaje.html} texto={mensaje.texto} remitente={de?.email} />
         </div>
       </div>
     </div>
