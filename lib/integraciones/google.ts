@@ -16,6 +16,8 @@ const UPLOAD = "https://www.googleapis.com/upload/drive/v3";
 const FOLDER = "application/vnd.google-apps.folder";
 const GOOGLE_DOC = "application/vnd.google-apps.document";
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const GOOGLE_SLIDES = "application/vnd.google-apps.presentation";
+const PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 
 /**
  * Drive completo, no solo drive.file: la app trabaja sobre las carpetas que ya tiene el estudio
@@ -345,6 +347,29 @@ export class Drive {
       throw new Error(`Drive no pudo leer el documento (${r.status}): ${body?.error?.message ?? "sin detalle"}`);
     }
     return { nombre: f.name, docx: await r.arrayBuffer() };
+  }
+
+  /**
+   * Una presentación de Google Slides (o un .pptx que ya está en Drive) como .pptx, con su nombre. En PowerPoint vienen
+   * los comentarios de cada slide, que la API de Google Slides no da.
+   */
+  async leerComoPptx(id: string) {
+    const f = (await this.file(id, "id,name,mimeType,exportLinks")) as DriveFile & { exportLinks?: Record<string, string> };
+    const esSlides = f.mimeType === GOOGLE_SLIDES;
+    if (!esSlides && f.mimeType !== PPTX) throw new Error("Ese link no es una presentación de Google Slides ni un PowerPoint.");
+    let r = await this.fetch(
+      esSlides
+        ? `${API}/files/${encodeURIComponent(id)}/export?mimeType=${encodeURIComponent(PPTX)}`
+        : `${API}/files/${encodeURIComponent(id)}?alt=media&supportsAllDrives=true`
+    );
+    // La API exporta hasta 10 MB: con muchas imágenes se baja como desde el menú Archivo → Descargar.
+    const directo = f.exportLinks?.[PPTX];
+    if (r.status === 403 && directo?.startsWith("https://docs.google.com/")) r = await this.fetch(directo);
+    if (!r.ok || !r.body) {
+      const body = await r.json().catch(() => ({}));
+      throw new Error(`Drive no pudo leer la presentación (${r.status}): ${body?.error?.message ?? "sin detalle"}`);
+    }
+    return { nombre: f.name, pptx: r.body };
   }
 
   /** El contenido del archivo, tal cual (con Range, para que los videos se puedan adelantar). */
