@@ -21,12 +21,10 @@ import {
   RefreshCw,
   Share2,
   Trash2,
-  Workflow,
 } from "lucide-react";
 import { MissingConfig } from "@/components/board/MissingConfig";
 import { ClientMark } from "@/components/clients/ClientMark";
 import {
-  BarAction,
   BarButton,
   BarDivider,
   BarMigas,
@@ -62,6 +60,7 @@ import type { Formato, Medio, Pieza, PiezaPatch, PlaniEstado, Rol } from "@/lib/
 import { hasSupabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { BasecampMark, BasecampTarea, TareaPicker } from "../BasecampTarea";
+import { BotonMagnific } from "../BotonMagnific";
 import { FormatDot, medioUrl } from "../bits";
 import { HerramientasProvider } from "../herramientas";
 import { TipoChip } from "../TipoChip";
@@ -161,7 +160,9 @@ function Editor({ id }: { id: string }) {
   const store = usePlani(id);
   const { plani, piezas, dias, loading, error, guardado } = store;
   const { clients, loading: clientsLoading } = useClients();
-  const { hayBasecamp, data: integraciones } = useIntegraciones();
+  const { hayBasecamp, magnificOk, data: integraciones } = useIntegraciones();
+  const faltaMagnific = Boolean(integraciones) && !magnificOk;
+  const textoMagnific = faltaMagnific ? "Conectar a Magnific" : "Pasar a Magnific";
   // La vista: la que eligió cada uno o, si nunca eligió, la de su sector (un redactor arranca en
   // Redacción, un diseñador en Diseño) o la que corresponde a la etapa en la que está.
   const [rolElegido, setRol] = useStoredState<Rol | "">("presentacion:rol", "");
@@ -568,17 +569,15 @@ function Editor({ id }: { id: string }) {
             </div>
           </BarPopover>
           {/* En las tres vistas. En notebooks se acorta para que la barra entre entera. */}
-          <Hint label="Pasar a Magnific">
-            <BarAction
-              label="Pasar a Magnific"
-              icon={Workflow}
-              compact={false}
-              className="gap-0 md:px-3 xl:gap-1.5 xl:px-4"
-              onClick={() => (piezas.length ? setMagnificAbierto(true) : toast("La presentación todavía no tiene piezas", "error"))}
+          <Hint label={textoMagnific}>
+            <BotonMagnific
+              label={textoMagnific}
+              className="w-9 justify-center gap-0 px-0 min-[1152px]:mx-1 xl:w-max xl:gap-2 xl:px-4"
+              onClick={() => (piezas.length || faltaMagnific ? setMagnificAbierto(true) : toast("La presentación todavía no tiene piezas", "error"))}
             >
-              <span className="hidden min-[1360px]:inline">Pasar a </span>
+              <span className="hidden min-[1360px]:inline">{faltaMagnific ? "Conectar a " : "Pasar a "}</span>
               <span className="hidden xl:inline">Magnific</span>
-            </BarAction>
+            </BotonMagnific>
           </Hint>
           <EstadoGuardado estado={guardado} />
         </>
