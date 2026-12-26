@@ -11,6 +11,7 @@ import {
   Copy,
   Download,
   FileDown,
+  FileInput,
   FolderOpen,
   Link2,
   Loader2,
@@ -74,6 +75,7 @@ import { Calendario, FeedGrid } from "../Overview";
 import { RevealTitle } from "../Reveal";
 import { EstadoStepper, NuevaPiezaMenu } from "./bits";
 import { ExportarMagnific } from "./ExportarMagnific";
+import { ImportarSlides } from "./ImportarSlides";
 import { PiezaCard } from "./PiezaCard";
 
 /** Lleva hasta un día o una pieza y la marca un momento. */
@@ -183,6 +185,7 @@ function Editor({ id }: { id: string }) {
   const [lightbox, setLightbox] = useState<{ medios: Medio[]; index: number } | null>(null);
   const [bajando, setBajando] = useState<number | null>(null);
   const [magnificAbierto, setMagnificAbierto] = useState(false);
+  const [importando, setImportando] = useState(false);
   // Al volver de conectar Magnific desde acá, se sigue donde se estaba.
   useOAuthResult((proveedor) => proveedor === "magnific" && setMagnificAbierto(true));
   const comentarios = useComentarios(id);
@@ -549,6 +552,9 @@ function Editor({ id }: { id: string }) {
               )}
             </div>
             <div className="space-y-1">
+              <button type="button" onClick={() => setImportando(true)} className="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-sm hover:bg-secondary">
+                <FileInput className="h-4 w-4" /> Traer piezas de Google Slides
+              </button>
               {plani.drive_carpeta_id && (
                 <a
                   href={`https://drive.google.com/drive/folders/${plani.drive_carpeta_id}`}
@@ -756,6 +762,9 @@ function Editor({ id }: { id: string }) {
                   <CalendarPlus className="h-4 w-4" /> Primera pieza
                 </button>
               </NuevaPiezaMenu>
+              <button type="button" onClick={() => setImportando(true)} className="mt-3 text-sm font-medium underline underline-offset-4">
+                ¿Ya está en Google Slides? Traela
+              </button>
             </div>
           ) : (
             dias
@@ -837,6 +846,17 @@ function Editor({ id }: { id: string }) {
       <VolverArriba />
 
       {plani && brand && <ExportarMagnific key={plani.id} open={magnificAbierto} onOpenChange={setMagnificAbierto} plani={plani} cliente={brand.name} tipo={tipo.nombre} piezas={piezas} />}
+      {plani && (
+        <ImportarSlides
+          open={importando}
+          onOpenChange={setImportando}
+          plani={plani}
+          piezas={piezas}
+          onCrear={store.addPiezas}
+          onCambiar={(piezaId, patch) => store.updatePieza(piezaId, patch, true)}
+          onListo={(fecha) => setTimeout(() => irA(`dia-${fecha}`), 150)}
+        />
+      )}
       <Lightbox
         medios={lightbox?.medios ?? []}
         index={lightbox?.index ?? null}

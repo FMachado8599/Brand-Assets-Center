@@ -106,6 +106,9 @@ export type Pieza = {
   updated_at: string;
 };
 
+/** Lo mínimo para crear una pieza: el resto lo completa la base. */
+export type PiezaNueva = Partial<Pieza> & { presentacion_id: string; fecha: string; formato: Formato };
+
 export type Plani = {
   id: string;
   brand_id: string;

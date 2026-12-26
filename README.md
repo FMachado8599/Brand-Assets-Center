@@ -952,6 +952,7 @@ Donde se prepara el material de una tarea para mostrárselo al cliente. Cada pre
 - **Por rol**: cada uno abre la vista de su sector (Redacción, Diseño o CM) y ve lo suyo. Redacción: copys, indicaciones, links e **inspiración** (imágenes que sube para Diseño; el cliente no las ve y no entran en la descarga). Diseño: lo que pidió Redacción y el material final para subir al Drive. CM: el material para bajar y lo programado.
 - **Etapas que mueven Status**: con "Redacción lista → Diseño" (y así en cada etapa) la presentación pasa de etapa y, si está vinculada a una tarea, la tarea pasa a esa etapa en Status y al designado de la marca en ese sector le llega el aviso. Solo en la app: Basecamp no se toca. Si hay ajustes, se vuelve a la etapa anterior desde el mismo paso a paso. Desde la tarea en el Board se abre su presentación.
 - **Y al revés**: si la tarea cambia de etapa en Status (alguien la arrastra) o la card pasa de columna en Basecamp, la presentación pasa a la etapa que corresponde. Las tareas con presentación siguen a Basecamp en el momento en que llega el aviso (las demás, al abrir el Board, como siempre). Si la card se mueve en Basecamp, manda Basecamp.
+- **Traer de Google Slides** (en *Más* o, si está vacía, ahí mismo): una plani que ya está armada en Slides pasa a ser piezas de la app, con sus días, copys y comentarios. Ver "De Google Slides a la presentación".
 - **Las herramientas de la app, adentro**: cada tipo dice qué herramientas usa (se elige al crearlo). Con **Ads** (Leads, Pauta), cada pieza se ve como el anuncio real, en Feed, Reels o Historia según los lugares que elige Redacción, con el título y el botón (CTA); el cliente lo ve igual en su link. Con **GIF** (Programática), aparece el formato **Banner** con su medida (300×250, 728×90… o una a mano), y Diseño arma el GIF ahí mismo con los frames, con un peso máximo (150 KB por defecto); el GIF queda como material final.
 - **Comentarios**: en cada pieza y en los generales. Se puede **responder** a un comentario (queda abajo, en el mismo hilo) y **nombrar con @** a alguien del equipo. A la campanita le llega a quien nombraste, a los principales de la marca (Redacción, Diseño, CM y Cuentas; a los que la tienen de secundaria, como "tu marca"), a quien tiene la tarea y a los que ya comentaron esa pieza; tocar el aviso abre la presentación en esa pieza. Lo que comenta el cliente también avisa.
 - **El mes** sale de la tarea ("Plani Octubre" es de octubre; en diciembre, "Plani Enero" es del año que viene). Se cambia en *Más*, y al vincular una tarea de otro mes la presentación pasa a ese. En el tablero, las de meses anteriores que no están listas siguen apareciendo, con su mes marcado.
@@ -1012,6 +1013,20 @@ Cómo funciona: la API con key de Magnific (`MAGNIFIC_API_KEY`) no maneja Spaces
 
 1. Correr `supabase/migracion-magnific.sql` (`Feature | Magnific`) después de `migracion-presentaciones.sql` y `migracion-slack.sql`. Se puede repetir: no mueve datos.
 2. Un admin toca **Conectar a Magnific** (en la barra de cualquier presentación, o en Presentaciones → Conexiones) y entra con la cuenta de Magnific del estudio: la que ve todos los hubs, porque la app solo muestra las carpetas de esa cuenta. Necesita `INTEGRACIONES_SECRET`; no hace falta ninguna key.
+
+### De Google Slides a la presentación
+
+**Traer piezas de Google Slides** lee una plani que se armó a mano en Slides y la pasa a piezas. Primero muestra lo que entendió de cada slide, para corregir el formato o el día y sacar lo que no va; recién al confirmar se guarda.
+
+- **De dónde**: el link de la presentación (con el Drive del estudio conectado, y la presentación compartida con esa cuenta) o el PowerPoint que se baja de ahí (*Archivo → Descargar → Microsoft PowerPoint*), que anda sin conectar nada.
+- **El día** sale del slide ("Jueves 8") y el mes, de la portada. Si el día de la semana no coincide con el número, avisa. Si la portada es de otro mes, pregunta si los días quedan en ese o pasan al de la presentación.
+- **El formato** también está en el slide: "Feed 4:5", "Feed 1:1", "Carrusel", "Feed reel + portada", "Historia". Los slides seguidos de un mismo carrusel son una sola pieza.
+- **El copy** es el texto que empieza con "Copy:" o, si ninguno, el más largo. **La hora** y **el enlace** (a assets) salen de la tabla. **Las redes**, de los íconos de la plantilla.
+- **Los comentarios**: los links van a **referencias** (los de Drive, WeTransfer y parecidos, a **assets**) y el resto a **indicaciones**. "Slide 1: …, Slide 2: …" se reparte en los slides del carrusel. "Adaptar a historia" une la historia con la pieza de ese día, aunque esté mal tipeado.
+- **Lo que ya está no se repite ni se pisa**: si la pieza ya existe (la misma que armó la app, la de ese día con ese copy, o la de ese día y formato), solo se le suman las referencias y las indicaciones que no tenía, y el copy y la hora si estaban vacíos. Así se puede traer de nuevo la misma presentación para sumar los comentarios nuevos.
+- **No se traen** las imágenes ni los estados. La portada, el calendario, los separadores y los slides ocultos se saltean (la ventana dice cuáles).
+
+Cómo funciona: siempre se lee un `.pptx`, porque ahí vienen los comentarios de cada slide (la API de Google Slides no los da). `GET /api/plani/slides?link=` lo exporta del Drive, sin tocar nada, y el navegador lo lee: `lib/plani/importar/pptx.ts` saca lo que dice cada slide y `lib/plani/importar/piezas.ts` decide qué es cada cosa. No necesita migración.
 
 ## Cumpleaños
 
