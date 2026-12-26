@@ -956,6 +956,7 @@ Donde se prepara el material de una tarea para mostrárselo al cliente. Cada pre
 - **Comentarios**: en cada pieza y en los generales. Se puede **responder** a un comentario (queda abajo, en el mismo hilo) y **nombrar con @** a alguien del equipo. A la campanita le llega a quien nombraste, a los principales de la marca (Redacción, Diseño, CM y Cuentas; a los que la tienen de secundaria, como "tu marca"), a quien tiene la tarea y a los que ya comentaron esa pieza; tocar el aviso abre la presentación en esa pieza. Lo que comenta el cliente también avisa.
 - **El mes** sale de la tarea ("Plani Octubre" es de octubre; en diciembre, "Plani Enero" es del año que viene). Se cambia en *Más*, y al vincular una tarea de otro mes la presentación pasa a ese. En el tablero, las de meses anteriores que no están listas siguen apareciendo, con su mes marcado.
 - **Drive**: el material va a las carpetas del estudio, como ya las ordenan: **PAUTAS DIGITAL / 2026 / MARCA / 10_OCTUBRE / Plani** (o *Anuncios*, según la carpeta de cada tipo), en una carpeta por día. La marca se busca por nombre (sin importar mayúsculas ni tildes) y se recuerda; el año, el mes y la carpeta del tipo se crean si faltan. Si la marca no aparece, lo que se sube queda en *Sin carpeta* hasta que alguien elija la carpeta (la sugerida, pegando un link o buscándola) y ahí se mueve, sin volver a subir nada. **Sin carpeta no se pasa de Diseño a Revisión.** Nadie necesita acceso propio al Drive: la app muestra todo con la conexión del estudio.
+- **Google Slides** (debajo de la carpeta de Drive): arma la presentación en Google Slides con las piezas y su material. Ver "De la presentación a Google Slides".
 - **Rápido**: el tablero trae solo lo que muestra cada tarjeta (sus números y hasta 3 imágenes), no las piezas enteras, y no espera a sincronizar Basecamp. Cuando ya está todo a la vista, precarga las presentaciones de tu etapa (si sos de Diseño, las que están en Diseño), así abrirlas es al toque.
 - **Para el cliente**: un link privado (`/p/<token>`) donde la ve, comenta y aprueba sin cuenta. Las credenciales del Drive nunca salen del servidor: la base solo confirma que el archivo es de esa presentación, y el servidor abre el Drive con una llave propia (sale de `INTEGRACIONES_SECRET`, que tiene que estar como *Sensitive* en Vercel).
 - **Descargas**: el material baja de a pedazos y va directo a un archivo en la compu (en Chrome y Edge), así ni un .zip de varios GB pasa por la memoria del navegador.
@@ -969,6 +970,23 @@ En el código se sigue llamando `plani` (empezó como la planificación del mes)
 1. En Supabase → SQL Editor, correr `supabase/migracion-presentaciones.sql`, `supabase/migracion-presentaciones-cliente.sql` y `supabase/migracion-presentaciones-board.sql`, en ese orden (después de `migracion-integraciones.sql`, `migracion-equipo.sql`, `migracion-flujo.sql` y `migracion-notificaciones.sql`). Si existían las tablas de Planificación, se renombran sin perder nada.
 2. En Google Cloud, en el cliente OAuth del Drive: sumar el permiso `https://www.googleapis.com/auth/drive` en la pantalla de consentimiento (*Data access*) y dejar la app **en producción** (*In production*): en "Testing" la conexión se vence cada 7 días. Como Google no la revisó, al conectar muestra "Google no verificó esta app": *Avanzado → Ir a …*. Solo lo ve quien conecta.
 3. Un admin conecta el Drive del estudio (Presentaciones → Conexiones) con la cuenta que tiene PAUTAS DIGITAL, y pega el link de esa carpeta como raíz. Además de lo anterior, necesita `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` e `INTEGRACIONES_SECRET`, y la dirección de vuelta `/api/auth/google/callback` en el cliente OAuth de Google Cloud.
+
+### De la presentación a Google Slides
+
+Cada presentación puede tener su archivo de Google Slides, en el Drive del estudio. Va en un solo sentido: de la app a Slides.
+
+- **Crear en Slides** copia la plantilla del tipo (o la presentación que se pegue, si tiene los slides modelo) a la carpeta que se elija. La app solo cambia la copia, nunca la plantilla.
+- **Cada pieza suma sus slides** a partir de los modelos de la plantilla: post 1:1 y 4:5, carrusel (la portada y sus slides), reel, historia, historias y banner. Llevan la fecha, el copy, la hora, los estados, el link al material y los íconos de las redes. También se arman el calendario del mes, el feed y el logo de la marca.
+- **Se actualiza sola** 15 segundos después del último cambio, y con el botón **Actualizar**. Solo rehace las piezas que cambiaron: lo retocado a mano en las demás queda. *Rehacer todos los slides* arma todo de nuevo (sirve si cambiaron los modelos).
+- **La plantilla** se marca con notas del orador ("app: post 4:5", "app: cierre", "app: calendario"…), textos entre llaves ("{{fecha}}", "{{copy}}"…) y textos alternativos ("app: imagen 1", "app: logo"…). La lista completa está en la app, en *Plantilla de…*, y en `lib/plani/slides/plantilla.ts`.
+
+Para activarlo (una sola vez):
+
+1. En Supabase → SQL Editor, correr `supabase/migracion-presentaciones-slides.sql` (después de `migracion-presentaciones.sql`). Solo agrega columnas.
+2. En Google Cloud, en el proyecto del cliente OAuth del Drive: **APIs y servicios → Biblioteca → Google Slides API → Habilitar**. Alcanza con el permiso de Drive que ya pide la app.
+3. Un admin conecta el Drive del estudio (Presentaciones → Conexiones). Si se conectó antes de que existiera el link del cliente, hay que volver a conectarlo: Google baja las imágenes con esa misma llave del servidor.
+4. En una presentación de ese tipo: Google Slides → **Elegir plantilla**, y pegar el link de la plantilla (la cuenta del Drive la tiene que poder ver).
+5. Solo en los `*.vercel.app` (previews, testing): activar *Protection Bypass for Automation* en Vercel → Settings → Deployment Protection. Si no, Google no puede bajar las imágenes. En el dominio propio no hace falta.
 
 ### De la presentación a Magnific
 

@@ -37,6 +37,21 @@ export const TIPO_NOVEDAD: Record<TipoNovedad, { label: string; plural: string }
 
 export const NOVEDADES: Novedad[] = [
   {
+    id: "2026-12-presentacion-a-google-slides",
+    fecha: "2026-12-23",
+    tipo: "nuevo",
+    herramienta: "presentaciones",
+    titulo: "La presentación, armada sola en Google Slides",
+    bajada: "Se copia la plantilla del estudio y cada pieza suma sus slides, con su copy y su material.",
+    puntos: [
+      "En la presentación, debajo de la carpeta de Drive: Google Slides → Crear en Slides. Elegís el nombre y en qué carpeta queda.",
+      "También se arman el calendario del mes, el feed y el logo de la marca.",
+      "Se actualiza sola con cada cambio de la plani, y solo rehace los slides de las piezas que cambiaron.",
+      "Va de la app a Slides: lo que se toque a mano en los slides de una pieza se pierde si esa pieza cambia en la app.",
+    ],
+    href: "/presentaciones",
+  },
+  {
     id: "2026-12-redaccion-word-docs",
     fecha: "2026-12-23",
     tipo: "nuevo",
