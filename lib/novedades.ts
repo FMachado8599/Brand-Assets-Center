@@ -58,7 +58,7 @@ export const NOVEDADES: Novedad[] = [
     titulo: "Pasar la presentación a Magnific",
     bajada: "Las indicaciones y las referencias, ya bajadas, en un Space con un grupo por día.",
     puntos: [
-      "En la presentación, con la vista de Diseño: Pasar a Magnific. Va entera, un día solo o las piezas que elijas.",
+      "En la barra de la presentación, el botón negro con el anillo de colores: Pasar a Magnific. Va entera, un día solo o las piezas que elijas.",
       "Cada presentación tiene su Space: lo que sumes después va al mismo, en el grupo de su día.",
       "Elegís la carpeta (hub, persona, marca) y qué se crea por pieza: texto, imágenes, asistente y generadores de imágenes y de video. Queda guardado para la marca.",
       "No genera nada: no gasta créditos.",

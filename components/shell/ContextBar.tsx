@@ -150,11 +150,11 @@ export function BarMigas({
   migas: Destino[];
   titulo?: string;
   /** Desde qué ancho se ven los niveles de arriba (donde la barra va llena, mejor más tarde). */
-  desde?: "md" | "lg";
+  desde?: "md" | "2xl";
   children: ReactNode;
 }) {
   usePaginaVolver({ titulo, padre: migas[migas.length - 1] });
-  const arriba = desde === "lg" ? "hidden lg:flex" : "hidden md:flex";
+  const arriba = desde === "2xl" ? "hidden 2xl:flex" : "hidden md:flex";
   const separador = <ChevronRight aria-hidden className="h-3.5 w-3.5 shrink-0 text-cream/30" />;
   return (
     <nav aria-label="Estás en" className="flex shrink-0 items-center">

@@ -21,12 +21,10 @@ import {
   RefreshCw,
   Share2,
   Trash2,
-  Workflow,
 } from "lucide-react";
 import { MissingConfig } from "@/components/board/MissingConfig";
 import { ClientMark } from "@/components/clients/ClientMark";
 import {
-  BarAction,
   BarButton,
   BarDivider,
   BarMigas,
@@ -62,6 +60,7 @@ import type { Formato, Medio, Pieza, PiezaPatch, PlaniEstado, Rol } from "@/lib/
 import { hasSupabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { BasecampMark, BasecampTarea, TareaPicker } from "../BasecampTarea";
+import { BotonMagnific } from "../BotonMagnific";
 import { FormatDot, medioUrl } from "../bits";
 import { HerramientasProvider } from "../herramientas";
 import { TipoChip } from "../TipoChip";
@@ -161,7 +160,9 @@ function Editor({ id }: { id: string }) {
   const store = usePlani(id);
   const { plani, piezas, dias, loading, error, guardado } = store;
   const { clients, loading: clientsLoading } = useClients();
-  const { hayBasecamp, data: integraciones } = useIntegraciones();
+  const { hayBasecamp, magnificOk, data: integraciones } = useIntegraciones();
+  const faltaMagnific = Boolean(integraciones) && !magnificOk;
+  const textoMagnific = faltaMagnific ? "Conectar a Magnific" : "Pasar a Magnific";
   // La vista: la que eligió cada uno o, si nunca eligió, la de su sector (un redactor arranca en
   // Redacción, un diseñador en Diseño) o la que corresponde a la etapa en la que está.
   const [rolElegido, setRol] = useStoredState<Rol | "">("presentacion:rol", "");
@@ -417,12 +418,12 @@ function Editor({ id }: { id: string }) {
       <BarMigas
         migas={[{ href: "/presentaciones", titulo: "Presentaciones" }]}
         titulo={plani && brand ? `${brand.name} · ${MESES[plani.mes - 1]}` : undefined}
-        desde="lg"
+        desde="2xl"
       >
         {plani && brand ? (
           <span className="flex max-w-[12rem] items-center gap-2 px-1.5">
             <ClientMark brand={brand} className="h-7 w-7 rounded-full text-[10px]" pad="p-[18%]" />
-            <span className="hidden truncate text-sm font-semibold tracking-tight text-cream lg:inline">
+            <span className="hidden truncate text-sm font-semibold tracking-tight text-cream xl:inline">
               {brand.name} · {MESES[plani.mes - 1]}
             </span>
           </span>
@@ -437,15 +438,7 @@ function Editor({ id }: { id: string }) {
           <BarDivider />
           <BarButton label="Presentación" icon={Presentation} onClick={() => router.push(`/presentaciones/${plani.id}/presentar`)} />
           {rol === "diseno" ? (
-            <>
-              <BarButton label="Mesas de trabajo para Illustrator (.jsx)" icon={FileDown} onClick={descargarIllustrator} />
-              <BarAction
-                compact
-                label="Pasar a Magnific"
-                icon={Workflow}
-                onClick={() => (piezas.length ? setMagnificAbierto(true) : toast("La presentación todavía no tiene piezas", "error"))}
-              />
-            </>
+            <BarButton label="Mesas de trabajo para Illustrator (.jsx)" icon={FileDown} onClick={descargarIllustrator} />
           ) : rol === "cm" ? (
             <BarButton
               label={bajando !== null ? `Bajando… ${Math.round(bajando * 100)}%` : "Bajar todo el material (.zip)"}
@@ -575,6 +568,17 @@ function Editor({ id }: { id: string }) {
               </button>
             </div>
           </BarPopover>
+          {/* En las tres vistas. En notebooks se acorta para que la barra entre entera. */}
+          <Hint label={textoMagnific}>
+            <BotonMagnific
+              label={textoMagnific}
+              className="w-9 justify-center gap-0 px-0 min-[1152px]:mx-1 xl:w-max xl:gap-2 xl:px-4"
+              onClick={() => (piezas.length || faltaMagnific ? setMagnificAbierto(true) : toast("La presentación todavía no tiene piezas", "error"))}
+            >
+              <span className="hidden min-[1360px]:inline">{faltaMagnific ? "Conectar a " : "Pasar a "}</span>
+              <span className="hidden xl:inline">Magnific</span>
+            </BotonMagnific>
+          </Hint>
           <EstadoGuardado estado={guardado} />
         </>
       )}

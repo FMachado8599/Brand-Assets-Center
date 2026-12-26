@@ -23,6 +23,7 @@ import type { Pieza, Plani } from "@/lib/plani/types";
 import { fold } from "@/lib/redaccion/text";
 import { anotarUso } from "@/lib/uso/registrar";
 import { cn } from "@/lib/utils";
+import { BotonMagnific } from "../BotonMagnific";
 
 type Space = { id: string; url: string };
 /** Lo que contesta GET /api/magnific/space. */
@@ -199,7 +200,7 @@ export function ExportarMagnific({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Pasar a Magnific</DialogTitle>
+          <DialogTitle>{loaded && !magnificOk ? "Conectar a Magnific" : "Pasar a Magnific"}</DialogTitle>
           <DialogDescription>
             {space ? "Suma lo que elijas al" : "Crea el"} Space “{nombreSpace(plani, cliente, tipo)}”, con un grupo por día. No genera nada: no gasta créditos.
           </DialogDescription>
@@ -219,9 +220,7 @@ export function ExportarMagnific({
           <div className="rounded-xl bg-secondary/55 p-3 text-sm">
             <p className="font-medium">Magnific todavía no está conectado.</p>
             {admin && data?.listo.secreto ? (
-              <a href={conectarUrl("magnific")} className="mt-2.5 inline-flex h-8 items-center rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground hover:brightness-95">
-                Conectar Magnific
-              </a>
+              <BotonMagnific href={conectarUrl("magnific")} label="Conectar a Magnific" className="mt-3" />
             ) : (
               <p className="mt-0.5 text-xs text-muted-foreground">{admin ? "Falta configurar INTEGRACIONES_SECRET en el servidor." : "Lo conecta un admin de la app, en Presentaciones → Conexiones."}</p>
             )}
@@ -333,6 +332,7 @@ function ElegirPiezas({ grupos, hechas, elegidas, onCambio }: { grupos: Grupo<Pi
         {atajo("Nada", [])}
       </div>
       <ul className="-mx-1 min-h-0 flex-1 overflow-y-auto rounded-xl bg-secondary/40 px-3 py-2">
+        {!grupos.length && <li className="py-1 text-sm text-muted-foreground">La presentación todavía no tiene piezas.</li>}
         {grupos.map((g) => {
           const ids = g.piezas.map((p) => p.pieza.id);
           const van = ids.filter((id) => elegidas.has(id)).length;
