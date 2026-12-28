@@ -43,14 +43,6 @@ export const planiRepo = {
 
   remove: (id: string) => supabase.from("presentaciones").delete().eq("id", id),
 
-  /** Su Space de Magnific y las piezas que ya se pasaron, según la base (si algo se borró en Magnific, lo dice la ventana). */
-  async magnific(id: string) {
-    const { data } = await supabase.from("presentacion_magnific").select("space_id, url").eq("presentacion_id", id).maybeSingle<{ space_id: string | null; url: string | null }>();
-    if (!data?.space_id) return { url: null, pasadas: new Set<string>() };
-    const { data: filas } = await supabase.from("presentacion_magnific_piezas").select("pieza_id").eq("space_id", data.space_id).returns<{ pieza_id: string }[]>();
-    return { url: data.url, pasadas: new Set((filas ?? []).map((f) => f.pieza_id)) };
-  },
-
   /**
    * Pasa la presentación a otra etapa y, si está vinculada a una tarea, la mueve en el Board y le
    * avisa al designado del sector nuevo (supabase/migracion-presentaciones-board.sql).

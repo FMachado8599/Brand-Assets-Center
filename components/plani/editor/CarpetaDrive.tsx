@@ -1,14 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ChevronRight, Copy, FolderOpen, FolderPlus, Loader2 } from "lucide-react";
+import { ChevronRight, FolderOpen, FolderPlus, HardDrive, Loader2, TriangleAlert } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { toast } from "@/components/ui/toaster";
-import { useEquipo } from "@/hooks/useEquipo";
-import { conectarUrl, useIntegraciones } from "@/hooks/useIntegraciones";
 import { cn } from "@/lib/utils";
-import { CLASE_FALTA, Conexion, Etiqueta, Logo, LOGO_DRIVE, MenuConexion } from "./Conexion";
 
 type Carpeta = { id: string; name: string };
 type Paso = { nombre: string; id: string | null };
@@ -24,8 +20,8 @@ type Estado = {
 const linkDe = (id: string) => `https://drive.google.com/drive/folders/${id}`;
 
 /**
- * La carpeta de Drive de la presentación, en la franja de arriba: dónde va el material y, si todavía
- * no tiene, el aviso (lo que se sube queda en "Sin carpeta", y sin carpeta no pasa a Revisión).
+ * La carpeta de Drive de la presentación, en una fila: dónde va el material y, si todavía no tiene,
+ * el aviso (lo que se sube queda en "Sin carpeta", y sin carpeta no pasa a Revisión).
  */
 export function CarpetaDrive({
   presentacionId,
@@ -41,8 +37,6 @@ export function CarpetaDrive({
   abrir: boolean;
   onAbrir: (o: boolean) => void;
 }) {
-  const { data } = useIntegraciones();
-  const { admin } = useEquipo();
   const [estado, setEstado] = useState<Estado | null>(null);
   const cargar = useCallback(async () => {
     const r = await fetch(`/api/drive/carpeta?presentacion=${presentacionId}`);
@@ -52,57 +46,46 @@ export function CarpetaDrive({
     cargar();
   }, [cargar, carpetaId]);
 
-  const ruta = estado?.actual?.ruta?.map((c) => c.name);
-  const falta = !carpetaId;
-
-  if (!estado || estado.sinDrive) {
-    return (
-      <Conexion
-        logo={<Logo src={LOGO_DRIVE} conectado={false} />}
-        nombre="Drive"
-        estado={!estado ? "Leyendo…" : data?.listo.google === false ? "Falta configurarlo en el servidor" : admin ? "Sin conectar" : "Sin conectar: lo hace un admin"}
-      >
-        {estado && data?.listo.google && admin && (
-          <a href={conectarUrl("google")} className={CLASE_FALTA}>
-            Conectar
-          </a>
-        )}
-      </Conexion>
-    );
-  }
+  if (!estado || estado.sinDrive) return null;
+  const ruta = estado.actual?.ruta;
 
   return (
     <>
-      <Conexion
-        logo={<Logo src={LOGO_DRIVE} conectado={!falta} />}
-        nombre="Drive"
-        href={carpetaId && linkDe(carpetaId)}
-        titulo={ruta?.join(" / ") ?? (falta ? "Lo que se sube queda en “Sin carpeta” hasta que la elijas, y sin carpeta no pasa a Revisión" : undefined)}
-        // Las dos últimas alcanzan para reconocerla; el camino entero, al pasar el mouse.
-        estado={falta ? <Etiqueta tono="aviso">Falta la carpeta</Etiqueta> : (ruta?.slice(-2).join(" / ") ?? "Carpeta elegida")}
-      >
-        {falta ? (
-          <button type="button" onClick={() => onAbrir(true)} className={CLASE_FALTA}>
-            Elegir
-          </button>
-        ) : (
-          <MenuConexion label="Más opciones de Drive">
-            <DropdownMenuItem onSelect={() => onAbrir(true)}>
-              <FolderOpen /> Cambiar la carpeta
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onSelect={() =>
-                navigator.clipboard.writeText(linkDe(carpetaId)).then(
-                  () => toast("Link de la carpeta copiado"),
-                  () => toast("No se pudo copiar", "error")
-                )
-              }
-            >
-              <Copy /> Copiar el link
-            </DropdownMenuItem>
-          </MenuConexion>
+      <div
+        className={cn(
+          "flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl border px-3.5 py-2.5 text-sm",
+          carpetaId ? "border-foreground/[0.06] bg-card" : "border-[#8A6A3B]/30 bg-[#8A6A3B]/[0.07]"
         )}
-      </Conexion>
+      >
+        {carpetaId ? <HardDrive className="h-4 w-4 shrink-0 text-muted-foreground" /> : <TriangleAlert className="h-4 w-4 shrink-0 text-[#8A6A3B] dark:text-[#D4B27E]" />}
+        <span className="min-w-0 flex-1">
+          {carpetaId ? (
+            <span className="block truncate" title={ruta?.map((c) => c.name).join(" / ")}>
+              {ruta ? ruta.map((c) => c.name).join(" / ") : "Carpeta de Drive elegida"}
+            </span>
+          ) : (
+            <span>
+              <b className="font-semibold">Sin carpeta de Drive.</b>{" "}
+              <span className="text-muted-foreground">Lo que se sube queda en “Sin carpeta”. Elegila para poder pasar a Revisión.</span>
+            </span>
+          )}
+        </span>
+        {carpetaId && (
+          <a href={linkDe(carpetaId)} target="_blank" rel="noopener noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-full border bg-card px-3 text-xs font-medium hover:bg-secondary">
+            <FolderOpen className="h-3.5 w-3.5" /> Abrir
+          </a>
+        )}
+        <button
+          type="button"
+          onClick={() => onAbrir(true)}
+          className={cn(
+            "inline-flex h-8 items-center rounded-full px-3 text-xs font-semibold",
+            carpetaId ? "border bg-card font-medium hover:bg-secondary" : "bg-foreground text-background hover:opacity-90"
+          )}
+        >
+          {carpetaId ? "Cambiar" : "Elegir carpeta"}
+        </button>
+      </div>
       <ElegirCarpeta
         open={abrir}
         onOpenChange={onAbrir}

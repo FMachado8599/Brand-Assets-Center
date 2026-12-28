@@ -77,55 +77,43 @@ export function NuevaPiezaMenu({
   );
 }
 
-/**
- * Las etapas de la plani, de redacción a lista. Click en una para moverla ahí. En el celular entran las seis sin
- * deslizar: los nombres no, así que se lee solo el de la actual.
- */
+/** Las etapas de la plani, de redacción a lista. Click en una para moverla ahí. */
 export function EstadoStepper({ value, onChange }: { value: PlaniEstado; onChange: (v: PlaniEstado) => void }) {
   const actual = ESTADOS.findIndex((e) => e.value === value);
   return (
-    <>
-      <p className="mb-2 flex items-baseline justify-between text-sm font-semibold sm:hidden">
-        {ESTADOS[actual]?.label}
-        <span className="text-xs font-normal text-muted-foreground">
-          Paso {actual + 1} de {ESTADOS.length}
-        </span>
-      </p>
-      <ol className="flex" aria-label="Etapa de la presentación">
-        {ESTADOS.map((e, i) => {
-          const hecho = i < actual;
-          const aca = i === actual;
-          const ultima = i === ESTADOS.length - 1;
-          // Las etapas se reparten todo el ancho: la última se queda con lo justo y pega al borde derecho.
-          return (
-            <li key={e.value} className={cn("flex min-w-0 items-center", ultima ? "shrink-0" : "flex-1")}>
-              <button
-                type="button"
-                onClick={() => onChange(e.value)}
-                aria-current={aca ? "step" : undefined}
-                aria-label={e.label}
-                title={e.hint}
-                className="group flex w-full min-w-0 flex-col items-start gap-1.5 py-1 text-left"
-              >
-                <span className="flex w-full items-center">
-                  <span
-                    className={cn(
-                      "grid h-7 w-7 shrink-0 place-items-center rounded-full border text-[11px] font-bold transition-colors sm:h-6 sm:w-6 sm:text-[10px]",
-                      aca && "border-foreground bg-primary text-primary-foreground shadow-[0_0_0_4px_hsl(var(--primary)/0.25)]",
-                      hecho && "border-foreground bg-foreground text-background",
-                      !aca && !hecho && "border-foreground/25 bg-card text-muted-foreground group-hover:border-foreground/50"
-                    )}
-                  >
-                    {hecho ? <Check className="h-3 w-3" /> : i + 1}
-                  </span>
-                  {!ultima && <span className={cn("mx-1.5 h-px flex-1", hecho ? "bg-foreground" : "bg-foreground/15")} />}
+    <ol className="no-scrollbar -mx-4 flex overflow-x-auto px-4 sm:mx-0 sm:px-0" aria-label="Etapa de la presentación">
+      {ESTADOS.map((e, i) => {
+        const hecho = i < actual;
+        const aca = i === actual;
+        const ultima = i === ESTADOS.length - 1;
+        // Las etapas se reparten todo el ancho: la última se queda con lo justo y pega al borde derecho.
+        return (
+          <li key={e.value} className={cn("flex items-center", ultima ? "shrink-0 pl-1" : "min-w-[7.5rem] flex-1")}>
+            <button
+              type="button"
+              onClick={() => onChange(e.value)}
+              aria-current={aca ? "step" : undefined}
+              title={e.hint}
+              className="group flex w-full flex-col items-start gap-2 py-1 text-left"
+            >
+              <span className="flex w-full items-center">
+                <span
+                  className={cn(
+                    "grid h-6 w-6 shrink-0 place-items-center rounded-full border text-[10px] font-bold transition-colors",
+                    aca && "border-foreground bg-primary text-primary-foreground shadow-[0_0_0_4px_hsl(var(--primary)/0.25)]",
+                    hecho && "border-foreground bg-foreground text-background",
+                    !aca && !hecho && "border-foreground/25 bg-card text-muted-foreground group-hover:border-foreground/50"
+                  )}
+                >
+                  {hecho ? <Check className="h-3 w-3" /> : i + 1}
                 </span>
-                <span className={cn("hidden whitespace-nowrap pr-2 text-xs font-medium sm:block", aca ? "text-foreground" : "text-muted-foreground group-hover:text-foreground")}>{e.label}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-    </>
+                {i < ESTADOS.length - 1 && <span className={cn("mx-1.5 h-px flex-1", i < actual ? "bg-foreground" : "bg-foreground/15")} />}
+              </span>
+              <span className={cn("pr-2 text-xs font-medium", aca ? "text-foreground" : "text-muted-foreground group-hover:text-foreground")}>{e.label}</span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
