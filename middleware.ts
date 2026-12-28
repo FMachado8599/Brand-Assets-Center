@@ -25,7 +25,9 @@ const PUBLIC = new Set(["/privacidad", "/auth/callback", "/api/visits", "/api/su
 // La base valida el token en cada pedido (supabase/migracion-plani-cliente.sql).
 // El calendario personal (/api/calendario/ics/<token>): lo piden Google u Outlook, sin sesión; la llave
 // es el link y la base la valida (supabase/migracion-calendario.sql).
-const PUBLIC_PREFIXES = ["/p/", "/api/p/", "/api/calendario/ics/"];
+// Las imágenes que baja Google Slides al armar la presentación (/api/slides/imagen/<id>): sin sesión,
+// valen con la firma de la app y por un rato (lib/plani/slides/imagen.server.ts).
+const PUBLIC_PREFIXES = ["/p/", "/api/p/", "/api/calendario/ics/", "/api/slides/imagen/"];
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -75,5 +77,6 @@ export async function middleware(request: NextRequest) {
 export const config = {
   // Todo menos archivos estáticos, íconos, librerías de /vendor e imágenes de emojis (públicas y muchas por página).
   // El manifiesto, el service worker (sw.js) y los íconos de la app del celu (/pwa) también: Safari los pide sin las cookies de la sesión.
-  matcher: ["/((?!_next/static|_next/image|__nextjs|favicon.ico|icon.png|apple-icon.png|manifest.webmanifest|sw.js|pwa/|vendor/|api/emojis/img).*)"],
+  // Y los íconos de las redes de la plantilla de Google Slides (/slides): los baja Google, sin sesión.
+  matcher: ["/((?!_next/static|_next/image|__nextjs|favicon.ico|icon.png|apple-icon.png|manifest.webmanifest|sw.js|pwa/|slides/|vendor/|api/emojis/img).*)"],
 };

@@ -300,6 +300,15 @@ export class Drive {
     return url;
   }
 
+  /** Una copia del archivo, con ese nombre, en esa carpeta (ej: la plantilla de Slides de una presentación). */
+  async copiar(id: string, nombre: string, carpeta: string) {
+    return this.json<DriveFile>(`${API}/files/${encodeURIComponent(id)}/copy?fields=id,name,mimeType,webViewLink&supportsAllDrives=true`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: limpiarNombre(nombre), parents: [carpeta] }),
+    });
+  }
+
   async borrar(id: string) {
     // A la papelera, no borrado definitivo: se puede recuperar desde Drive.
     const r = await this.fetch(`${API}/files/${encodeURIComponent(id)}?supportsAllDrives=true`, {
