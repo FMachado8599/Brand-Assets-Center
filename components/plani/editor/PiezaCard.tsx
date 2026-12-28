@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Hint } from "@/components/ui/tooltip";
 import type { ComentariosStore } from "@/hooks/useComentarios";
 import { APROBACION, FORMATOS, nombreFormato } from "@/lib/plani/config";
 import { etiquetaCorta, horaCorta } from "@/lib/plani/fechas";
@@ -23,6 +24,7 @@ import { AnuncioMockup } from "../AnuncioMockup";
 import { useHerramientas } from "../herramientas";
 import { anchoMockup, Mockup, portadaDe, PortadaMockup } from "../Mockups";
 import { PlatformIcon } from "../PlatformIcon";
+import { Logo, LOGO_DRIVE } from "./Conexion";
 import { CopyDialog } from "./CopyDialog";
 import { PanelCM, PanelDiseno, PanelRedaccion } from "./panels";
 
@@ -42,6 +44,8 @@ type Props = {
   otrosCopys: string[];
   /** Una pieza (esta o una de sus adaptaciones) cuyos comentarios hay que abrir (desde la campanita). */
   abrirComentarios?: string | null;
+  /** La presentación tiene su carpeta en el Drive. */
+  conCarpeta: boolean;
 };
 
 /**
@@ -49,7 +53,7 @@ type Props = {
  * al rol que está mirando. Si tiene adaptación a historia, las dos van juntas con pestañas (mismo
  * título, misma idea). Arriba, el formato, el título, las aprobaciones y los comentarios.
  */
-export function PiezaCard({ pieza, adaptaciones, brand, rol, update, onDuplicar, onBorrar, onAdaptar, onOpen, comentarios, otrosCopys, abrirComentarios }: Props) {
+export function PiezaCard({ pieza, adaptaciones, brand, rol, update, onDuplicar, onBorrar, onAdaptar, onOpen, comentarios, otrosCopys, abrirComentarios, conCarpeta }: Props) {
   const herramientas = useHerramientas();
   const gente = useGenteParaMencionar();
   const grupo = [pieza, ...adaptaciones];
@@ -70,6 +74,7 @@ export function PiezaCard({ pieza, adaptaciones, brand, rol, update, onDuplicar,
   const [copyOpen, setCopyOpen] = useState(false);
 
   const set = (patch: PiezaPatch, ahora?: boolean) => update(activa.id, patch, ahora);
+  const conMaterial = activa.medios.some((m) => m.rol !== "referencia");
   const conPortada = activa.formato === "reel" && !!portadaDe(activa);
   const hilo = grupo.flatMap((p) => comentarios.porPieza.get(p.id) ?? []).sort((a, b) => a.created_at.localeCompare(b.created_at));
   const sinResolver = pendientes(hilo);
@@ -126,6 +131,19 @@ export function PiezaCard({ pieza, adaptaciones, brand, rol, update, onDuplicar,
         <div className="ml-auto flex items-center gap-1.5">
           {activa.programada && (
             <span className="inline-flex h-6 items-center rounded-full bg-emerald-700 px-2.5 text-[10px] font-bold uppercase tracking-wider text-white">Programada</span>
+          )}
+          {(conCarpeta || conMaterial) && (
+            <Hint label={conMaterial ? "Abrir su carpeta en Drive" : "Todavía sin material: abre su carpeta en Drive"}>
+              <a
+                href={`/api/drive/pieza/${activa.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Abrir su carpeta en Drive"
+                className="grid h-8 w-8 place-items-center rounded-full transition-colors hover:bg-secondary"
+              >
+                <Logo src={LOGO_DRIVE} conectado={conMaterial} className="h-4 w-4" />
+              </a>
+            </Hint>
           )}
           <AprobacionMenu quien="Agencia" value={activa.estado_agencia} onChange={(estado_agencia) => set({ estado_agencia }, true)} />
           <AprobacionMenu quien="Cliente" value={activa.estado_cliente} onChange={(estado_cliente) => set({ estado_cliente }, true)} />

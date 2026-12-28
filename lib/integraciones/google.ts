@@ -233,6 +233,20 @@ export class Drive {
     return this.json<DriveFile>(`${API}/files/${encodeURIComponent(id)}?fields=${fields}&supportsAllDrives=true`);
   }
 
+  /** Si está (y no en la papelera). */
+  async existe(id: string) {
+    return this.json<{ trashed?: boolean }>(`${API}/files/${encodeURIComponent(id)}?fields=trashed&supportsAllDrives=true`).then(
+      (f) => !f.trashed,
+      () => false
+    );
+  }
+
+  /** La carpeta en la que está un archivo, o null si lo borraron. */
+  async carpetaDe(id: string) {
+    const f = await this.json<{ parents?: string[]; trashed?: boolean }>(`${API}/files/${encodeURIComponent(id)}?fields=parents,trashed&supportsAllDrives=true`).catch(() => null);
+    return f && !f.trashed ? (f.parents?.[0] ?? null) : null;
+  }
+
   async crearCarpeta(nombre: string, padre?: string) {
     return this.json<DriveFile>(`${API}/files?fields=id,name,webViewLink&supportsAllDrives=true`, {
       method: "POST",
@@ -245,11 +259,7 @@ export class Drive {
   async raiz() {
     const guardada = typeof this.conexion.datos.raiz === "string" ? this.conexion.datos.raiz : null;
     if (guardada) {
-      const ok = await this.json<{ trashed?: boolean }>(`${API}/files/${guardada}?fields=trashed&supportsAllDrives=true`).then(
-        (f) => !f.trashed,
-        () => false
-      );
-      if (ok) return guardada;
+      if (await this.existe(guardada)) return guardada;
     }
     const carpeta = await this.crearCarpeta(ROOT_NAME);
     const datos = { ...this.conexion.datos, raiz: carpeta.id, raiz_url: carpeta.webViewLink ?? null };
@@ -266,13 +276,7 @@ export class Drive {
    */
   async carpeta(clave: string, nombre: string, padre: string) {
     const { data } = await this.db.from("drive_carpetas").select("drive_id").eq("clave", clave).maybeSingle();
-    if (data?.drive_id) {
-      const vive = await this.json<{ trashed?: boolean }>(`${API}/files/${data.drive_id}?fields=trashed&supportsAllDrives=true`).then(
-        (f) => !f.trashed,
-        () => false
-      );
-      if (vive) return data.drive_id as string;
-    }
+    if (data?.drive_id && (await this.existe(data.drive_id))) return data.drive_id as string;
     const nueva = await this.crearCarpeta(nombre, padre);
     await this.db.from("drive_carpetas").upsert({ clave, drive_id: nueva.id });
     return nueva.id;
