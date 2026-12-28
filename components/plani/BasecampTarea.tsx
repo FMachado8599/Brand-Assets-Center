@@ -17,8 +17,8 @@ export { BasecampMark };
 export function Personas({ personas, max = 4 }: { personas: BcPersona[]; max?: number }) {
   if (!personas.length) return <span className="text-xs italic text-muted-foreground">Sin asignar</span>;
   return (
-    <span className="flex items-center">
-      <span className="flex -space-x-1.5">
+    <span className="flex min-w-0 items-center">
+      <span className="flex shrink-0 -space-x-1.5">
         {personas.slice(0, max).map((p) => (
           <span key={p.id} title={p.cargo ? `${p.nombre} · ${p.cargo}` : p.nombre}>
             {/* Sin foto, sus iniciales (en vez de una imagen rota). */}
@@ -90,14 +90,22 @@ export function BasecampTarea({ tareaId, onDesvincular }: { tareaId: number; onD
   }
 
   return (
-    <div className="rounded-2xl border border-foreground/[0.06] bg-card/80">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-        <BasecampMark />
+    <div className="rounded-3xl border border-foreground/[0.06] bg-card/80">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
+        <BasecampMark className="h-6 w-6 shrink-0" />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold">{tarea.titulo}</span>
-          <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+          <span className="block truncate text-sm font-semibold leading-tight" title={tarea.actualizada ? `Movida el ${fechaCorta(tarea.actualizada)}` : undefined}>
+            {tarea.app_url ? (
+              <a href={tarea.app_url} target="_blank" rel="noopener noreferrer" aria-label={`Abrir ${tarea.titulo} en Basecamp`} className="group/bc">
+                {tarea.titulo} <ArrowUpRight className="inline h-3.5 w-3.5 text-muted-foreground group-hover/bc:text-foreground" />
+              </a>
+            ) : (
+              tarea.titulo
+            )}
+          </span>
+          <span className="mt-0.5 flex items-center gap-x-3 text-xs text-muted-foreground">
             {tarea.vence && (
-              <span className="inline-flex items-center gap-1">
+              <span className="inline-flex items-center gap-1 whitespace-nowrap">
                 <CalendarClock className="h-3 w-3" /> Vence {fechaCorta(tarea.vence)}
               </span>
             )}
@@ -106,21 +114,23 @@ export function BasecampTarea({ tareaId, onDesvincular }: { tareaId: number; onD
                 <MessageSquare className="h-3 w-3" /> {tarea.comentarios}
               </span>
             )}
-            {tarea.actualizada && <span>Movida el {fechaCorta(tarea.actualizada)}</span>}
           </span>
         </span>
-        <EtapaChip tarea={tarea} />
-        <Personas personas={tarea.personas} />
-        <span className="flex items-center gap-1">
-          {tarea.app_url && (
-            <a
-              href={tarea.app_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-7 items-center gap-1 rounded-full border border-foreground/[0.08] bg-card px-2.5 text-[11px] font-medium shadow-sm hover:bg-secondary"
+        {/* En el celular, la etapa y la gente bajan a otro renglón. */}
+        <span className="order-last flex w-full min-w-0 items-center justify-between gap-3 sm:order-none sm:w-auto sm:max-w-[60%]">
+          <EtapaChip tarea={tarea} />
+          <Personas personas={tarea.personas} />
+        </span>
+        <span className="flex items-center gap-0.5">
+          {brief && (
+            <button
+              type="button"
+              onClick={() => setAbierta((v) => !v)}
+              className="inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+              aria-expanded={abierta}
             >
-              Basecamp <ArrowUpRight className="h-3 w-3" />
-            </a>
+              Brief <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", abierta && "rotate-180")} />
+            </button>
           )}
           {onDesvincular && (
             <button
@@ -128,31 +138,18 @@ export function BasecampTarea({ tareaId, onDesvincular }: { tareaId: number; onD
               aria-label="Desvincular la tarea"
               title="Desvincular la tarea"
               onClick={onDesvincular}
-              className="grid h-7 w-7 place-items-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
+              className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
             >
               <Link2Off className="h-3.5 w-3.5" />
             </button>
           )}
         </span>
       </div>
-      {brief && (
-        <div className="border-t border-foreground/[0.06]">
-          <button
-            type="button"
-            onClick={() => setAbierta((v) => !v)}
-            className="flex w-full items-center gap-2 px-4 py-2 text-xs font-medium text-muted-foreground hover:text-foreground"
-            aria-expanded={abierta}
-          >
-            <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", abierta && "rotate-180")} />
-            {abierta ? "Ocultar el brief" : "Ver el brief"}
-          </button>
-          {abierta && (
-            <div
-              className="bc-brief rich max-h-[28rem] overflow-y-auto px-4 pb-4 text-sm leading-relaxed [&_a]:underline [&_img]:max-h-64 [&_img]:rounded-lg"
-              dangerouslySetInnerHTML={{ __html: brief }}
-            />
-          )}
-        </div>
+      {brief && abierta && (
+        <div
+          className="bc-brief rich max-h-[28rem] overflow-y-auto border-t border-foreground/[0.06] px-4 py-4 text-sm leading-relaxed [&_a]:underline [&_img]:max-h-64 [&_img]:rounded-lg"
+          dangerouslySetInnerHTML={{ __html: brief }}
+        />
       )}
     </div>
   );

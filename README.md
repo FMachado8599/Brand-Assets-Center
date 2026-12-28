@@ -951,17 +951,19 @@ Donde se prepara el material de una tarea para mostrárselo al cliente. Cada pre
 - **Por rol**: cada uno abre la vista de su sector (Redacción, Diseño o CM) y ve lo suyo. Redacción: copys, indicaciones, links e **inspiración** (imágenes que sube para Diseño; el cliente no las ve y no entran en la descarga). Diseño: lo que pidió Redacción y el material final para subir al Drive. CM: el material para bajar y lo programado.
 - **Etapas que mueven Status**: con "Redacción lista → Diseño" (y así en cada etapa) la presentación pasa de etapa y, si está vinculada a una tarea, la tarea pasa a esa etapa en Status y al designado de la marca en ese sector le llega el aviso. Solo en la app: Basecamp no se toca. Si hay ajustes, se vuelve a la etapa anterior desde el mismo paso a paso. Desde la tarea en el Board se abre su presentación.
 - **Y al revés**: si la tarea cambia de etapa en Status (alguien la arrastra) o la card pasa de columna en Basecamp, la presentación pasa a la etapa que corresponde. Las tareas con presentación siguen a Basecamp en el momento en que llega el aviso (las demás, al abrir el Board, como siempre). Si la card se mueve en Basecamp, manda Basecamp.
-- **Traer de Google Slides** (en *Más* o, si está vacía, ahí mismo): una plani que ya está armada en Slides pasa a ser piezas de la app, con sus días, copys y comentarios. Ver "De Google Slides a la presentación".
+- **Traer de Google Slides** (en el ⋯ de Google Slides o, si está vacía, ahí mismo): una plani que ya está armada en Slides pasa a ser piezas de la app, con sus días, copys y comentarios. Ver "De Google Slides a la presentación".
 - **Las herramientas de la app, adentro**: cada tipo dice qué herramientas usa (se elige al crearlo). Con **Ads** (Leads, Pauta), cada pieza se ve como el anuncio real, en Feed, Reels o Historia según los lugares que elige Redacción, con el título y el botón (CTA); el cliente lo ve igual en su link. Con **GIF** (Programática), aparece el formato **Banner** con su medida (300×250, 728×90… o una a mano), y Diseño arma el GIF ahí mismo con los frames, con un peso máximo (150 KB por defecto); el GIF queda como material final.
+- **La cabecera**: arriba, las etapas, cómo viene (con material, aprobadas y programadas, en un desplegable) y el botón para pasar de etapa. Abajo, la franja de las apps: **Drive**, **Google Slides** y **Magnific**, cada una con su logo (en gris si falta conectarla o elegir algo), su estado en dos palabras y, en el ⋯, lo que se usa de vez en cuando. El consejo de cada etapa se muestra una sola vez por persona.
+- **La carpeta de cada pieza**: el logo de Drive en la pieza abre la carpeta donde está su material (`/api/drive/pieza/<id>`). Como el material se ordena por día, las piezas de un mismo día comparten carpeta. En gris: todavía no tiene material final, y abre la del día o, si no existe, la de la presentación.
 - **Comentarios**: en cada pieza y en los generales. Se puede **responder** a un comentario (queda abajo, en el mismo hilo) y **nombrar con @** a alguien del equipo. A la campanita le llega a quien nombraste, a los principales de la marca (Redacción, Diseño, CM y Cuentas; a los que la tienen de secundaria, como "tu marca"), a quien tiene la tarea y a los que ya comentaron esa pieza; tocar el aviso abre la presentación en esa pieza. Lo que comenta el cliente también avisa.
 - **El mes** sale de la tarea ("Plani Octubre" es de octubre; en diciembre, "Plani Enero" es del año que viene). Se cambia en *Más*, y al vincular una tarea de otro mes la presentación pasa a ese. En el tablero, las de meses anteriores que no están listas siguen apareciendo, con su mes marcado.
 - **Drive**: el material va a las carpetas del estudio, como ya las ordenan: **PAUTAS DIGITAL / 2026 / MARCA / 10_OCTUBRE / Plani** (o *Anuncios*, según la carpeta de cada tipo), en una carpeta por día. La marca se busca por nombre (sin importar mayúsculas ni tildes) y se recuerda; el año, el mes y la carpeta del tipo se crean si faltan. Si la marca no aparece, lo que se sube queda en *Sin carpeta* hasta que alguien elija la carpeta (la sugerida, pegando un link o buscándola) y ahí se mueve, sin volver a subir nada. **Sin carpeta no se pasa de Diseño a Revisión.** Nadie necesita acceso propio al Drive: la app muestra todo con la conexión del estudio.
-- **Google Slides** (debajo de la carpeta de Drive): arma la presentación en Google Slides con las piezas y su material. Ver "De la presentación a Google Slides".
+- **Google Slides** (en la franja de las apps): arma la presentación en Google Slides con las piezas y su material. Ver "De la presentación a Google Slides".
 - **Rápido**: el tablero trae solo lo que muestra cada tarjeta (sus números y hasta 3 imágenes), no las piezas enteras, y no espera a sincronizar Basecamp. Cuando ya está todo a la vista, precarga las presentaciones de tu etapa (si sos de Diseño, las que están en Diseño), así abrirlas es al toque.
 - **Para el cliente**: un link privado (`/p/<token>`) donde la ve, comenta y aprueba sin cuenta. Las credenciales del Drive nunca salen del servidor: la base solo confirma que el archivo es de esa presentación, y el servidor abre el Drive con una llave propia (sale de `INTEGRACIONES_SECRET`, que tiene que estar como *Sensitive* en Vercel).
 - **Descargas**: el material baja de a pedazos y va directo a un archivo en la compu (en Chrome y Edge), así ni un .zip de varios GB pasa por la memoria del navegador.
 
-- **Pasar a Magnific** (en la barra, en cualquier vista; dice **Conectar a Magnific** hasta que se conecta la cuenta): lleva las indicaciones y las referencias al Space de la presentación, con un grupo por día. Ver "De la presentación a Magnific".
+- **Pasar a Magnific** (en la franja de las apps, en cualquier vista; dice **Conectar** hasta que se conecta la cuenta): lleva las indicaciones y las referencias al Space de la presentación, con un grupo por día. Ver "De la presentación a Magnific".
 
 En el código se sigue llamando `plani` (empezó como la planificación del mes): `components/plani`, `lib/plani`.
 
@@ -990,7 +992,7 @@ Para activarlo (una sola vez):
 
 ### De la presentación a Magnific
 
-El botón **Pasar a Magnific** lleva la presentación (planificación, leads, programática, del tipo que sea) a un Space de Magnific, con **un grupo por día** ("Viernes 8") y una fila por pieza.
+El botón **Pasar** de Magnific lleva la presentación (planificación, leads, programática, del tipo que sea) a un Space de Magnific, con **un grupo por día** ("Viernes 8") y una fila por pieza.
 
 - **Un Space por presentación, siempre el mismo.** Se crea la primera vez ("Plani | Marca | Mes", o con el nombre del tipo) y queda guardado. Se puede pasar un día solo, o una pieza: lo que se sume después va a ese mismo Space, al grupo de su día. La ventana marca lo que ya está; si borran una pieza (o el Space) en Magnific, vuelve a figurar como pendiente. Al pasar, el Space se abre en una pestaña nueva.
 - **La carpeta** se elige recorriendo la ruta de Magnific: hub (que es un proyecto), persona, marca. Propone la de la marca y, si adentro hay una del mes, del año o del tipo de trabajo, esa.
@@ -1011,7 +1013,7 @@ Cómo funciona: la API con key de Magnific (`MAGNIFIC_API_KEY`) no maneja Spaces
 **Activarlo (una sola vez)**
 
 1. Correr `supabase/migracion-magnific.sql` (`Feature | Magnific`) después de `migracion-presentaciones.sql` y `migracion-slack.sql`. Se puede repetir: no mueve datos.
-2. Un admin toca **Conectar a Magnific** (en la barra de cualquier presentación, o en Presentaciones → Conexiones) y entra con la cuenta de Magnific del estudio: la que ve todos los hubs, porque la app solo muestra las carpetas de esa cuenta. Necesita `INTEGRACIONES_SECRET`; no hace falta ninguna key.
+2. Un admin toca **Conectar** en Magnific (en la franja de las apps de cualquier presentación, o en Presentaciones → Conexiones) y entra con la cuenta de Magnific del estudio: la que ve todos los hubs, porque la app solo muestra las carpetas de esa cuenta. Necesita `INTEGRACIONES_SECRET`; no hace falta ninguna key.
 
 ### De Google Slides a la presentación
 
