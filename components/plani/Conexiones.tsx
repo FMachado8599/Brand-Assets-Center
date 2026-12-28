@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpRight, EyeOff, FolderOpen, HardDrive, Loader2, RefreshCw, Search, Unplug, Workflow } from "lucide-react";
+import { ArrowUpRight, EyeOff, FolderOpen, HardDrive, Loader2, RefreshCw, Search, Unplug } from "lucide-react";
 import { ClientMark } from "@/components/clients/ClientMark";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toaster";
@@ -14,6 +14,7 @@ import { basecampRepo, type BcProyecto } from "@/lib/plani/basecamp";
 import { fold } from "@/lib/redaccion/text";
 import { cn } from "@/lib/utils";
 import { BasecampMark } from "./BasecampTarea";
+import { BotonMagnific, MarcaMagnific } from "./BotonMagnific";
 
 function hace(iso: string | null | undefined) {
   if (!iso) return "nunca";
@@ -181,7 +182,7 @@ export function ConexionesPanel() {
 
       <section className="rounded-xl bg-secondary/55 p-3">
         <div className="flex items-center gap-2">
-          <Workflow className="h-5 w-5" />
+          <MarcaMagnific className="mx-0.5 h-3" />
           <span className="flex-1 text-sm font-semibold">Magnific</span>
           {m && admin && (
             <button type="button" onClick={() => desconectar("magnific")} title="Desconectar" aria-label="Desconectar Magnific" className="grid h-7 w-7 place-items-center rounded-full text-muted-foreground hover:bg-card hover:text-foreground">
@@ -197,9 +198,7 @@ export function ConexionesPanel() {
         {!data.listo.secreto ? (
           <p className="mt-1.5 text-xs text-muted-foreground">Falta configurar en el servidor: INTEGRACIONES_SECRET.</p>
         ) : m ? null : admin ? (
-          <a href={conectarUrl("magnific")} className="mt-2.5 inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground hover:brightness-95">
-            Conectar Magnific
-          </a>
+          <BotonMagnific href={conectarUrl("magnific")} label="Conectar a Magnific" className="mt-3" />
         ) : (
           <p className="mt-1.5 text-xs text-muted-foreground">Lo conecta un admin de la app.</p>
         )}

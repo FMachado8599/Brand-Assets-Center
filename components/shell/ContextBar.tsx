@@ -16,7 +16,7 @@ import {
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeft, ChevronRight, Loader2, Search, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronRight, Loader2, Search, X, type LucideIcon } from "lucide-react";
 import { Hint } from "@/components/ui/tooltip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { activeModule } from "@/lib/modules";
@@ -150,11 +150,11 @@ export function BarMigas({
   migas: Destino[];
   titulo?: string;
   /** Desde qué ancho se ven los niveles de arriba (donde la barra va llena, mejor más tarde). */
-  desde?: "md" | "lg";
+  desde?: "md" | "xl";
   children: ReactNode;
 }) {
   usePaginaVolver({ titulo, padre: migas[migas.length - 1] });
-  const arriba = desde === "lg" ? "hidden lg:flex" : "hidden md:flex";
+  const arriba = desde === "xl" ? "hidden xl:flex" : "hidden md:flex";
   const separador = <ChevronRight aria-hidden className="h-3.5 w-3.5 shrink-0 text-cream/30" />;
   return (
     <nav aria-label="Estás en" className="flex shrink-0 items-center">
@@ -352,12 +352,15 @@ export function BarSegmented<T extends string>({
   options,
   disabled,
   label,
+  compacto,
 }: {
   value: T;
   onChange: (value: T) => void;
   options: SegmentOption<T>[];
   disabled?: boolean;
   label?: string;
+  /** En el celular queda solo la opción elegida, que abre la lista: para las barras donde no entran todas. */
+  compacto?: boolean;
 }) {
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
   const container = useRef<HTMLDivElement>(null);
@@ -375,12 +378,12 @@ export function BarSegmented<T extends string>({
     return () => ro.disconnect();
   }, [value, options]);
 
-  return (
+  const pestanas = (
     <div
       ref={container}
       role="tablist"
       aria-label={label}
-      className="relative flex h-9 shrink-0 items-center gap-0.5 rounded-full bg-cream/10 p-0.5"
+      className={cn("relative flex h-9 shrink-0 items-center gap-0.5 rounded-full bg-cream/10 p-0.5", compacto && "max-sm:hidden")}
     >
       {pill && (
         <span
@@ -410,6 +413,29 @@ export function BarSegmented<T extends string>({
         </button>
       ))}
     </div>
+  );
+  if (!compacto) return pestanas;
+  return (
+    <>
+      {pestanas}
+      <label className="relative flex h-9 shrink-0 items-center gap-1 rounded-full bg-primary pl-3.5 pr-2.5 text-sm font-semibold text-primary-foreground focus-within:ring-2 focus-within:ring-inset focus-within:ring-ink/40 sm:hidden">
+        <span aria-hidden>{options.find((o) => o.value === value)?.label}</span>
+        <ChevronDown aria-hidden className="h-4 w-4" />
+        <select
+          aria-label={label}
+          value={value}
+          disabled={disabled}
+          onChange={(e) => onChange(e.target.value as T)}
+          className="absolute inset-0 cursor-pointer appearance-none opacity-0"
+        >
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </label>
+    </>
   );
 }
 

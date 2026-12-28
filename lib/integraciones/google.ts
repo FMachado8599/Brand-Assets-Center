@@ -16,6 +16,8 @@ const UPLOAD = "https://www.googleapis.com/upload/drive/v3";
 const FOLDER = "application/vnd.google-apps.folder";
 const GOOGLE_DOC = "application/vnd.google-apps.document";
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const GOOGLE_SLIDES = "application/vnd.google-apps.presentation";
+const PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 
 /**
  * Drive completo, no solo drive.file: la app trabaja sobre las carpetas que ya tiene el estudio
@@ -231,6 +233,20 @@ export class Drive {
     return this.json<DriveFile>(`${API}/files/${encodeURIComponent(id)}?fields=${fields}&supportsAllDrives=true`);
   }
 
+  /** Si está (y no en la papelera). */
+  async existe(id: string) {
+    return this.json<{ trashed?: boolean }>(`${API}/files/${encodeURIComponent(id)}?fields=trashed&supportsAllDrives=true`).then(
+      (f) => !f.trashed,
+      () => false
+    );
+  }
+
+  /** La carpeta en la que está un archivo, o null si lo borraron. */
+  async carpetaDe(id: string) {
+    const f = await this.json<{ parents?: string[]; trashed?: boolean }>(`${API}/files/${encodeURIComponent(id)}?fields=parents,trashed&supportsAllDrives=true`).catch(() => null);
+    return f && !f.trashed ? (f.parents?.[0] ?? null) : null;
+  }
+
   async crearCarpeta(nombre: string, padre?: string) {
     return this.json<DriveFile>(`${API}/files?fields=id,name,webViewLink&supportsAllDrives=true`, {
       method: "POST",
@@ -243,11 +259,7 @@ export class Drive {
   async raiz() {
     const guardada = typeof this.conexion.datos.raiz === "string" ? this.conexion.datos.raiz : null;
     if (guardada) {
-      const ok = await this.json<{ trashed?: boolean }>(`${API}/files/${guardada}?fields=trashed&supportsAllDrives=true`).then(
-        (f) => !f.trashed,
-        () => false
-      );
-      if (ok) return guardada;
+      if (await this.existe(guardada)) return guardada;
     }
     const carpeta = await this.crearCarpeta(ROOT_NAME);
     const datos = { ...this.conexion.datos, raiz: carpeta.id, raiz_url: carpeta.webViewLink ?? null };
@@ -264,13 +276,7 @@ export class Drive {
    */
   async carpeta(clave: string, nombre: string, padre: string) {
     const { data } = await this.db.from("drive_carpetas").select("drive_id").eq("clave", clave).maybeSingle();
-    if (data?.drive_id) {
-      const vive = await this.json<{ trashed?: boolean }>(`${API}/files/${data.drive_id}?fields=trashed&supportsAllDrives=true`).then(
-        (f) => !f.trashed,
-        () => false
-      );
-      if (vive) return data.drive_id as string;
-    }
+    if (data?.drive_id && (await this.existe(data.drive_id))) return data.drive_id as string;
     const nueva = await this.crearCarpeta(nombre, padre);
     await this.db.from("drive_carpetas").upsert({ clave, drive_id: nueva.id });
     return nueva.id;
@@ -298,6 +304,15 @@ export class Drive {
     const url = r.headers.get("Location");
     if (!url) throw new Error("Drive no devolvió la URL de subida");
     return url;
+  }
+
+  /** Una copia del archivo, con ese nombre, en esa carpeta (ej: la plantilla de Slides de una presentación). */
+  async copiar(id: string, nombre: string, carpeta: string) {
+    return this.json<DriveFile>(`${API}/files/${encodeURIComponent(id)}/copy?fields=id,name,mimeType,webViewLink&supportsAllDrives=true`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: limpiarNombre(nombre), parents: [carpeta] }),
+    });
   }
 
   async borrar(id: string) {
@@ -345,6 +360,29 @@ export class Drive {
       throw new Error(`Drive no pudo leer el documento (${r.status}): ${body?.error?.message ?? "sin detalle"}`);
     }
     return { nombre: f.name, docx: await r.arrayBuffer() };
+  }
+
+  /**
+   * Una presentación de Google Slides (o un .pptx que ya está en Drive) como .pptx, con su nombre. En PowerPoint vienen
+   * los comentarios de cada slide, que la API de Google Slides no da.
+   */
+  async leerComoPptx(id: string) {
+    const f = (await this.file(id, "id,name,mimeType,exportLinks")) as DriveFile & { exportLinks?: Record<string, string> };
+    const esSlides = f.mimeType === GOOGLE_SLIDES;
+    if (!esSlides && f.mimeType !== PPTX) throw new Error("Ese link no es una presentación de Google Slides ni un PowerPoint.");
+    let r = await this.fetch(
+      esSlides
+        ? `${API}/files/${encodeURIComponent(id)}/export?mimeType=${encodeURIComponent(PPTX)}`
+        : `${API}/files/${encodeURIComponent(id)}?alt=media&supportsAllDrives=true`
+    );
+    // La API exporta hasta 10 MB: con muchas imágenes se baja como desde el menú Archivo → Descargar.
+    const directo = f.exportLinks?.[PPTX];
+    if (r.status === 403 && directo?.startsWith("https://docs.google.com/")) r = await this.fetch(directo);
+    if (!r.ok || !r.body) {
+      const body = await r.json().catch(() => ({}));
+      throw new Error(`Drive no pudo leer la presentación (${r.status}): ${body?.error?.message ?? "sin detalle"}`);
+    }
+    return { nombre: f.name, pptx: r.body };
   }
 
   /** El contenido del archivo, tal cual (con Range, para que los videos se puedan adelantar). */

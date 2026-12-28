@@ -50,6 +50,9 @@ export type Medio = {
 
 export type StickerTipo = "link" | "encuesta" | "pregunta" | "cuenta" | "mencion" | "ubicacion" | "hashtag" | "slider" | "reaccion";
 
+/** El color del sticker, como los que cambia Instagram al tocarlo (cuáles ofrece cada tipo: STICKER_ESTILOS). */
+export type StickerEstilo = "transparente" | "degrade" | "blanco" | "negro";
+
 /**
  * Un sticker de historia. x e y son el centro, en % del ancho y el alto de la pieza; escala 1 es
  * el tamaño normal. texto/opciones según el tipo (la pregunta, las opciones de una encuesta…).
@@ -68,6 +71,8 @@ export type Sticker = {
   /** El emoji (carácter) y su id en el catálogo de Emojis, para dibujarlo con la imagen de Apple. */
   emoji?: string;
   emojiId?: string;
+  /** Sin esto, blanco. */
+  estilo?: StickerEstilo;
 };
 
 export type Slide = { instruccion: string };
@@ -106,6 +111,9 @@ export type Pieza = {
   updated_at: string;
 };
 
+/** Lo mínimo para crear una pieza: el resto lo completa la base. */
+export type PiezaNueva = Partial<Pieza> & { presentacion_id: string; fecha: string; formato: Formato };
+
 export type Plani = {
   id: string;
   brand_id: string;
@@ -116,6 +124,10 @@ export type Plani = {
   estado: PlaniEstado;
   bc_tarea_id: number | null;
   drive_carpeta_id: string | null;
+  /** Su presentación en Google Slides, armada desde la plani (migracion-presentaciones-slides.sql). */
+  slides_id?: string | null;
+  /** La última vez que la de Google Slides quedó al día. */
+  slides_actualizada?: string | null;
   notas: string;
   /** Compartida con el cliente: con el link (/p/<share_token>) la ve, comenta y aprueba. */
   compartida?: boolean;
@@ -145,7 +157,10 @@ export type PlaniTarjeta = Pick<Plani, "id" | "brand_id" | "tipo" | "titulo" | "
 
 export type PiezaPatch = Partial<Omit<Pieza, "id" | "presentacion_id" | "created_at" | "updated_at">>;
 export type PlaniPatch = Partial<
-  Pick<Plani, "titulo" | "tipo" | "anio" | "mes" | "estado" | "bc_tarea_id" | "drive_carpeta_id" | "notas" | "brand_id" | "compartida" | "share_token" | "compartida_por">
+  Pick<
+    Plani,
+    "titulo" | "tipo" | "anio" | "mes" | "estado" | "bc_tarea_id" | "drive_carpeta_id" | "notas" | "brand_id" | "compartida" | "share_token" | "compartida_por" | "slides_id" | "slides_actualizada"
+  >
 >;
 
 export type Comentario = {

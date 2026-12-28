@@ -19,6 +19,8 @@ export type TipoPresentacion = {
   herramientas: Herramienta[];
   /** Su carpeta adentro del mes en el Drive (ej: "Plani", "Anuncios"). null = el nombre del tipo. */
   carpeta?: string | null;
+  /** Su plantilla de Google Slides (el id del archivo en el Drive del estudio). Ver lib/plani/slides. */
+  slides_plantilla?: string | null;
   orden: number;
   creado_por: string | null;
 };
@@ -108,6 +110,6 @@ export const tiposRepo = {
   create: (input: Pick<TipoPresentacion, "id" | "nombre" | "color" | "icono" | "palabras" | "herramientas" | "carpeta"> & { descripcion?: string }) =>
     supabase.from("presentacion_tipos").insert(input).select().single<TipoPresentacion>(),
 
-  update: (id: string, patch: Partial<Pick<TipoPresentacion, "nombre" | "descripcion" | "color" | "icono" | "palabras" | "herramientas" | "carpeta">>) =>
+  update: (id: string, patch: Partial<Pick<TipoPresentacion, "nombre" | "descripcion" | "color" | "icono" | "palabras" | "herramientas" | "carpeta" | "slides_plantilla">>) =>
     supabase.from("presentacion_tipos").update(patch).eq("id", id).select().single<TipoPresentacion>(),
 };

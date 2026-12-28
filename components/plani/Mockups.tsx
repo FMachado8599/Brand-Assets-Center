@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { createContext, useContext, useRef, useState } from "react";
 import {
   Bookmark,
   Camera,
@@ -28,7 +28,7 @@ import { StickerLayer } from "./Stickers";
 /**
  * Cómo se va a ver cada pieza publicada: el post en el feed, el carrusel, el reel y la historia,
  * con el logo del cliente como foto de perfil y el copy de la plataforma elegida. Mientras no hay
- * material final, se ve lo que pidió redacción.
+ * material final, se ve lo que pidió redacción (en el editor, su inspiración con un aviso).
  */
 
 export type MockupBrand = Pick<Brand, "name" | "color" | "logo_url" | "logo_bg">;
@@ -46,10 +46,19 @@ export type MockupProps = {
   onStickerSel?: (id: string | null) => void;
   /** Click en una imagen: para abrirla grande. */
   onOpen?: (medio: Medio) => void;
+  /** Sin material final, mostrar la inspiración que subió Redacción. Solo en el editor: el cliente no la ve. */
+  inspiracion?: boolean;
 };
 
 export const finales = (p: Pick<Pieza, "medios">) => p.medios.filter((m) => m.rol === "final");
 export const portadaDe = (p: Pick<Pieza, "medios">) => p.medios.find((m) => m.rol === "portada") ?? null;
+export const inspiracionDe = (p: Pick<Pieza, "medios">) => p.medios.filter((m) => m.rol === "referencia" && m.mime.startsWith("image/"));
+
+/** Si lo que falta diseñar muestra la inspiración: lo prende el editor (ver `inspiracion`). */
+const ConInspiracion = createContext(false);
+
+/** Lo que dice arriba de la inspiración, para que no pase por el diseño. */
+export const AVISO_INSPIRACION = "Inspiración · falta el diseño";
 
 /** El copy de la pieza (uno solo para todas las redes; las planis de antes podían tener uno por red). */
 export function copyDe(p: Pieza, _plataforma?: Plataforma) {
@@ -57,6 +66,14 @@ export function copyDe(p: Pieza, _plataforma?: Plataforma) {
 }
 
 export function Mockup(props: MockupProps) {
+  return (
+    <ConInspiracion.Provider value={!!props.inspiracion}>
+      <SegunFormato {...props} />
+    </ConInspiracion.Provider>
+  );
+}
+
+function SegunFormato(props: MockupProps) {
   switch (props.pieza.formato) {
     case "post":
       return <PostMockup {...props} />;
@@ -78,6 +95,7 @@ export function Mockup(props: MockupProps) {
 function BannerMockup({ pieza, onOpen, className }: MockupProps) {
   const medioUrl = useMedioUrl();
   const m = pieza.medios.find((x) => x.rol === "final") ?? null;
+  const inspiracion = useContext(ConInspiracion) ? inspiracionDe(pieza)[0] : undefined;
   const { w, h } = medidaDe(pieza);
   return (
     <div className={cn("w-full", className)}>
@@ -92,6 +110,9 @@ function BannerMockup({ pieza, onOpen, className }: MockupProps) {
               onClick={onOpen ? () => onOpen(m) : undefined}
               className={cn("h-full w-full object-contain", onOpen && "cursor-zoom-in")}
             />
+          ) : inspiracion ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={medioUrl(inspiracion, 1080)} alt="" className="h-full w-full object-contain" />
           ) : (
             <div className="grid h-full w-full place-items-center border-2 border-dashed border-black/10 p-2 text-center text-[11px] leading-snug text-muted-foreground dark:text-black/55">
               {pieza.instrucciones || "Diseño pendiente"}
@@ -100,7 +121,7 @@ function BannerMockup({ pieza, onOpen, className }: MockupProps) {
         </div>
       </div>
       <p className="mt-2 text-center text-[11px] text-muted-foreground">
-        Banner {w}×{h} px{m ? ` · ${Math.round(m.tamano / 1024)} KB` : ""}
+        Banner {w}×{h} px{m ? ` · ${Math.round(m.tamano / 1024)} KB` : inspiracion ? ` · ${AVISO_INSPIRACION}` : ""}
       </p>
     </div>
   );
@@ -118,6 +139,16 @@ function Avatar({ brand, className }: { brand: MockupBrand; className?: string }
 
 function Placeholder({ pieza, dark, slide }: { pieza: Pieza; dark?: boolean; slide?: number }) {
   const cliente = useVistaCliente();
+  const inspiracion = useContext(ConInspiracion) ? inspiracionDe(pieza)[slide ?? 0] : undefined;
+  if (inspiracion) {
+    return (
+      <div className="relative h-full w-full">
+        <ImageView medio={inspiracion} />
+        {/* En los verticales, abajo de la cuenta. */}
+        <span className={cn("pointer-events-none absolute left-2.5 z-10 rounded-full bg-black/65 px-2.5 py-1 text-[10.5px] font-semibold text-white", dark ? "top-14" : "top-2.5")}>{AVISO_INSPIRACION}</span>
+      </div>
+    );
+  }
   const texto = cliente
     ? pieza.titulo
     : pieza.formato === "carrusel"
@@ -530,12 +561,16 @@ function Compartido({ fuente, brand }: { fuente: Pieza; brand: MockupBrand }) {
 function StoryMockup({ pieza, brand, className, fuente, onStickers, stickerSel, onStickerSel, onOpen }: MockupProps) {
   const usuario = usuarioDe(brand.name);
   const propio = finales(pieza)[0];
+  // Si le subieron inspiración es porque va con diseño propio: se ve esa, y no la publicación compartida.
+  const conInspiracion = useContext(ConInspiracion) && inspiracionDe(pieza).length > 0;
   // Sin material propio, una historia que adapta un reel muestra el reel; una que adapta un post, el post compartido.
   const delReel = !propio && fuente?.formato === "reel" ? finales(fuente)[0] : undefined;
   return (
     <Vertical className={className} dark={false}>
       {propio ? (
         <Media pieza={pieza} medio={propio} onOpen={onStickers ? undefined : onOpen} dark />
+      ) : conInspiracion ? (
+        <Placeholder pieza={pieza} dark />
       ) : delReel ? (
         <Media pieza={fuente!} medio={delReel} dark />
       ) : fuente ? (
@@ -547,6 +582,7 @@ function StoryMockup({ pieza, brand, className, fuente, onStickers, stickerSel, 
         stickers={pieza.stickers}
         fechaPieza={pieza.fecha}
         usuario={usuario}
+        brand={brand}
         onChange={onStickers}
         selected={stickerSel}
         onSelect={onStickerSel}

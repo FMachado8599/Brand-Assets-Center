@@ -1,6 +1,6 @@
 import { supabase } from "@/lib/supabase";
 import { FORMATOS } from "./config";
-import type { Comentario, Formato, Pieza, PiezaPatch, Plani, PlaniEstado, PlaniPatch, PlaniResumen, PlaniTarjeta, PlaniTipo, Plataforma, Proporcion } from "./types";
+import type { Comentario, Formato, Pieza, PiezaNueva, PiezaPatch, Plani, PlaniEstado, PlaniPatch, PlaniResumen, PlaniTarjeta, PlaniTipo, Plataforma, Proporcion } from "./types";
 import { despacharSlack } from "@/lib/slack/despachar";
 
 /** Lo que devuelve presentacion_cambiar_estado: la etapa a la que pasó la tarea en el Board, si tiene una. */
@@ -43,6 +43,14 @@ export const planiRepo = {
 
   remove: (id: string) => supabase.from("presentaciones").delete().eq("id", id),
 
+  /** Su Space de Magnific y las piezas que ya se pasaron, según la base (si algo se borró en Magnific, lo dice la ventana). */
+  async magnific(id: string) {
+    const { data } = await supabase.from("presentacion_magnific").select("space_id, url").eq("presentacion_id", id).maybeSingle<{ space_id: string | null; url: string | null }>();
+    if (!data?.space_id) return { url: null, pasadas: new Set<string>() };
+    const { data: filas } = await supabase.from("presentacion_magnific_piezas").select("pieza_id").eq("space_id", data.space_id).returns<{ pieza_id: string }[]>();
+    return { url: data.url, pasadas: new Set((filas ?? []).map((f) => f.pieza_id)) };
+  },
+
   /**
    * Pasa la presentación a otra etapa y, si está vinculada a una tarea, la mueve en el Board y le
    * avisa al designado del sector nuevo (supabase/migracion-presentaciones-board.sql).
@@ -60,8 +68,12 @@ export const planiRepo = {
       .order("created_at")
       .returns<Pieza[]>(),
 
-  createPieza: (input: Partial<Pieza> & { presentacion_id: string; fecha: string; formato: Formato }) =>
+  createPieza: (input: PiezaNueva) =>
     supabase.from("presentacion_piezas").insert(input).select().single<Pieza>(),
+
+  /** Varias de una vez: o quedan todas o no queda ninguna. */
+  createPiezas: (lista: PiezaNueva[]) =>
+    supabase.from("presentacion_piezas").insert(lista, { defaultToNull: false }).select().returns<Pieza[]>(),
 
   updatePieza: (id: string, patch: PiezaPatch) =>
     supabase.from("presentacion_piezas").update(patch).eq("id", id).select().single<Pieza>(),
@@ -103,7 +115,7 @@ export function piezaNueva(
   fecha: string,
   formato: Formato,
   extra: Partial<Pieza> = {}
-): Partial<Pieza> & { presentacion_id: string; fecha: string; formato: Formato } {
+): PiezaNueva {
   const proporcion: Proporcion = FORMATOS[formato].proporciones[0];
   const plataformas: Plataforma[] = ["instagram"];
   return {

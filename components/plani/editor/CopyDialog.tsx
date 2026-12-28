@@ -113,7 +113,7 @@ export function CopyDialog({
 
         <div className="grid min-h-0 flex-1 gap-5 overflow-y-auto px-5 pb-5 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] md:overflow-hidden">
           <div className={cn("mx-auto hidden w-full md:block md:overflow-y-auto", anchoMockup(pieza))}>
-            <Mockup pieza={pieza} brand={brand} />
+            <Mockup pieza={pieza} brand={brand} inspiracion />
           </div>
 
           <div className="relative flex min-h-0 flex-col">
