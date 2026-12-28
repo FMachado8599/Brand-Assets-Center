@@ -1,6 +1,6 @@
 import { supabase } from "@/lib/supabase";
 import { FORMATOS } from "./config";
-import type { Comentario, Formato, Pieza, PiezaPatch, Plani, PlaniEstado, PlaniPatch, PlaniResumen, PlaniTarjeta, PlaniTipo, Plataforma, Proporcion } from "./types";
+import type { Comentario, Formato, Pieza, PiezaNueva, PiezaPatch, Plani, PlaniEstado, PlaniPatch, PlaniResumen, PlaniTarjeta, PlaniTipo, Plataforma, Proporcion } from "./types";
 import { despacharSlack } from "@/lib/slack/despachar";
 
 /** Lo que devuelve presentacion_cambiar_estado: la etapa a la que pasó la tarea en el Board, si tiene una. */
@@ -60,8 +60,12 @@ export const planiRepo = {
       .order("created_at")
       .returns<Pieza[]>(),
 
-  createPieza: (input: Partial<Pieza> & { presentacion_id: string; fecha: string; formato: Formato }) =>
+  createPieza: (input: PiezaNueva) =>
     supabase.from("presentacion_piezas").insert(input).select().single<Pieza>(),
+
+  /** Varias de una vez: o quedan todas o no queda ninguna. */
+  createPiezas: (lista: PiezaNueva[]) =>
+    supabase.from("presentacion_piezas").insert(lista, { defaultToNull: false }).select().returns<Pieza[]>(),
 
   updatePieza: (id: string, patch: PiezaPatch) =>
     supabase.from("presentacion_piezas").update(patch).eq("id", id).select().single<Pieza>(),
@@ -103,7 +107,7 @@ export function piezaNueva(
   fecha: string,
   formato: Formato,
   extra: Partial<Pieza> = {}
-): Partial<Pieza> & { presentacion_id: string; fecha: string; formato: Formato } {
+): PiezaNueva {
   const proporcion: Proporcion = FORMATOS[formato].proporciones[0];
   const plataformas: Plataforma[] = ["instagram"];
   return {
