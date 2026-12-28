@@ -436,6 +436,7 @@ function Fila({
             className={cn("h-8 rounded-full border bg-card px-2.5 text-xs", l.fecha ? "border-foreground/[0.08]" : "border-destructive")}
           />
           {l.hora && <span className="text-xs tabular-nums text-muted-foreground">{l.hora}</span>}
+          {l.programada && <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">Programada</span>}
           <span className="flex items-center gap-1 text-foreground/60">
             {l.plataformas.map((p) => (
               <PlatformIcon key={p} platform={p} className="h-3.5 w-3.5" />
