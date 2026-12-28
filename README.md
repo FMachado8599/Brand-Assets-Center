@@ -963,7 +963,7 @@ Donde se prepara el material de una tarea para mostrárselo al cliente. Cada pre
 - **Para el cliente**: un link privado (`/p/<token>`) donde la ve, comenta y aprueba sin cuenta. Las credenciales del Drive nunca salen del servidor: la base solo confirma que el archivo es de esa presentación, y el servidor abre el Drive con una llave propia (sale de `INTEGRACIONES_SECRET`, que tiene que estar como *Sensitive* en Vercel).
 - **Descargas**: el material baja de a pedazos y va directo a un archivo en la compu (en Chrome y Edge), así ni un .zip de varios GB pasa por la memoria del navegador.
 
-- **Pasar a Magnific** (en la franja de las apps, en cualquier vista; dice **Conectar** hasta que se conecta la cuenta): lleva las indicaciones y las referencias al Space de la presentación, con un grupo por día. Ver "De la presentación a Magnific".
+- **Pasar a Magnific** (en la franja de las apps, en cualquier vista; hasta que se conecta la cuenta, en su lugar hay un botón de todo el ancho, **Conectar a Magnific**): lleva las indicaciones y las referencias al Space de la presentación, con un grupo por día. Ver "De la presentación a Magnific".
 
 En el código se sigue llamando `plani` (empezó como la planificación del mes): `components/plani`, `lib/plani`.
 
@@ -1013,7 +1013,7 @@ Cómo funciona: la API con key de Magnific (`MAGNIFIC_API_KEY`) no maneja Spaces
 **Activarlo (una sola vez)**
 
 1. Correr `supabase/migracion-magnific.sql` (`Feature | Magnific`) después de `migracion-presentaciones.sql` y `migracion-slack.sql`. Se puede repetir: no mueve datos.
-2. Un admin toca **Conectar** en Magnific (en la franja de las apps de cualquier presentación, o en Presentaciones → Conexiones) y entra con la cuenta de Magnific del estudio: la que ve todos los hubs, porque la app solo muestra las carpetas de esa cuenta. Necesita `INTEGRACIONES_SECRET`; no hace falta ninguna key.
+2. Un admin toca **Conectar a Magnific** (en cualquier presentación, o en Presentaciones → Conexiones) y entra con la cuenta de Magnific del estudio: la que ve todos los hubs, porque la app solo muestra las carpetas de esa cuenta. Necesita `INTEGRACIONES_SECRET`; no hace falta ninguna key.
 
 ### De Google Slides a la presentación
 
