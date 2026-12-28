@@ -9,6 +9,7 @@ import { conectarUrl, useIntegraciones } from "@/hooks/useIntegraciones";
 import { FORMATOS, formatosDe } from "@/lib/plani/config";
 import { etiquetaDia, nombreMes } from "@/lib/plani/fechas";
 import { armarImportacion, emparejar, leerPlani, loQueSuma, textoDe, type PiezaLeida } from "@/lib/plani/importar/piezas";
+import type { ComentariosSlides } from "@/lib/integraciones/slides";
 import { leerPptx, type SlideLeida } from "@/lib/plani/importar/pptx";
 import type { Formato, Pieza, PiezaNueva, PiezaPatch, Plani, Proporcion } from "@/lib/plani/types";
 import { cn } from "@/lib/utils";
@@ -16,7 +17,42 @@ import { FormatIcon } from "../bits";
 import { useHerramientas } from "../herramientas";
 import { PlatformIcon } from "../PlatformIcon";
 
-type Leida = { nombre: string; slides: SlideLeida[] };
+/** `comentarios`: qué se pudo leer de ellos, para decirlo en la revisión. */
+type Leida = { nombre: string; slides: SlideLeida[]; comentarios: { texto: string; falta: boolean } };
+
+const contar = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
+
+/**
+ * El PowerPoint trae solo los comentarios abiertos. Por el link se le piden todos a Google, también los resueltos: si se
+ * puede, reemplazan a los del archivo.
+ */
+function sumarComentarios(slides: SlideLeida[], todos: ComentariosSlides | null, porLink: boolean): Pick<Leida, "slides" | "comentarios"> {
+  const abiertos = slides.reduce((n, s) => n + s.comentarios.length, 0);
+  if (todos && !todos.sinPermiso && todos.porSlide.length === slides.length) {
+    return {
+      slides: slides.map((s, i) => ({ ...s, comentarios: todos.porSlide[i] })),
+      comentarios: {
+        texto: todos.total
+          ? `${contar(todos.total, "comentario", "comentarios")}${todos.resueltos ? `, ${contar(todos.resueltos, "resuelto", "resueltos")}` : ""}`
+          : "sin comentarios",
+        falta: false,
+      },
+    };
+  }
+  const leidos = abiertos ? `Leí ${contar(abiertos, "comentario abierto", "comentarios abiertos")}` : "No hay comentarios abiertos";
+  const porQue = todos?.sinPermiso
+    ? "la cuenta de Google del estudio necesita permiso para comentar en esa presentación."
+    : porLink
+      ? "Google no los dio esta vez. Probá leerla de nuevo."
+      : "para traerlos, leé la presentación por el link.";
+  return {
+    slides,
+    comentarios: {
+      texto: `${leidos}. Los resueltos no: ${porQue}`,
+      falta: true,
+    },
+  };
+}
 
 const cuantas = (n: number) => `${n} ${n === 1 ? "pieza" : "piezas"}`;
 const enumerar = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(", ")} y ${l[l.length - 1]}` : (l[0] ?? ""));
@@ -98,13 +134,13 @@ function Elegir({ onLeida }: { onLeida: (l: Leida) => void }) {
   const [encima, setEncima] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const leer = async (de: "link" | "archivo", traer: () => Promise<{ nombre: string; pptx: ArrayBuffer }>) => {
+  const leer = async (de: "link" | "archivo", traer: () => Promise<{ nombre: string; pptx: ArrayBuffer; todos: ComentariosSlides | null }>) => {
     if (leyendo) return;
     setError(null);
     setLeyendo(de);
     try {
-      const { nombre, pptx } = await traer();
-      onLeida({ nombre: nombre.replace(/\.pptx$/i, ""), slides: await leerPptx(pptx) });
+      const { nombre, pptx, todos } = await traer();
+      onLeida({ nombre: nombre.replace(/\.pptx$/i, ""), ...sumarComentarios(await leerPptx(pptx), todos, de === "link") });
     } catch (e) {
       setError((e as Error).message);
       setLeyendo(null);
@@ -114,14 +150,19 @@ function Elegir({ onLeida }: { onLeida: (l: Leida) => void }) {
   const delArchivo = (f: File | undefined) => {
     if (!f) return;
     if (!/\.pptx$/i.test(f.name)) return setError("Tiene que ser un PowerPoint .pptx. En Google Slides: Archivo → Descargar → Microsoft PowerPoint.");
-    void leer("archivo", async () => ({ nombre: f.name, pptx: await f.arrayBuffer() }));
+    void leer("archivo", async () => ({ nombre: f.name, pptx: await f.arrayBuffer(), todos: null }));
   };
 
   const delLink = () =>
     leer("link", async () => {
-      const r = await fetch(`/api/plani/slides?link=${encodeURIComponent(link.trim())}`);
+      const query = `link=${encodeURIComponent(link.trim())}`;
+      // Si los comentarios fallan, la plani se trae igual: en la revisión dice que faltan.
+      const comentarios = fetch(`/api/plani/slides/comentarios?${query}`)
+        .then((x) => (x.ok ? (x.json() as Promise<ComentariosSlides>) : null))
+        .catch(() => null);
+      const r = await fetch(`/api/plani/slides?${query}`);
       if (!r.ok) throw new Error((await r.json().catch(() => null))?.error ?? "No se pudo abrir la presentación. Probá de nuevo o subí el PowerPoint.");
-      return { nombre: decodeURIComponent(r.headers.get("X-Titulo") ?? "Google Slides"), pptx: await r.arrayBuffer() };
+      return { nombre: decodeURIComponent(r.headers.get("X-Titulo") ?? "Google Slides"), pptx: await r.arrayBuffer(), todos: await comentarios };
     });
 
   return (
@@ -202,7 +243,7 @@ function Elegir({ onLeida }: { onLeida: (l: Leida) => void }) {
         {leyendo === "archivo" ? <Loader2 className="h-5 w-5 shrink-0 animate-spin" /> : <FileUp className="h-5 w-5 shrink-0 text-foreground/70" />}
         <span>
           <span className="block text-sm font-medium">{leyendo === "archivo" ? "Leyendo la presentación…" : "O subí el PowerPoint (.pptx)"}</span>
-          <span className="block text-xs text-muted-foreground">En Google Slides: Archivo → Descargar → Microsoft PowerPoint. Trae también los comentarios.</span>
+          <span className="block text-xs text-muted-foreground">En Google Slides: Archivo → Descargar → Microsoft PowerPoint. Trae solo los comentarios abiertos: con el link vienen también los resueltos.</span>
         </span>
       </button>
 
@@ -274,11 +315,14 @@ function Revisar({
         <span className="min-w-0 truncate font-medium">{leida.nombre}</span>
         <span className="text-muted-foreground">
           {cuantas(leidas.length)} en {leida.slides.length} slides
+          {!leida.comentarios.falta && ` · ${leida.comentarios.texto}`}
         </span>
         <button type="button" onClick={onOtra} disabled={guardando} className="text-xs font-medium underline underline-offset-4">
           Elegir otra
         </button>
       </p>
+
+      {leida.comentarios.falta && <p className="rounded-xl bg-primary/20 p-3 text-sm">{leida.comentarios.texto}</p>}
 
       {otroMes && (
         <div className="rounded-xl bg-primary/20 p-3 text-sm">

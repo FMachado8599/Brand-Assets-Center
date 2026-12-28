@@ -200,6 +200,10 @@ export function usePlani(id: string) {
         slides: p.slides,
         referencias: p.referencias,
         assets: p.assets,
+        stickers: p.stickers,
+        ancho: p.ancho,
+        alto: p.alto,
+        anuncio: p.anuncio,
       });
     },
     [piezas, addPieza]

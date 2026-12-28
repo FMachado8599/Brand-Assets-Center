@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarDays, Copy, MessageSquare, MoreHorizontal, Trash2, Unlink } from "lucide-react";
+import { CalendarDays, Check, Copy, MessageSquare, MoreHorizontal, Trash2, Unlink } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,6 +26,7 @@ import { anchoMockup, Mockup, portadaDe, PortadaMockup } from "../Mockups";
 import { PlatformIcon } from "../PlatformIcon";
 import { Logo, LOGO_DRIVE } from "./Conexion";
 import { CopyDialog } from "./CopyDialog";
+import { FechaInput } from "./fields";
 import { PanelCM, PanelDiseno, PanelRedaccion } from "./panels";
 
 type Props = {
@@ -37,7 +38,8 @@ type Props = {
   update: (id: string, patch: PiezaPatch, ahora?: boolean) => void;
   onDuplicar: (id: string) => void;
   onBorrar: (id: string) => void;
-  onAdaptar: (id: string) => void;
+  /** Le suma su historia; devuelve la nueva, para mostrarla. */
+  onAdaptar: (id: string) => Promise<Pieza | undefined>;
   onOpen?: (medio: Medio, pieza: Pieza) => void;
   comentarios: ComentariosStore;
   /** Los copys de toda la plani (para sugerir hashtags al redactar). */
@@ -74,6 +76,14 @@ export function PiezaCard({ pieza, adaptaciones, brand, rol, update, onDuplicar,
   const [copyOpen, setCopyOpen] = useState(false);
 
   const set = (patch: PiezaPatch, ahora?: boolean) => update(activa.id, patch, ahora);
+  const ver = (id: string) => {
+    setActivaId(id);
+    setVista("pieza");
+    setStickerSel(null);
+  };
+  // La otra del bloque: la historia del post o el post de la historia.
+  const otra = esAdaptacion ? pieza : (adaptaciones[0] ?? null);
+  const sinProgramar = grupo.find((p) => p.id !== activa.id && !p.programada);
   const conMaterial = activa.medios.some((m) => m.rol !== "referencia");
   const conPortada = activa.formato === "reel" && !!portadaDe(activa);
   const hilo = grupo.flatMap((p) => comentarios.porPieza.get(p.id) ?? []).sort((a, b) => a.created_at.localeCompare(b.created_at));
@@ -93,11 +103,7 @@ export function PiezaCard({ pieza, adaptaciones, brand, rol, update, onDuplicar,
                 type="button"
                 role="tab"
                 aria-selected={p.id === activa.id}
-                onClick={() => {
-                  setActivaId(p.id);
-                  setVista("pieza");
-                  setStickerSel(null);
-                }}
+                onClick={() => ver(p.id)}
                 className={cn(
                   "inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground",
                   p.id === activa.id && "bg-card text-foreground shadow-sm"
@@ -106,6 +112,7 @@ export function PiezaCard({ pieza, adaptaciones, brand, rol, update, onDuplicar,
                 <FormatDot formato={p.formato} className="h-2 w-2" />
                 {p.id === pieza.id ? nombreFormato(p.formato, p.proporcion) : "Historia"}
                 {p.fecha !== pieza.fecha && <span className="font-normal text-muted-foreground">· {etiquetaCorta(p.fecha)}</span>}
+                {p.programada && <Check className="h-3 w-3 text-emerald-700 dark:text-emerald-400" strokeWidth={3} aria-label="programada" />}
               </button>
             ))}
           </div>
@@ -123,6 +130,7 @@ export function PiezaCard({ pieza, adaptaciones, brand, rol, update, onDuplicar,
           placeholder={rol === "redaccion" ? "Título o idea de la pieza…" : FORMATOS[pieza.formato].label}
           maxLength={300}
           aria-label="Título de la pieza"
+          data-titulo
           className={cn(
             "h-8 min-w-[8rem] flex-1 truncate rounded-lg bg-transparent px-1.5 text-[15px] font-semibold tracking-tight outline-none placeholder:font-normal placeholder:text-muted-foreground",
             rol === "redaccion" && "hover:bg-secondary/60 focus:bg-secondary/70"
@@ -191,13 +199,9 @@ export function PiezaCard({ pieza, adaptaciones, brand, rol, update, onDuplicar,
               <DropdownMenuLabel>{esAdaptacion ? "Historia" : "Pieza"}</DropdownMenuLabel>
               <label className="flex items-center gap-2 px-2 py-1.5 text-sm">
                 <CalendarDays className="h-4 w-4 text-muted-foreground" />
-                <input
-                  type="date"
+                <FechaInput
                   value={activa.fecha}
-                  onChange={(e) => {
-                    // Al tipear el año el input va pasando por fechas como 0002 o 0020: solo vale una completa.
-                    if (Number(e.target.value.slice(0, 4)) >= 2000) set({ fecha: e.target.value }, true);
-                  }}
+                  onFecha={(fecha) => set({ fecha }, true)}
                   className="min-w-0 flex-1 rounded-md bg-secondary px-2 py-1 text-xs outline-none"
                   aria-label="Mover a otra fecha"
                 />
@@ -286,7 +290,7 @@ export function PiezaCard({ pieza, adaptaciones, brand, rol, update, onDuplicar,
               brand={brand}
               fuente={esAdaptacion ? pieza : null}
               inspiracion
-              onStickers={rol === "diseno" && activa.formato === "historia" ? (stickers) => set({ stickers }) : undefined}
+              onStickers={rol !== "cm" && activa.formato === "historia" ? (stickers) => set({ stickers }) : undefined}
               stickerSel={stickerSel}
               onStickerSel={setStickerSel}
               onOpen={onOpen ? (m) => onOpen(m, activa) : undefined}
@@ -311,15 +315,40 @@ export function PiezaCard({ pieza, adaptaciones, brand, rol, update, onDuplicar,
           {rol === "redaccion" && (
             <PanelRedaccion
               pieza={activa}
+              brand={brand}
               update={set}
-              onAdaptar={!esAdaptacion && !adaptaciones.length ? () => onAdaptar(pieza.id) : undefined}
+              stickerSel={stickerSel}
+              onStickerSel={setStickerSel}
+              onAdaptar={
+                !esAdaptacion && !adaptaciones.length
+                  ? async () => {
+                      const historia = await onAdaptar(pieza.id);
+                      if (historia) ver(historia.id);
+                    }
+                  : undefined
+              }
               onRedactar={() => setCopyOpen(true)}
             />
           )}
           {rol === "diseno" && (
-            <PanelDiseno pieza={activa} brand={brand} update={set} stickerSel={stickerSel} onStickerSel={setStickerSel} adaptaDe={esAdaptacion ? pieza : null} />
+            <PanelDiseno
+              pieza={activa}
+              brand={brand}
+              update={set}
+              stickerSel={stickerSel}
+              onStickerSel={setStickerSel}
+              adaptaDe={esAdaptacion ? pieza : null}
+              pareja={otra && { pieza: otra, onChange: (medios) => update(otra.id, { medios }, true) }}
+            />
           )}
-          {rol === "cm" && <PanelCM pieza={activa} titulo={pieza.titulo} update={set} />}
+          {rol === "cm" && (
+            <PanelCM
+              pieza={activa}
+              titulo={pieza.titulo}
+              update={set}
+              falta={sinProgramar && { nombre: sinProgramar.formato === "historia" ? "la historia" : `el ${FORMATOS[sinProgramar.formato].label.toLowerCase()}`, onIr: () => ver(sinProgramar.id) }}
+            />
+          )}
         </div>
       </div>
 
