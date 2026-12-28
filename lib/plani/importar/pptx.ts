@@ -3,7 +3,7 @@ import type { Plataforma } from "../types";
 /**
  * Lee una presentación en PowerPoint (.pptx), en el navegador. Las de Google Slides llegan así: bajadas a mano
  * (Archivo → Descargar → PowerPoint) o por su link (app/api/plani/slides). En ese formato vienen también los
- * comentarios, cada uno con su slide, que la API de Google Slides no da.
+ * comentarios abiertos, cada uno con su slide (los resueltos se piden aparte: app/api/plani/slides/comentarios).
  *
  * Acá solo se saca lo que dice cada slide. Qué significa (el día, el copy…) lo decide lib/plani/importar/piezas.ts.
  */

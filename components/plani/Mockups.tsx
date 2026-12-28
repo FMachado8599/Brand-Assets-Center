@@ -137,7 +137,7 @@ function Avatar({ brand, className }: { brand: MockupBrand; className?: string }
   );
 }
 
-function Placeholder({ pieza, dark, slide }: { pieza: Pieza; dark?: boolean; slide?: number }) {
+function Placeholder({ pieza, dark, slide }: { pieza: Pieza; /** En vertical: oscuro, con lugar para lo que la red pone arriba y abajo. */ dark?: boolean; slide?: number }) {
   const cliente = useVistaCliente();
   const inspiracion = useContext(ConInspiracion) ? inspiracionDe(pieza)[slide ?? 0] : undefined;
   if (inspiracion) {
@@ -158,7 +158,7 @@ function Placeholder({ pieza, dark, slide }: { pieza: Pieza; dark?: boolean; sli
     <div
       className={cn(
         "relative flex h-full w-full flex-col justify-between overflow-hidden p-[7%]",
-        dark ? "bg-[#1b1b1f] text-white/80" : "bg-[#f3f0e8] text-black/70"
+        dark ? "bg-[#1b1b1f] pb-[30%] pt-[24%] text-white/80" : "bg-[#f3f0e8] text-black/70"
       )}
     >
       {/* La barra invertida de la marca, de fondo. */}

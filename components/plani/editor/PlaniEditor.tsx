@@ -80,7 +80,9 @@ import { PiezaCard } from "./PiezaCard";
 function irA(elId: string) {
   const el = document.getElementById(elId);
   if (!el) return;
-  el.scrollIntoView({ behavior: "smooth", block: "start" });
+  // A la primera pieza de un día se llega por el día: si no, su nombre queda abajo de la barra.
+  const dia = el.closest('[id^="dia-"]');
+  (dia?.querySelector('[id^="pieza-"]') === el ? dia : el).scrollIntoView({ behavior: "smooth", block: "start" });
   el.animate([{ boxShadow: "0 0 0 0 hsl(49 100% 50% / 0)" }, { boxShadow: "0 0 0 6px hsl(49 100% 50% / 0.7)" }, { boxShadow: "0 0 0 0 hsl(49 100% 50% / 0)" }], {
     duration: 1400,
     delay: 350,
@@ -179,6 +181,7 @@ function Editor({ id }: { id: string }) {
   const [nuevaOpen, setNuevaOpen] = useState(false);
   // El día que se tocó en el calendario: la pieza nueva va ahí.
   const [nuevaFecha, setNuevaFecha] = useState<string | null>(null);
+  const [diaTocado, setDiaTocado] = useState<HTMLElement | null>(null);
   const [pickTarea, setPickTarea] = useState(false);
   const [lightbox, setLightbox] = useState<{ medios: Medio[]; index: number } | null>(null);
   const [bajando, setBajando] = useState<number | null>(null);
@@ -236,18 +239,46 @@ function Editor({ id }: { id: string }) {
       if (!nueva) return;
       setTimeout(() => irA(`pieza-${extra.adapta_de ?? nueva.id}`), 80);
       // Una adaptación va adentro del bloque de su pieza: ahí no hay una card nueva que animar.
-      if (!extra.adapta_de) aparecer(`pieza-${nueva.id}`);
+      if (!extra.adapta_de) {
+        aparecer(`pieza-${nueva.id}`);
+        // Lista para escribir. En el celular no: abriría el teclado encima.
+        if (rol === "redaccion" && !window.matchMedia("(pointer: coarse)").matches) {
+          setTimeout(() => document.querySelector<HTMLInputElement>(`#pieza-${nueva.id} [data-titulo]`)?.focus({ preventScroll: true }), 400);
+        }
+      }
+      return nueva;
+    },
+    [store, rol]
+  );
+
+  /** La copia queda abajo de la original: se va hasta ella, que si no parece que no pasó nada. */
+  const duplicar = useCallback(
+    async (piezaId: string) => {
+      const copia = await store.duplicarPieza(piezaId);
+      if (!copia) return;
+      setTimeout(() => irA(`pieza-${copia.id}`), 80);
+      aparecer(`pieza-${copia.id}`);
+      toast("Pieza duplicada, sin el material final");
     },
     [store]
   );
 
-  /** Cambiar la fecha mueve la pieza a otro día: el scroll la sigue, así no se pierde de vista. */
+  /**
+   * Cambiar la fecha mueve la pieza a otro día: el scroll la sigue, así no se pierde de vista. Su historia, si salía
+   * el mismo día, va con ella.
+   */
   const actualizarPieza = useCallback(
     (piezaId: string, patch: PiezaPatch, ahora?: boolean) => {
       store.updatePieza(piezaId, patch, ahora);
-      if (patch.fecha) setTimeout(() => irAPieza(piezaId), 150);
+      const { fecha } = patch;
+      const antes = porId.get(piezaId)?.fecha;
+      if (!fecha || fecha === antes) return;
+      const historias = (adaptacionesDe.get(piezaId) ?? []).filter((h) => h.fecha === antes);
+      historias.forEach((h) => store.updatePieza(h.id, { fecha }, true));
+      if (historias.length) toast(`Su historia también pasó al ${etiquetaDia(fecha).toLowerCase()}`);
+      setTimeout(() => irAPieza(piezaId), 150);
     },
-    [store.updatePieza, irAPieza] // eslint-disable-line react-hooks/exhaustive-deps
+    [store.updatePieza, irAPieza, porId, adaptacionesDe] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const borrar = useCallback(
@@ -255,25 +286,30 @@ function Editor({ id }: { id: string }) {
       const p = porId.get(piezaId);
       if (!p) return;
       const conMaterial = p.medios.length > 0;
+      const conHistoria = !!adaptacionesDe.get(piezaId)?.length;
       const ok = await confirm({
-        title: "¿Eliminar la pieza?",
-        description: conMaterial
-          ? "Se borran sus copys e indicaciones. El material final queda en la carpeta del Drive."
-          : "Se borran sus copys e indicaciones. No se puede deshacer.",
+        title: p.adapta_de ? "¿Eliminar la historia?" : "¿Eliminar la pieza?",
+        description: [
+          "Se borran sus copys e indicaciones.",
+          conHistoria && "Su historia no se borra: queda como una historia suelta.",
+          conMaterial ? "El material final queda en la carpeta del Drive." : "No se puede deshacer.",
+        ]
+          .filter(Boolean)
+          .join(" "),
         confirmLabel: "Eliminar",
         destructive: true,
       });
       if (ok) store.removePieza(piezaId);
     },
-    [porId, confirm, store]
+    [porId, adaptacionesDe, confirm, store]
   );
 
   const adaptar = useCallback(
-    (piezaId: string) => {
+    async (piezaId: string) => {
       const p = porId.get(piezaId);
       if (!p) return;
       // Va en el mismo bloque, con el mismo título: es la misma pieza en otro formato.
-      crear(p.fecha, "historia", {
+      return crear(p.fecha, "historia", {
         adapta_de: p.id,
         titulo: "",
         plataformas: ["instagram"],
@@ -675,8 +711,9 @@ function Editor({ id }: { id: string }) {
               mes={plani.mes}
               piezas={piezas}
               onDia={(f) => irA(`dia-${f}`)}
-              onAgregar={(f) => {
+              onAgregar={(f, dia) => {
                 setNuevaFecha(f);
+                setDiaTocado(dia);
                 setNuevaOpen(true);
               }}
             />
@@ -740,7 +777,7 @@ function Editor({ id }: { id: string }) {
                       brand={cliente}
                       rol={rol}
                       update={actualizarPieza}
-                      onDuplicar={store.duplicarPieza}
+                      onDuplicar={duplicar}
                       onBorrar={borrar}
                       onAdaptar={adaptar}
                       onOpen={abrir}
@@ -763,11 +800,14 @@ function Editor({ id }: { id: string }) {
           fecha={nuevaFecha ?? sugerida}
           conFecha
           align="center"
+          ancla={diaTocado}
           onCrear={(f, fmt) => crear(f, fmt)}
           open={nuevaOpen}
           onOpenChange={(o) => {
             setNuevaOpen(o);
-            if (!o) setNuevaFecha(null);
+            // Al cerrarse sigue al lado del día hasta terminar de irse; el botón lo vuelve a abrir en su lugar.
+            if (o) setDiaTocado(null);
+            else setNuevaFecha(null);
           }}
         >
           <button

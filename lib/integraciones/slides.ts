@@ -8,6 +8,24 @@ import { CAMPOS_PRESENTACION, type Pedido, type Presentation } from "@/lib/plani
  */
 
 const API = "https://slides.googleapis.com/v1/presentations";
+/** Un hilo de comentarios (la API los da desde 2026). */
+type Post = { content?: string; deleted?: boolean };
+type Hilo = { anchorId?: string; status?: "OPEN" | "RESOLVED"; headPost?: Post & { createTime?: string }; replies?: Post[] };
+type ConComentarios = {
+  commentsViewMode?: string;
+  slides?: { objectId: string; commentAnchors?: { anchorId?: string }[] }[];
+  comments?: Hilo[];
+};
+
+/** Los comentarios de cada slide, en el orden de la presentación. */
+export type ComentariosSlides = {
+  porSlide: string[][];
+  total: number;
+  resueltos: number;
+  /** La cuenta del estudio solo puede ver la presentación: Google no le da los comentarios. */
+  sinPermiso: boolean;
+};
+
 export const SLIDES_MIME = "application/vnd.google-apps.presentation";
 
 export class SlidesError extends Error {
@@ -61,6 +79,34 @@ export class Slides {
     return (p.slides ?? []).map((s) => s.objectId);
   }
 
+  /**
+   * Todos los comentarios, también los resueltos: al bajar el PowerPoint, Google solo pone los abiertos, y en una plani
+   * terminada casi todas las indicaciones de diseño quedaron resueltas.
+   */
+  async comentarios(id: string): Promise<ComentariosSlides> {
+    const campos =
+      "commentsViewMode,slides(objectId,commentAnchors(anchorId)),comments(anchorId,status,headPost(content,createTime,deleted),replies(content,deleted))";
+    const p = await this.pedir<ConComentarios>(
+      `${API}/${encodeURIComponent(id)}?commentsViewMode=COMMENTS_VIEW_MODE_DEFAULT_FOR_CURRENT_ACCESS&fields=${encodeURIComponent(campos)}`
+    );
+    const slides = p.slides ?? [];
+    const porSlide: string[][] = slides.map(() => []);
+    const hilos = (p.comments ?? [])
+      .filter((c) => !c.headPost?.deleted)
+      .sort((a, b) => (a.headPost?.createTime ?? "").localeCompare(b.headPost?.createTime ?? ""));
+    let total = 0;
+    let resueltos = 0;
+    for (const c of hilos) {
+      const i = slides.findIndex((s) => s.commentAnchors?.some((a) => a.anchorId === c.anchorId) || paginasDe(c.anchorId).includes(s.objectId));
+      const texto = [c.headPost, ...(c.replies ?? []).filter((r) => !r.deleted)].map((x) => x?.content?.trim()).filter(Boolean).join("\n");
+      if (i < 0 || !texto) continue;
+      porSlide[i].push(texto);
+      total++;
+      if (c.status === "RESOLVED") resueltos++;
+    }
+    return { porSlide, total, resueltos, sinPermiso: p.commentsViewMode === "COMMENTS_VIEW_MODE_OMITTED" };
+  }
+
   /** Todos los pedidos juntos: si uno falla, no se aplica ninguno. */
   async cambiar(id: string, pedidos: Pedido[]) {
     if (!pedidos.length) return;
@@ -69,6 +115,16 @@ export class Slides {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ requests: pedidos }),
     });
+  }
+}
+
+/** Los slides de un ancla, si los trae escritos ({"type":"page","pages":["<id del slide>"]}). */
+function paginasDe(ancla = ""): string[] {
+  try {
+    const { pages } = JSON.parse(ancla) as { pages?: unknown };
+    return Array.isArray(pages) ? pages.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
   }
 }
 

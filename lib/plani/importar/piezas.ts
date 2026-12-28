@@ -3,6 +3,7 @@ import { mesDelTitulo } from "../basecamp";
 import { DIAS, FORMATOS, MESES } from "../config";
 import { copyTexto } from "../copy";
 import { aDate, diasDelMes, etiquetaDia, isoDe } from "../fechas";
+import { host, leerComentarios, separarLinks } from "../indicaciones";
 import { piezaNueva } from "../repo";
 import type { Formato, Link, Pieza, PiezaPatch, Plataforma, Proporcion } from "../types";
 import type { SlideLeida, Texto } from "./pptx";
@@ -137,60 +138,7 @@ function leerEstado(texto: string, fecha: string | null) {
   return { hora: leerHora(t), otroDia };
 }
 
-/* ───────── Los comentarios ───────── */
-
-const LINK = /(?:https?:\/\/|www\.|pin\.it\/|(?:instagram|pinterest|behance|tiktok)\.(?:com|net)\/|drive\.google\.com\/)[^\s<>"]+/gi;
-/** Donde se guarda material, no inspiración. */
-const DE_MATERIAL = /(^|\.)(drive\.google\.com|docs\.google\.com|dropbox\.com|wetransfer\.com|we\.tl|figma\.com|sharepoint\.com|onedrive\.live\.com|1drv\.ms)$/;
-/** "Adaptar a historia", con los errores de tipeo de siempre ("Adpatar a historias"). */
-const ADAPTAR = /\bad[apt]{3,6}(?:r|cion)\s+(?:a|para)\s+(?:la\s+)?(?:historias?|stor(?:y|ies))\b[ .!]*/;
-
-const host = (url: string) => {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return "";
-  }
-};
-
-function separarLinks(texto: string) {
-  const links: string[] = [];
-  const resto = texto.replace(LINK, (m) => {
-    const limpio = m.replace(/[.,;:!?)\]}'»”]+$/, "");
-    links.push(/^https?:/i.test(limpio) ? limpio : `https://${limpio}`);
-    return m.slice(limpio.length);
-  });
-  return { links, resto };
-}
-
-function leerComentarios(comentarios: string[]) {
-  const links: string[] = [];
-  const textos: string[] = [];
-  let adapta = false;
-  for (const c of comentarios) {
-    const { links: suyos, resto } = separarLinks(c);
-    links.push(...suyos);
-    const lineas = resto.split("\n").flatMap((l) => {
-      const t = plano(l);
-      if (ADAPTAR.test(t)) {
-        adapta = true;
-        // Lo que siga en la misma línea ("Adaptar a historia, con encuesta") sí es una indicación.
-        const queda = t.replace(ADAPTAR, "").replace(/^[\s,:;.-]+/, "");
-        return queda ? [l.trim()] : [];
-      }
-      // Lo que anunciaba el link ("Referencia:") sin el link no dice nada.
-      return /^(ref(erencia)?s?|inspo|links?)\s*:?$/.test(t) ? [] : [l.trim()];
-    });
-    const t = lineas.join("\n").replace(/\n{3,}/g, "\n\n").trim();
-    if (t) textos.push(t);
-  }
-  return {
-    referencias: unicos(links.filter((l) => !DE_MATERIAL.test(host(l)))),
-    assets: unicos(links.filter((l) => DE_MATERIAL.test(host(l)))),
-    indicaciones: textos.join("\n\n"),
-    adapta,
-  };
-}
+/* ───────── Los comentarios (../indicaciones) ───────── */
 
 /** "Slide 1: … / Slide 2: …" → una indicación por slide, y lo de antes como idea general. */
 function porSlideDe(texto: string) {

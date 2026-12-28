@@ -28,7 +28,7 @@ export class SubidaError extends Error {
 }
 
 /** Ancho y alto del archivo, leídos en el navegador (Drive tarda en tenerlos para los videos). */
-async function medidas(file: File): Promise<{ ancho: number | null; alto: number | null }> {
+export async function medidas(file: File): Promise<{ ancho: number | null; alto: number | null }> {
   const url = URL.createObjectURL(file);
   try {
     if (file.type.startsWith("image/")) {
