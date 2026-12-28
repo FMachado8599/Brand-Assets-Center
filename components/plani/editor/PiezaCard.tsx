@@ -277,6 +277,7 @@ export function PiezaCard({ pieza, adaptaciones, brand, rol, update, onDuplicar,
               pieza={activa}
               brand={brand}
               ancho={activa.formato === "reel" || activa.formato === "historia" ? 240 : 290}
+              inspiracion
               onOpen={onOpen ? (m) => onOpen(m, activa) : undefined}
             />
           ) : (
@@ -284,6 +285,7 @@ export function PiezaCard({ pieza, adaptaciones, brand, rol, update, onDuplicar,
               pieza={activa}
               brand={brand}
               fuente={esAdaptacion ? pieza : null}
+              inspiracion
               onStickers={rol === "diseno" && activa.formato === "historia" ? (stickers) => set({ stickers }) : undefined}
               stickerSel={stickerSel}
               onStickerSel={setStickerSel}
