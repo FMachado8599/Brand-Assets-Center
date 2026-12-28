@@ -25,7 +25,8 @@ export function Calendario({
   mes: number;
   piezas: Pick<Pieza, "id" | "fecha" | "formato">[];
   onDia?: (fecha: string) => void;
-  onAgregar?: (fecha: string) => void;
+  /** Con el día tocado, para abrir el menú al lado. */
+  onAgregar?: (fecha: string, dia: HTMLElement) => void;
   compacto?: boolean;
   className?: string;
 }) {
@@ -56,7 +57,7 @@ export function Calendario({
                 key={fecha}
                 type="button"
                 disabled={!clickable}
-                onClick={() => clickable?.(fecha)}
+                onClick={(e) => (items.length ? onDia?.(fecha) : onAgregar?.(fecha, e.currentTarget))}
                 aria-label={`${dia} de ${MESES[mes - 1]}: ${items.length ? `${items.length} ${items.length === 1 ? "pieza" : "piezas"}` : "sin piezas"}`}
                 className={cn(
                   "group relative flex flex-col items-start border-b border-r border-foreground/15 p-1.5 text-left transition-colors enabled:hover:bg-primary/15",

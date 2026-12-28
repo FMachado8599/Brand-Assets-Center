@@ -12,15 +12,16 @@ import { useHerramientas } from "../herramientas";
 import type { Formato, Medio, Pieza, PiezaPatch, Plataforma, Proporcion, Sticker } from "@/lib/plani/types";
 import { cn } from "@/lib/utils";
 import { copyTexto, largoCopy, limiteCopy } from "@/lib/plani/copy";
+import { separarPegado } from "@/lib/plani/indicaciones";
 import { descargar, nombreArchivo } from "@/lib/plani/descargas";
 import { anotarUso } from "@/lib/uso/registrar";
 import type { Brand } from "@/lib/types";
 import { FormatIcon, medioUrl, pesoLegible } from "../bits";
 import { PlatformIcon } from "../PlatformIcon";
-import { AutoText, Field, LinkList, Segmented, TextInput } from "./fields";
+import { AutoText, CAMPO, FechaInput, Field, LinkList, linkNuevo, Segmented, TextInput, TextoConLinks } from "./fields";
 import { ArmarGif } from "./ArmarGif";
 import { Inspiracion } from "./Inspiracion";
-import { MediaManager } from "./MediaManager";
+import { MediaManager, type Pareja } from "./MediaManager";
 import { StickerEditor } from "./StickerEditor";
 
 type PanelProps = {
@@ -32,14 +33,18 @@ type PanelProps = {
 
 /**
  * Redacción: qué es la pieza, en qué redes sale, el copy (uno solo para todas) y lo que diseño
- * tiene que hacer (en un carrusel, slide por slide), con referencias y assets.
+ * tiene que hacer (en un carrusel, slide por slide), con referencias y assets. En una historia, también
+ * los stickers: lo que preguntan lo escribe Redacción.
  */
 export function PanelRedaccion({
   pieza,
+  brand,
   update,
+  stickerSel,
+  onStickerSel,
   onAdaptar,
   onRedactar,
-}: PanelProps & { onAdaptar?: () => void; onRedactar?: () => void }) {
+}: PanelProps & { brand: Brand; stickerSel: string | null; onStickerSel: (id: string | null) => void; onAdaptar?: () => void; onRedactar?: () => void }) {
   const info = FORMATOS[pieza.formato];
   const herramientas = useHerramientas();
 
@@ -60,6 +65,24 @@ export function PanelRedaccion({
 
   const setSlide = (i: number, instruccion: string) =>
     update({ slides: pieza.slides.map((s, j) => (j === i ? { instruccion } : s)) });
+
+  /**
+   * Los links de lo que se pega en las indicaciones van a Referencias (o a Assets, si son de Drive y parecidos): así
+   * Diseño los tiene a mano y pasan a Magnific. En la indicación de una slide también quedan en el texto, que dice cuál es.
+   */
+  const alPegar = (texto: string, enSlide = false) => {
+    const p = separarPegado(texto);
+    if (!p) return texto;
+    const patch: PiezaPatch = {};
+    for (const campo of ["referencias", "assets"] as const) {
+      const nuevos = p[campo].filter((u) => !pieza[campo].some((l) => l.url === u));
+      if (nuevos.length) patch[campo] = [...pieza[campo], ...nuevos.map(linkNuevo)];
+    }
+    if (Object.keys(patch).length) update(patch, true);
+    const donde = [p.referencias.length && "Referencias", p.assets.length && "Assets"].filter(Boolean).join(" y ");
+    toast(p.referencias.length + p.assets.length === 1 ? `El link quedó en ${donde}` : `Los links quedaron en ${donde}`);
+    return enSlide ? texto : p.texto;
+  };
 
   return (
     <div className="space-y-5">
@@ -122,12 +145,22 @@ export function PanelRedaccion({
           }
         >
           <div className="space-y-2">
-            <AutoText value={pieza.instrucciones} onChange={(e) => update({ instrucciones: e.target.value })} placeholder="Idea general del carrusel (opcional)…" />
+            <AutoText
+              value={pieza.instrucciones}
+              alPegar={alPegar}
+              onChange={(e) => update({ instrucciones: e.target.value })}
+              placeholder="Idea general del carrusel (opcional)…"
+            />
             <ol className="space-y-2">
               {pieza.slides.map((s, i) => (
                 <li key={i} className="flex gap-2">
                   <span className="mt-2 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-secondary text-[11px] font-bold">{i + 1}</span>
-                  <AutoText value={s.instruccion} onChange={(e) => setSlide(i, e.target.value)} placeholder={`Slide ${i + 1}: texto e imagen…`} />
+                  <AutoText
+                    value={s.instruccion}
+                    alPegar={(t) => alPegar(t, true)}
+                    onChange={(e) => setSlide(i, e.target.value)}
+                    placeholder={`Slide ${i + 1}: texto e imagen…`}
+                  />
                 </li>
               ))}
             </ol>
@@ -137,6 +170,7 @@ export function PanelRedaccion({
         <Field label="Indicaciones para diseño">
           <AutoText
             value={pieza.instrucciones}
+            alPegar={alPegar}
             onChange={(e) => update({ instrucciones: e.target.value })}
             placeholder={pieza.formato === "reel" ? "Guion, tomas, textos en pantalla, música…" : "Qué va en la pieza: texto, imagen, tono…"}
             className="min-h-[5.5rem]"
@@ -156,6 +190,10 @@ export function PanelRedaccion({
       <Field label="Inspiración">
         <Inspiracion pieza={pieza} onChange={(medios) => update({ medios }, true)} />
       </Field>
+
+      {pieza.formato === "historia" && (
+        <StickerEditor brand={brand} stickers={pieza.stickers} onChange={(stickers) => update({ stickers })} selected={stickerSel} onSelect={onStickerSel} />
+      )}
 
       {onAdaptar && pieza.formato !== "historia" && (
         <button
@@ -192,7 +230,7 @@ function CopyCampo({ pieza, onRedactar }: { pieza: Pieza; onRedactar?: () => voi
         type="button"
         onClick={onRedactar}
         disabled={!onRedactar}
-        className="group relative block min-h-[5.5rem] w-full rounded-xl border border-foreground/[0.08] bg-background/60 px-3 py-2.5 text-left text-sm leading-relaxed transition-colors hover:border-foreground/15 hover:bg-card"
+        className="group relative flex min-h-[5.5rem] w-full items-start rounded-xl border border-foreground/[0.08] bg-background/60 px-3 py-2.5 text-left text-sm leading-relaxed transition-colors hover:border-foreground/15 hover:bg-card"
       >
         {texto ? (
           <span className="line-clamp-6 whitespace-pre-line">{texto}</span>
@@ -234,7 +272,15 @@ export function PanelDiseno({
   stickerSel,
   onStickerSel,
   adaptaDe,
-}: PanelProps & { brand: Brand; stickerSel: string | null; onStickerSel: (id: string | null) => void; adaptaDe?: Pieza | null }) {
+  pareja,
+}: PanelProps & {
+  brand: Brand;
+  stickerSel: string | null;
+  onStickerSel: (id: string | null) => void;
+  adaptaDe?: Pieza | null;
+  /** La del feed si esta es su historia, o al revés: los archivos se reparten entre las dos. */
+  pareja?: Pareja | null;
+}) {
   const medida = medidaDe(pieza);
   const [armandoGif, setArmandoGif] = useState(false);
   return (
@@ -253,19 +299,23 @@ export function PanelDiseno({
         )}
         {pieza.formato === "carrusel" ? (
           <div className="mt-2 space-y-2">
-            {pieza.instrucciones && <p className="whitespace-pre-line text-sm leading-relaxed">{pieza.instrucciones}</p>}
+            {pieza.instrucciones && (
+              <p className="whitespace-pre-line text-sm leading-relaxed">
+                <TextoConLinks texto={pieza.instrucciones} />
+              </p>
+            )}
             <ol className="space-y-1.5">
               {pieza.slides.map((s, i) => (
                 <li key={i} className="flex gap-2 text-sm leading-relaxed">
                   <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-card text-[10px] font-bold">{i + 1}</span>
-                  <span className={cn("whitespace-pre-line", !s.instruccion && "italic text-muted-foreground")}>{s.instruccion || "Sin indicaciones"}</span>
+                  <span className={cn("whitespace-pre-line", !s.instruccion && "italic text-muted-foreground")}>{s.instruccion ? <TextoConLinks texto={s.instruccion} /> : "Sin indicaciones"}</span>
                 </li>
               ))}
             </ol>
           </div>
         ) : (
           <p className={cn("mt-2 whitespace-pre-line text-sm leading-relaxed", !pieza.instrucciones && "italic text-muted-foreground")}>
-            {pieza.instrucciones || "Redacción todavía no dejó indicaciones."}
+            {pieza.instrucciones ? <TextoConLinks texto={pieza.instrucciones} /> : "Redacción todavía no dejó indicaciones."}
           </p>
         )}
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -296,7 +346,7 @@ export function PanelDiseno({
         </>
       )}
 
-      <MediaManager pieza={pieza} onChange={(medios: Medio[]) => update({ medios }, true)} />
+      <MediaManager pieza={pieza} onChange={(medios: Medio[]) => update({ medios }, true)} pareja={pareja} />
 
       {pieza.formato === "historia" && (
         <StickerEditor
@@ -317,7 +367,16 @@ export function PanelDiseno({
  * CM: cuándo sale, los copys listos para copiar, el material para bajar (de a uno o todo junto) y
  * la marca de "programada" cuando ya está cargada en la red.
  */
-export function PanelCM({ pieza, titulo, update }: PanelProps & { titulo?: string }) {
+export function PanelCM({
+  pieza,
+  titulo,
+  update,
+  falta,
+}: PanelProps & {
+  titulo?: string;
+  /** La otra pieza del bloque que todavía no está programada, para no olvidarla. */
+  falta?: { nombre: string; onIr: () => void } | null;
+}) {
   const [copiado, setCopiado] = useState(false);
   const copy = copyTexto(pieza);
   const [bajando, setBajando] = useState<{ id: string; progreso: number } | null>(null);
@@ -370,10 +429,18 @@ export function PanelCM({ pieza, titulo, update }: PanelProps & { titulo?: strin
           </span>
         </span>
       </button>
+      {pieza.programada && falta && (
+        <p className="!mt-2 px-1 text-xs text-muted-foreground">
+          Falta programar {falta.nombre}.{" "}
+          <button type="button" onClick={falta.onIr} className="font-medium text-foreground underline underline-offset-4">
+            Ir
+          </button>
+        </p>
+      )}
 
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Fecha">
-          <TextInput type="date" value={pieza.fecha} onChange={(e) => e.target.value && update({ fecha: e.target.value }, true)} />
+          <FechaInput value={pieza.fecha} onFecha={(fecha) => update({ fecha }, true)} aria-label="Fecha" className={CAMPO} />
         </Field>
         <Field label="Hora">
           <TextInput type="time" value={pieza.hora?.slice(0, 5) ?? ""} onChange={(e) => update({ hora: e.target.value || null }, true)} />

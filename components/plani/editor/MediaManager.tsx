@@ -7,23 +7,42 @@ import { useEquipo } from "@/hooks/useEquipo";
 import { conectarUrl, useIntegraciones } from "@/hooks/useIntegraciones";
 import { FORMATOS, medidaDe } from "@/lib/plani/config";
 import type { Medio, Pieza } from "@/lib/plani/types";
-import { borrarMedio, subirMedio, SubidaError } from "@/lib/plani/upload";
+import { borrarMedio, medidas, subirMedio, SubidaError } from "@/lib/plani/upload";
 import { cn } from "@/lib/utils";
 import { esVideo, medioUrl, pesoLegible } from "../bits";
 
 type Subida = { key: string; nombre: string; progreso: number; rol: Medio["rol"] };
 
+/** La otra pieza del bloque: la historia de un post, o el post de una historia. */
+export type Pareja = { pieza: Pieza; onChange: (medios: Medio[]) => void };
+
+/** 9:16 y cerca; un 4:5 o un 3:4 no. */
+const esVertical = (m: { ancho: number | null; alto: number | null }) => !!m.ancho && !!m.alto && m.ancho / m.alto < 0.66;
+/** Entra en la medida de la pieza sin recortarse (con 2% de margen). En un banner no se controla: se ve entero. */
+const entraEn = (m: Medio, p: Pieza) => {
+  if (!m.ancho || !m.alto || p.formato === "banner") return true;
+  const { w, h } = medidaDe(p);
+  return Math.abs((m.ancho / m.alto) / (w / h) - 1) < 0.02;
+};
+/** "la historia" o "el feed": así se nombra la otra pieza del bloque. */
+const lugarDe = (p: Pieza) => (p.formato === "historia" ? "la historia" : "el feed");
+
 /**
  * El material final de una pieza, en el Drive del estudio. Se suelta un archivo (o varios, en un
  * carrusel) y sube directo a Google con su barra de progreso. Un reel tiene además su portada.
+ * Con post e historia en el mismo bloque se pueden soltar los dos juntos: el vertical va a la historia.
  */
-export function MediaManager({ pieza, onChange }: { pieza: Pieza; onChange: (medios: Medio[]) => void }) {
+export function MediaManager({ pieza, onChange, pareja }: { pieza: Pieza; onChange: (medios: Medio[]) => void; pareja?: Pareja | null }) {
   const { driveOk, loaded, data } = useIntegraciones();
   const { admin } = useEquipo();
   const [subidas, setSubidas] = useState<Subida[]>([]);
   // Lo último que se mandó: dos archivos que terminan casi juntos no se pisan.
   const latest = useRef(pieza.medios);
   latest.current = pieza.medios;
+  const latestPareja = useRef(pareja?.pieza.medios ?? []);
+  latestPareja.current = pareja?.pieza.medios ?? [];
+  // Un reel y su historia miden lo mismo: ahí no hay cómo saber cuál es cuál.
+  const seReparten = !!pareja && ![pieza.formato, pareja.pieza.formato].includes("reel");
 
   const info = FORMATOS[pieza.formato];
   const finales = pieza.medios.filter((m) => m.rol === "final");
@@ -34,25 +53,59 @@ export function MediaManager({ pieza, onChange }: { pieza: Pieza; onChange: (med
     latest.current = next;
     onChange(next);
   };
+  const commitPareja = (next: Medio[]) => {
+    latestPareja.current = next;
+    pareja?.onChange(next);
+  };
+
+  /** Con post (o carrusel) e historia en el bloque: los verticales y los videos son de la historia; el resto, del feed. */
+  const repartir = async (validos: File[]) => {
+    const conMedida = await Promise.all(
+      validos.map(async (file) => {
+        const video = file.type.startsWith("video/");
+        return { file, video, historia: video || esVertical(await medidas(file)) };
+      })
+    );
+    const deHistoria = conMedida.filter((x) => x.historia);
+    const delFeed = conMedida.filter((x) => !x.historia);
+    const archivos = (l: typeof conMedida) => l.map((x) => x.file);
+    if (deHistoria.length && delFeed.length) {
+      return pieza.formato === "historia" ? { aca: archivos(deHistoria), alla: archivos(delFeed) } : { aca: archivos(delFeed), alla: archivos(deHistoria) };
+    }
+    // Todos del mismo lado: van donde los soltaron (si no es la medida, se avisa). Un video en el feed no puede ir.
+    if (info.video) return { aca: validos, alla: [] };
+    return { aca: archivos(conMedida.filter((x) => !x.video)), alla: archivos(conMedida.filter((x) => x.video)) };
+  };
 
   const subir = async (files: File[], rol: Medio["rol"]) => {
-    const validos = files.filter((f) =>
-      rol === "portada" ? f.type.startsWith("image/") : f.type.startsWith("image/") || (info.video && f.type.startsWith("video/"))
-    );
-    if (validos.length < files.length) toast(info.video ? "Solo imágenes o videos" : "Solo imágenes", "error");
+    const conVideo = rol === "final" && (info.video || seReparten);
+    const validos = files.filter((f) => f.type.startsWith("image/") || (conVideo && f.type.startsWith("video/")));
+    if (validos.length < files.length) toast(conVideo ? "Solo imágenes o videos" : "Solo imágenes", "error");
+    const { aca, alla } = rol === "final" && seReparten ? await repartir(validos) : { aca: validos, alla: [] };
     // Post, reel, historia y portada: un solo archivo (el nuevo reemplaza al anterior).
-    const lote = rol === "final" && info.multiple ? validos : validos.slice(0, 1);
-    for (const file of lote) {
+    const varios = rol === "final" && info.multiple;
+    const variosAlla = !!pareja && FORMATOS[pareja.pieza.formato].multiple;
+    const lote = [
+      ...(varios ? aca : aca.slice(0, 1)).map((file) => ({ file, enPareja: false })),
+      ...(variosAlla ? alla : alla.slice(0, 1)).map((file) => ({ file, enPareja: true })),
+    ];
+    const afuera = validos.filter((f) => !lote.some((x) => x.file === f));
+    if (afuera.length) {
+      const nombres = afuera.map((f) => f.name).join(", ");
+      toast(`Acá va un solo archivo${rol === "portada" ? "" : " por formato"}. No ${afuera.length === 1 ? "subí" : "subí estos"}: ${nombres}`, "error");
+    }
+    for (const { file, enPareja } of lote) {
       const key = crypto.randomUUID();
       setSubidas((s) => [...s, { key, nombre: file.name, progreso: 0, rol }]);
       try {
-        const medio = await subirMedio(pieza.id, file, rol, (p) =>
+        const medio = await subirMedio(enPareja ? pareja!.pieza.id : pieza.id, file, rol, (p) =>
           setSubidas((s) => s.map((x) => (x.key === key ? { ...x, progreso: p } : x)))
         );
-        const reemplaza = !(rol === "final" && info.multiple);
-        const viejos = reemplaza ? latest.current.filter((m) => m.rol === rol) : [];
-        commit([...latest.current.filter((m) => !viejos.includes(m)), medio]);
+        const tiene = enPareja ? latestPareja.current : latest.current;
+        const viejos = (enPareja ? variosAlla : varios) ? [] : tiene.filter((m) => m.rol === rol);
+        (enPareja ? commitPareja : commit)([...tiene.filter((m) => !viejos.includes(m)), medio]);
         viejos.forEach((m) => borrarMedio(m.drive_id));
+        if (enPareja) toast(`${file.name} quedó en ${lugarDe(pareja!.pieza)}`);
       } catch (e) {
         toast(e instanceof SubidaError ? e.message : `No se pudo subir ${file.name}`, "error");
       } finally {
@@ -64,6 +117,14 @@ export function MediaManager({ pieza, onChange }: { pieza: Pieza; onChange: (med
   const quitar = (m: Medio) => {
     commit(latest.current.filter((x) => x.id !== m.id));
     borrarMedio(m.drive_id);
+  };
+
+  /** Lo subieron en la que no era: pasa a la otra del bloque (el archivo sigue en la misma carpeta del día). */
+  const pasar = (m: Medio) => {
+    if (!pareja) return;
+    commitPareja([...latestPareja.current, m]);
+    commit(latest.current.filter((x) => x.id !== m.id));
+    toast(`Quedó en ${lugarDe(pareja.pieza)}`);
   };
 
   const mover = (m: Medio, dir: -1 | 1) => {
@@ -96,16 +157,23 @@ export function MediaManager({ pieza, onChange }: { pieza: Pieza; onChange: (med
   }
 
   const enCurso = (rol: Medio["rol"]) => subidas.filter((s) => s.rol === rol);
+  const deOtraMedida = finales.filter((m) => !entraEn(m, pieza));
+  const primero = deOtraMedida[0];
+  const vaEnPareja =
+    deOtraMedida.length === 1 && pareja && entraEn(primero, pareja.pieza) && (FORMATOS[pareja.pieza.formato].multiple || !pareja.pieza.medios.some((m) => m.rol === "final"));
 
   return (
     <div className="space-y-3">
       <Zona
         label={pieza.formato === "carrusel" ? "Slides" : pieza.formato === "reel" ? "Video" : "Archivo final"}
         hint={`${medida.w}×${medida.h} px${pieza.formato === "carrusel" ? ` · ${pieza.slides.length || 1} slides pedidas` : ""}`}
-        accept={info.video && pieza.formato !== "carrusel" ? "image/*,video/*" : "image/*"}
-        multiple={info.multiple}
+        accept={info.video || seReparten ? "image/*,video/*" : "image/*"}
+        icono={info.video ? Video : ImagePlus}
+        multiple={info.multiple || seReparten}
+        agrega={info.multiple}
         onFiles={(f) => subir(f, "final")}
         vacia={!finales.length}
+        invitacion={seReparten ? `Soltá el archivo acá o hacé click. Podés soltar también el de ${lugarDe(pareja!.pieza)}` : undefined}
       >
         {(finales.length > 0 || enCurso("final").length > 0) && (
           <ul className="flex flex-wrap gap-2">
@@ -124,10 +192,21 @@ export function MediaManager({ pieza, onChange }: { pieza: Pieza; onChange: (med
             ))}
           </ul>
         )}
+        {primero && (
+          <p role="status" className="mt-2 rounded-xl bg-primary/20 px-3 py-2 text-xs">
+            {deOtraMedida.length > 1 ? `Hay ${deOtraMedida.length} archivos de otra medida` : `Este archivo es de ${primero.ancho}×${primero.alto}`} y acá va {medida.w}×{medida.h}: se ve
+            recortado.
+            {vaEnPareja && (
+              <button type="button" onClick={() => pasar(primero)} className="ml-1.5 font-semibold underline underline-offset-4">
+                Pasarlo a {lugarDe(pareja.pieza)}
+              </button>
+            )}
+          </p>
+        )}
       </Zona>
 
       {pieza.formato === "reel" && (
-        <Zona label="Portada" hint="La tapa que se ve en el feed" accept="image/*" onFiles={(f) => subir(f, "portada")} vacia={!portada}>
+        <Zona label="Portada" hint="La tapa que se ve en el feed" accept="image/*" icono={ImagePlus} onFiles={(f) => subir(f, "portada")} vacia={!portada}>
           {(portada || enCurso("portada").length > 0) && (
             <ul className="flex flex-wrap gap-2">
               {portada && <Thumb medio={portada} onQuitar={() => quitar(portada)} />}
@@ -146,17 +225,25 @@ function Zona({
   label,
   hint,
   accept,
+  icono: Icono,
   multiple,
+  agrega,
   onFiles,
   vacia,
+  invitacion = "Soltá el archivo acá o hacé click",
   children,
 }: {
   label: string;
   hint: string;
   accept: string;
+  icono: typeof Video;
+  /** Se pueden elegir varios juntos. */
   multiple?: boolean;
+  /** Los nuevos se suman a los que hay (si no, los reemplazan). */
+  agrega?: boolean;
   onFiles: (files: File[]) => void;
   vacia: boolean;
+  invitacion?: string;
   children?: React.ReactNode;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -192,8 +279,8 @@ function Zona({
           vacia ? "h-14" : "mt-2 h-8 text-xs"
         )}
       >
-        {accept.includes("video") ? <Video className="h-4 w-4" /> : <ImagePlus className="h-4 w-4" />}
-        <span>{vacia ? "Soltá el archivo acá o hacé click" : multiple ? "Agregar más" : "Reemplazar"}</span>
+        <Icono className="h-4 w-4 shrink-0" />
+        <span>{vacia ? invitacion : agrega ? "Agregar más" : "Reemplazar"}</span>
       </button>
       <input
         ref={input}

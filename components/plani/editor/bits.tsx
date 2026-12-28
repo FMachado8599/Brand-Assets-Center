@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ESTADOS, FORMATOS, formatosDe } from "@/lib/plani/config";
 import type { Formato, PlaniEstado } from "@/lib/plani/types";
 import { cn } from "@/lib/utils";
@@ -19,6 +19,7 @@ export function NuevaPiezaMenu({
   onCrear,
   children,
   align = "end",
+  ancla,
   open,
   onOpenChange,
 }: {
@@ -27,6 +28,8 @@ export function NuevaPiezaMenu({
   onCrear: (fecha: string, formato: Formato) => void;
   children: ReactNode;
   align?: "start" | "center" | "end";
+  /** Se abre al lado de esto (el día tocado en el calendario) y no del botón. */
+  ancla?: HTMLElement | null;
   open?: boolean;
   onOpenChange?: (o: boolean) => void;
 }) {
@@ -35,6 +38,7 @@ export function NuevaPiezaMenu({
   const setOpen = onOpenChange ?? setOwn;
   const [dia, setDia] = useState(fecha);
   const herramientas = useHerramientas();
+  const formatos = useRef<HTMLDivElement>(null);
   // Cada vez que se abre arranca en la fecha que corresponde (la del día tocado o la sugerida).
   useEffect(() => {
     if (isOpen) setDia(fecha);
@@ -42,7 +46,18 @@ export function NuevaPiezaMenu({
   return (
     <Popover open={isOpen} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent align={align} className="w-64">
+      {ancla && <PopoverAnchor virtualRef={{ current: ancla }} />}
+      <PopoverContent
+        align={align}
+        sideOffset={ancla ? 6 : undefined}
+        className="w-64"
+        // Con el día ya elegido, lo que falta es el formato: el foco va ahí.
+        onOpenAutoFocus={(e) => {
+          if (!ancla) return;
+          e.preventDefault();
+          formatos.current?.querySelector("button")?.focus({ preventScroll: true });
+        }}
+      >
         <p className="mb-2 text-sm font-semibold">Nueva pieza</p>
         {conFecha && (
           <input
@@ -53,7 +68,7 @@ export function NuevaPiezaMenu({
             aria-label="Fecha de la pieza"
           />
         )}
-        <div className="grid grid-cols-2 gap-1.5">
+        <div ref={formatos} className="grid grid-cols-2 gap-1.5">
           {formatosDe(herramientas.gif).map((f) => (
             <button
               key={f}

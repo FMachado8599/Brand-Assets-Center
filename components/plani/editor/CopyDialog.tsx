@@ -18,6 +18,8 @@ import { cn } from "@/lib/utils";
 import { EmojiPicker } from "../emojis";
 import { anchoMockup, Mockup } from "../Mockups";
 
+const SIN_COPY = /^\s*copy\s*:\s*/i;
+
 /**
  * Redactar el copy con el editor de Redacción: ":" + dos letras sugiere emojis (también por
  * significado: ":festejo" → 🎉), "#" sugiere los hashtags del cliente, Ctrl+E / Ctrl+H abren esas
@@ -117,8 +119,16 @@ export function CopyDialog({
           </div>
 
           <div className="relative flex min-h-0 flex-col">
-            <BotonPegar onTexto={(t) => editor.current?.insert(t)} className="absolute right-2 top-2 z-10" />
+            <BotonPegar onTexto={(t) => editor.current?.insert(t.replace(SIN_COPY, ""))} className="absolute right-2 top-2 z-10" />
             <div
+              // Copiado de la tabla de Google Slides viene con su "Copy:" adelante: no es parte del copy.
+              onPasteCapture={(e) => {
+                const t = e.clipboardData.getData("text/plain");
+                if (!SIN_COPY.test(t)) return;
+                e.preventDefault();
+                e.stopPropagation();
+                editor.current?.insert(t.replace(SIN_COPY, ""));
+              }}
               className={cn(
                 "min-h-[16rem] flex-1 overflow-y-auto rounded-2xl border border-foreground/[0.08] bg-card focus-within:border-foreground/25",
                 // El editor de Redacción está pensado para la página: acá la barra de formato va pegada arriba
