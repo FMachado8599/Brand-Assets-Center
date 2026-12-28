@@ -14,7 +14,7 @@ import { copyTexto } from "@/lib/plani/copy";
 import type { Medio, Pieza } from "@/lib/plani/types";
 import { cn } from "@/lib/utils";
 import { esVideo, useMedioUrl } from "./bits";
-import type { MockupBrand } from "./Mockups";
+import { AVISO_INSPIRACION, inspiracionDe, type MockupBrand } from "./Mockups";
 
 /** El botón por defecto, si Redacción no eligió otro. */
 export const CTA_POR_DEFECTO = "Más información";
@@ -46,6 +46,7 @@ export function AnuncioMockup({
   ancho = 300,
   onOpen,
   className,
+  inspiracion,
 }: {
   pieza: Pieza;
   brand: MockupBrand & { logo_from?: string | null };
@@ -53,11 +54,14 @@ export function AnuncioMockup({
   ancho?: number;
   onOpen?: (m: Medio) => void;
   className?: string;
+  /** Sin material final, mostrar la inspiración que subió Redacción (solo en el editor). */
+  inspiracion?: boolean;
 }) {
   const medioUrl = useMedioUrl();
   const finales = pieza.medios.filter((m) => m.rol === "final");
   const [slide, setSlide] = useState(0);
-  const medio = finales[Math.min(slide, Math.max(0, finales.length - 1))] ?? null;
+  const final = finales[Math.min(slide, Math.max(0, finales.length - 1))] ?? null;
+  const medio = final ?? (inspiracion ? inspiracionDe(pieza)[0] : null) ?? null;
 
   // Sin las medidas del archivo (Drive a veces tarda en darlas), las de la pieza.
   const medida = medidaDe(pieza);
@@ -124,7 +128,7 @@ export function AnuncioMockup({
           ))}
         </div>
       )}
-      <div className={cn(onOpen && medio && "cursor-zoom-in")} onClick={() => medio && onOpen?.(medio)}>
+      <div className={cn(onOpen && final && "cursor-zoom-in")} onClick={() => final && onOpen?.(final)}>
         <MockupView
           scale={scale}
           placement={actual}
@@ -154,7 +158,7 @@ export function AnuncioMockup({
           }
         />
       </div>
-      {!medio && <p className="text-[11px] text-muted-foreground">El diseño todavía no está: se ve cómo va a quedar el anuncio.</p>}
+      {!final && <p className="text-[11px] text-muted-foreground">{medio ? AVISO_INSPIRACION : "El diseño todavía no está: se ve cómo va a quedar el anuncio."}</p>}
     </div>
   );
 }
