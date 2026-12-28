@@ -73,7 +73,7 @@ import { NuevaPiezaMenu } from "./bits";
 import { Etapas } from "./Etapas";
 import { ExportarMagnific } from "./ExportarMagnific";
 import { ImportarSlides } from "./ImportarSlides";
-import { MagnificSpace } from "./MagnificSpace";
+import { ConectarMagnific, MagnificSpace } from "./MagnificSpace";
 import { PiezaCard } from "./PiezaCard";
 
 /** Lleva hasta un día o una pieza y la marca un momento. */
@@ -162,6 +162,8 @@ function Editor({ id }: { id: string }) {
   const { plani, piezas, dias, loading, error, guardado } = store;
   const { clients, loading: clientsLoading } = useClients();
   const { hayBasecamp, data: integraciones } = useIntegraciones();
+  // Recién con la respuesta: mientras se lee (o si falla), Magnific queda en la franja.
+  const faltaMagnific = !!integraciones && !integraciones.magnific;
   // La vista: la que eligió cada uno o, si nunca eligió, la de su sector (un redactor arranca en
   // Redacción, un diseñador en Diseño) o la que corresponde a la etapa en la que está.
   const [rolElegido, setRol] = useStoredState<Rol | "">("presentacion:rol", "");
@@ -628,7 +630,12 @@ function Editor({ id }: { id: string }) {
         <Etapas estado={plani.estado} piezas={piezas} conTarea={!!plani.bc_tarea_id} onPasar={pasarA} />
 
         {/* ───── Las apps: el Drive, Google Slides y Magnific ───── */}
-        <div className="mt-3 grid divide-y divide-foreground/[0.06] overflow-hidden rounded-3xl border border-foreground/[0.06] bg-card/80 lg:grid-cols-3 lg:divide-x lg:divide-y-0">
+        <div
+          className={cn(
+            "mt-3 grid divide-y divide-foreground/[0.06] overflow-hidden rounded-3xl border border-foreground/[0.06] bg-card/80 lg:divide-x lg:divide-y-0",
+            faltaMagnific ? "lg:grid-cols-2" : "lg:grid-cols-3"
+          )}
+        >
           <CarpetaDrive
             presentacionId={plani.id}
             carpetaId={plani.drive_carpeta_id}
@@ -637,8 +644,9 @@ function Editor({ id }: { id: string }) {
             onAbrir={setCarpetaAbierta}
           />
           <GoogleSlides plani={plani} tipo={tipo} marca={cliente.name} piezas={piezas} onCambio={store.recargar} onTraer={() => setImportando(true)} />
-          <MagnificSpace planiId={plani.id} piezas={piezas} abierto={magnificAbierto} onAbrir={() => setMagnificAbierto(true)} />
+          {!faltaMagnific && <MagnificSpace planiId={plani.id} piezas={piezas} abierto={magnificAbierto} onAbrir={() => setMagnificAbierto(true)} />}
         </div>
+        {faltaMagnific && <ConectarMagnific onAbrir={() => setMagnificAbierto(true)} />}
 
         <div className="mt-3">
           {plani.bc_tarea_id ? (

@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "@/components/ui/toaster";
-import { useIntegraciones } from "@/hooks/useIntegraciones";
+import { useEquipo } from "@/hooks/useEquipo";
+import { conectarUrl, useIntegraciones } from "@/hooks/useIntegraciones";
 import { gruposDe } from "@/lib/plani/magnific-space";
 import { planiRepo } from "@/lib/plani/repo";
 import type { Pieza } from "@/lib/plani/types";
@@ -11,8 +12,26 @@ import { BotonMagnific, MarcaMagnific } from "../BotonMagnific";
 import { Conexion, Etiqueta } from "./Conexion";
 
 /**
+ * Sin la cuenta conectada, Magnific sale de la franja y ocupa todo el ancho, para que se vea. A un admin lo lleva
+ * derecho a conectarla; a los demás les abre la ventana, que dice quién puede.
+ */
+export function ConectarMagnific({ onAbrir }: { onAbrir: () => void }) {
+  const { data } = useIntegraciones();
+  const { admin } = useEquipo();
+  return (
+    <BotonMagnific
+      label="Conectar a Magnific"
+      ancho="Pasá tus piezas a un Space, día por día"
+      className="mt-3"
+      href={admin && data?.listo.secreto ? conectarUrl("magnific") : undefined}
+      onClick={onAbrir}
+    />
+  );
+}
+
+/**
  * El Space de Magnific de la presentación, en la franja de arriba: abrirlo, cuántas piezas ya se pasaron y el botón
- * para pasar las que falten (o para conectar la cuenta).
+ * para pasar las que falten.
  */
 export function MagnificSpace({ planiId, piezas, abierto, onAbrir }: { planiId: string; piezas: Pieza[]; abierto: boolean; onAbrir: () => void }) {
   const { loaded, magnificOk } = useIntegraciones();
@@ -47,7 +66,7 @@ export function MagnificSpace({ planiId, piezas, abierto, onAbrir }: { planiId: 
         !loaded || (magnificOk && !space) ? (
           "Leyendo…"
         ) : !magnificOk ? (
-          "Sin conectar"
+          "No se pudo leer la conexión"
         ) : !conSpace ? (
           "Todavía sin Space"
         ) : van.length > 0 && pasadas === van.length ? (
@@ -57,13 +76,13 @@ export function MagnificSpace({ planiId, piezas, abierto, onAbrir }: { planiId: 
         )
       }
     >
-      {loaded && (
+      {magnificOk && (
         <BotonMagnific
-          label={magnificOk ? "Pasar a Magnific" : "Conectar a Magnific"}
+          label="Pasar a Magnific"
           className="h-8 gap-1.5 px-3 text-xs"
-          onClick={() => (piezas.length || !magnificOk ? onAbrir() : toast("La presentación todavía no tiene piezas", "error"))}
+          onClick={() => (piezas.length ? onAbrir() : toast("La presentación todavía no tiene piezas", "error"))}
         >
-          {magnificOk ? "Pasar" : "Conectar"}
+          Pasar
         </BotonMagnific>
       )}
     </Conexion>

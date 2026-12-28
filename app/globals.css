@@ -287,7 +287,7 @@
   transition: transform 0.15s;
 }
 /* Un borde del color del fondo en las letras, para que la trama no las ensucie. */
-.magnific > :last-child { text-shadow: 0 0 2px #0a0a0b, 0 0 2px #0a0a0b, 0 0 3px #0a0a0b, 0 0 4px #0a0a0b; }
+.magnific-texto { text-shadow: 0 0 2px #0a0a0b, 0 0 2px #0a0a0b, 0 0 3px #0a0a0b, 0 0 4px #0a0a0b; }
 .magnific:active { transform: scale(0.98); }
 .magnific-aro {
   position: absolute;
@@ -314,6 +314,20 @@
   transition: opacity 0.25s;
 }
 .magnific:hover .magnific-halo { opacity: 1; }
+/* De punta a punta, un anillo que gira deja casi todo el borde de un solo color: acá los colores corren a lo largo. */
+@keyframes magnific-corre { to { transform: translateX(-50%); } }
+.magnific-ancho:active { transform: scale(0.995); }
+.magnific-ancho .magnific-aro::before {
+  left: 0;
+  top: 0;
+  width: 200%;
+  height: 100%;
+  aspect-ratio: auto;
+  background: linear-gradient(90deg, #ff2fae, #a855f7, #3b82f6, #22d3ee, #34d399, #fde047, #fb923c, #ff2fae) 0 0 / 50% 100%;
+  transform: none;
+  animation: magnific-corre 14s linear infinite;
+}
+.magnific-ancho .magnific-halo { filter: blur(9px); }
 .magnific-fondo {
   position: absolute;
   inset: 2px;
@@ -324,6 +338,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .site-cut { display: none; }
-  .magnific-aro::before { animation: none; }
+  .magnific-aro::before, .magnific-ancho .magnific-aro::before { animation: none; }
   * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
