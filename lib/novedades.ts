@@ -44,7 +44,7 @@ export const NOVEDADES: Novedad[] = [
     titulo: "La presentación, armada sola en Google Slides",
     bajada: "Se copia la plantilla del estudio y cada pieza suma sus slides, con su copy y su material.",
     puntos: [
-      "En la presentación, debajo de la carpeta de Drive: Google Slides → Crear en Slides. Elegís el nombre y en qué carpeta queda.",
+      "En la presentación, al lado de Drive: Google Slides → Crear. Elegís el nombre y en qué carpeta queda.",
       "También se arman el calendario del mes, el feed y el logo de la marca.",
       "Se actualiza sola con cada cambio de la plani, y solo rehace los slides de las piezas que cambiaron.",
       "Va de la app a Slides: lo que se toque a mano en los slides de una pieza se pierde si esa pieza cambia en la app.",
@@ -73,7 +73,7 @@ export const NOVEDADES: Novedad[] = [
     titulo: "Traé una plani de Google Slides",
     bajada: "Los días, los copys y los comentarios de la presentación pasan a ser piezas de la app.",
     puntos: [
-      "En la presentación: Más → Traer piezas de Google Slides. Pegá el link o subí el PowerPoint que bajás de Slides.",
+      "En la presentación, en el ⋯ de Google Slides: Traer piezas de un Slides. Pegá el link o subí el PowerPoint que bajás de Slides.",
       "Los links de los comentarios van a referencias y lo demás a indicaciones. “Adaptar a historia” une la historia con su post.",
       "Antes de guardar ves qué entendió de cada slide y corregís el día o el formato.",
       "Si la traés de nuevo, no repite nada: solo suma lo que falte.",
@@ -88,7 +88,7 @@ export const NOVEDADES: Novedad[] = [
     titulo: "Pasar la presentación a Magnific",
     bajada: "Las indicaciones y las referencias, ya bajadas, en un Space con un grupo por día.",
     puntos: [
-      "En la barra de la presentación, el botón negro con el anillo de colores: Pasar a Magnific. Va entera, un día solo o las piezas que elijas.",
+      "En la presentación, al lado de Drive y Google Slides, el botón negro con el anillo de colores: Pasar. Va entera, un día solo o las piezas que elijas.",
       "Cada presentación tiene su Space: lo que sumes después va al mismo, en el grupo de su día.",
       "Elegís la carpeta (hub, persona, marca) y qué se crea por pieza: texto, imágenes, asistente y generadores de imágenes y de video. Queda guardado para la marca.",
       "No genera nada: no gasta créditos.",

@@ -1,17 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ExternalLink, Loader2, MoreHorizontal, Presentation, RefreshCw, TriangleAlert } from "lucide-react";
+import { ExternalLink, FileInput, LayoutTemplate, Loader2, RefreshCw, RotateCcw, TriangleAlert, Unlink } from "lucide-react";
 import { useConfirm } from "@/components/ui/confirm";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "@/components/ui/toaster";
-import { useEquipo } from "@/hooks/useEquipo";
-import { conectarUrl, useIntegraciones } from "@/hooks/useIntegraciones";
+import { useIntegraciones } from "@/hooks/useIntegraciones";
 import { refreshTipos } from "@/hooks/useTipos";
 import { MESES } from "@/lib/plani/config";
 import type { TipoPresentacion } from "@/lib/plani/tipos";
 import type { Pieza, Plani } from "@/lib/plani/types";
+import { BotonIcono, CLASE_FALTA, Conexion, Etiqueta, Logo, LOGO_SLIDES, MenuConexion } from "./Conexion";
 
 /** Después del último cambio en la plani, cuánto esperar para actualizar la de Slides sola. */
 const ESPERA = 15_000;
@@ -29,7 +30,7 @@ function hace(iso: string | null | undefined) {
   if (min < 60) return `hace ${min} min`;
   const h = Math.round(min / 60);
   if (h < 24) return `hace ${h} h`;
-  return new Date(iso).toLocaleDateString("es-UY", { day: "numeric", month: "short" });
+  return new Date(iso).toLocaleDateString("es-UY", { day: "numeric", month: "short" }).replace(/\.$/, "");
 }
 
 /** Lo de cada pieza que se ve en los slides: si cambia, toca actualizar. */
@@ -57,8 +58,8 @@ function firmaDe(piezas: Pieza[]) {
 }
 
 /**
- * La presentación en Google Slides, en una fila debajo de la carpeta de Drive: crearla (se copia la
- * plantilla del tipo), abrirla y tenerla al día. Se actualiza sola un rato después de cada cambio en
+ * La presentación en Google Slides, en la franja de arriba: crearla (se copia la plantilla del
+ * tipo), abrirla y tenerla al día. Se actualiza sola un rato después de cada cambio en
  * la plani, y con el botón. En un solo sentido: lo que se toque en Slides no vuelve a la app (y si
  * cambia una pieza, sus slides se rehacen).
  */
@@ -68,6 +69,7 @@ export function GoogleSlides({
   marca,
   piezas,
   onCambio,
+  onTraer,
 }: {
   plani: Plani;
   tipo: TipoPresentacion;
@@ -75,12 +77,15 @@ export function GoogleSlides({
   piezas: Pieza[];
   /** Para releer la presentación (quedó vinculada, se actualizó). */
   onCambio: () => void;
+  /** Abre el importador: traer piezas de un Slides hecho a mano. */
+  onTraer: () => void;
 }) {
   const { driveOk, loaded, data } = useIntegraciones();
-  const { admin } = useEquipo();
   const confirm = useConfirm();
   const [estado, setEstado] = useState<Estado>({ fase: "quieto" });
   const [resultado, setResultado] = useState<Resultado | null>(null);
+  /** Hubo cambios y falta poco para que se actualice sola. */
+  const [porActualizar, setPorActualizar] = useState(false);
   const [crearAbierto, setCrearAbierto] = useState(false);
   const [plantillaAbierta, setPlantillaAbierta] = useState(false);
   const corriendo = useRef(false);
@@ -118,7 +123,7 @@ export function GoogleSlides({
         }
         setResultado(r);
         setEstado({ fase: "quieto" });
-        if (r?.errores.length) toast(`Google Slides: ${r.errores.length === 1 ? "una pieza tuvo" : `${r.errores.length} piezas tuvieron`} problemas. Mirá el detalle en la fila de Slides.`, "error");
+        if (r?.errores.length) toast(`Google Slides: ${r.errores.length === 1 ? "una pieza tuvo" : `${r.errores.length} piezas tuvieron`} problemas. Mirá el detalle al lado de Google Slides.`, "error");
         onCambioRef.current();
       } catch (e) {
         setEstado({ fase: "error", mensaje: (e as Error).message });
@@ -145,7 +150,11 @@ export function GoogleSlides({
       return;
     }
     anterior.current = firma;
-    const t = setTimeout(() => actualizarRef.current(), ESPERA);
+    setPorActualizar(true);
+    const t = setTimeout(() => {
+      setPorActualizar(false);
+      actualizarRef.current();
+    }, ESPERA);
     return () => clearTimeout(t);
   }, [firma, slidesId]);
 
@@ -163,141 +172,128 @@ export function GoogleSlides({
     onCambio();
   };
 
-  if (!loaded || !data) return null;
-  // Lo que falta para poder usarla se dice acá: si la fila no apareciera, nadie sabría que existe.
+  const traer = (
+    <DropdownMenuItem onSelect={onTraer}>
+      <FileInput /> Traer piezas de un Slides
+    </DropdownMenuItem>
+  );
+  // Lo que falta para poder usarla se dice acá: si no apareciera, nadie sabría que existe.
   const sinMigracion = plani.slides_id === undefined;
-  if (!driveOk || sinMigracion) {
+  if (!loaded || !data || !driveOk || sinMigracion) {
     return (
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl border border-foreground/[0.06] bg-card px-3.5 py-2.5 text-sm">
-        <Presentation className="h-4 w-4 shrink-0 text-muted-foreground" />
-        <span className="min-w-0 flex-1">
-          <b className="font-semibold">Google Slides.</b>{" "}
-          <span className="text-muted-foreground">
-            {sinMigracion
-              ? "Falta correr supabase/migracion-presentaciones-slides.sql en Supabase."
-              : !data.listo.google
-                ? "Falta configurar Google en el servidor."
-                : `Arma la presentación con las piezas y su material. Primero hay que conectar el Drive del estudio${admin ? "." : ": lo hace un admin de la app."}`}
-          </span>
-        </span>
-        {!sinMigracion && data.listo.google && admin && (
-          <a href={conectarUrl("google")} className="inline-flex h-8 items-center rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground hover:brightness-95">
-            Conectar el Drive
-          </a>
-        )}
-      </div>
+      <Conexion
+        logo={<Logo src={LOGO_SLIDES} conectado={false} />}
+        nombre="Google Slides"
+        titulo={sinMigracion ? "Falta correr supabase/migracion-presentaciones-slides.sql en Supabase" : undefined}
+        estado={!loaded ? "Leyendo…" : sinMigracion ? "Falta activarlo en la base" : "Se arma al conectar el Drive"}
+      >
+        <MenuConexion label="Más opciones de Google Slides">{traer}</MenuConexion>
+      </Conexion>
     );
   }
 
-  const problemas = [...(resultado?.errores.map((e) => `${e.bloque}: ${e.error}`) ?? []), ...(resultado?.avisos ?? [])];
+  const problemas = [
+    ...(estado.fase === "error" ? [estado.mensaje] : []),
+    ...(resultado?.errores.map((e) => `${e.bloque}: ${e.error}`) ?? []),
+    ...(resultado?.avisos ?? []),
+  ];
   const plantilla = tipo.slides_plantilla;
+  const armando = estado.fase === "actualizando";
 
   return (
     <>
-      <div className="rounded-2xl border border-foreground/[0.06] bg-card px-3.5 py-2.5 text-sm">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <Presentation className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 flex-1">
-            {slidesId ? (
-              <span className="flex flex-wrap items-center gap-x-1.5">
-                <b className="font-semibold">Google Slides</b>
-                <span className="text-muted-foreground">
-                  ·{" "}
-                  {estado.fase === "actualizando"
-                    ? estado.esperando
-                      ? "Google pidió esperar un poco: sigue en un minuto…"
-                      : estado.total
-                        ? `Armando slides… ${estado.hechos} de ${estado.total}`
-                        : "Actualizando…"
-                    : estado.fase === "error"
-                      ? null
-                      : plani.slides_actualizada
-                        ? `Al día ${hace(plani.slides_actualizada)}. Se actualiza sola con cada cambio.`
-                        : "Todavía sin armar."}
-                </span>
-                {estado.fase === "error" && <span className="text-destructive">{estado.mensaje}</span>}
-              </span>
-            ) : plantilla ? (
-              <span>
-                <b className="font-semibold">Google Slides.</b>{" "}
-                <span className="text-muted-foreground">Se copia la plantilla de {tipo.nombre} y cada pieza suma sus slides, con su material.</span>
-              </span>
-            ) : (
-              <span>
-                <b className="font-semibold">Google Slides.</b>{" "}
-                <span className="text-muted-foreground">Para armarla sola, {tipo.nombre} necesita su plantilla de Slides.</span>
-              </span>
-            )}
-          </span>
-          {slidesId ? (
+      <Conexion
+        logo={<Logo src={LOGO_SLIDES} conectado={!!slidesId} />}
+        nombre="Google Slides"
+        href={slidesId && linkSlides(slidesId)}
+        titulo={
+          estado.fase === "error"
+            ? estado.mensaje
+            : slidesId
+              ? "Se actualiza sola con cada cambio de la presentación"
+              : plantilla
+                ? `Se copia la plantilla de ${tipo.nombre} y cada pieza suma sus slides, con su material`
+                : `Para armarla sola, ${tipo.nombre} necesita su plantilla de Slides`
+        }
+        estado={
+          !slidesId ? (
+            plantilla ? "Todavía sin crear" : `Falta la plantilla de ${tipo.nombre}`
+          ) : armando ? (
+            <Etiqueta tono="haciendo">{estado.esperando ? "Sigue en un minuto" : estado.total ? `Armando ${estado.hechos} de ${estado.total}` : "Actualizando"}</Etiqueta>
+          ) : estado.fase === "error" ? (
+            <Etiqueta tono="error">No se actualizó</Etiqueta>
+          ) : porActualizar ? (
+            <Etiqueta tono="haciendo">Pasando cambios</Etiqueta>
+          ) : plani.slides_actualizada ? (
             <>
-              <a
-                href={linkSlides(slidesId)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-8 items-center gap-1.5 rounded-full border bg-card px-3 text-xs font-medium hover:bg-secondary"
-              >
-                <ExternalLink className="h-3.5 w-3.5" /> Abrir
-              </a>
-              <button
-                type="button"
-                onClick={() => actualizar()}
-                disabled={estado.fase === "actualizando"}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full border bg-card px-3 text-xs font-medium hover:bg-secondary disabled:opacity-50"
-              >
-                {estado.fase === "actualizando" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />} Actualizar
-              </button>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button type="button" aria-label="Más opciones de Google Slides" className="grid h-8 w-8 place-items-center rounded-full border bg-card hover:bg-secondary">
-                    <MoreHorizontal className="h-3.5 w-3.5" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem
-                    disabled={estado.fase === "actualizando"}
-                    onSelect={async () => {
-                      const ok = await confirm({
-                        title: "¿Rehacer todos los slides de las piezas?",
-                        description: "Se borran los slides de las piezas y se arman de nuevo desde los modelos (sirve si cambiaron los modelos). Lo que se haya retocado a mano en esos slides se pierde.",
-                        confirmLabel: "Rehacer",
-                      });
-                      if (ok) actualizar(true);
-                    }}
-                  >
-                    Rehacer todos los slides
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => setPlantillaAbierta(true)}>Plantilla de {tipo.nombre}</DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={desvincular} className="text-destructive">
-                    Desvincular
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <Etiqueta tono="listo">Al día</Etiqueta> · {hace(plani.slides_actualizada)}
             </>
           ) : (
-            <button
-              type="button"
-              onClick={() => (plantilla ? setCrearAbierto(true) : setPlantillaAbierta(true))}
-              className="inline-flex h-8 items-center rounded-full bg-foreground px-3 text-xs font-semibold text-background hover:opacity-90"
-            >
-              {plantilla ? "Crear en Slides" : "Elegir plantilla"}
-            </button>
-          )}
-        </div>
-        {problemas.length > 0 && estado.fase !== "actualizando" && (
-          <details className="mt-2 rounded-xl bg-[#8A6A3B]/[0.07] px-3 py-2 text-xs">
-            <summary className="flex cursor-pointer items-center gap-1.5 font-medium text-[#8A6A3B] dark:text-[#D4B27E]">
-              <TriangleAlert className="h-3.5 w-3.5" /> {problemas.length === 1 ? "Un detalle" : `${problemas.length} detalles`} de la última actualización
-            </summary>
-            <ul className="mt-1.5 list-disc space-y-1 pl-5 text-muted-foreground">
-              {problemas.map((p, i) => (
-                <li key={i}>{p}</li>
-              ))}
-            </ul>
-          </details>
+            "Todavía sin armar"
+          )
+        }
+      >
+        {slidesId ? (
+          <>
+            {problemas.length > 0 && !armando && (
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={`${problemas.length === 1 ? "Un detalle" : `${problemas.length} detalles`} de la última actualización`}
+                    title="Detalles de la última actualización"
+                    className="inline-flex h-8 items-center gap-1 rounded-full px-2 text-xs font-semibold tabular-nums text-[#8A6A3B] hover:bg-[#8A6A3B]/10 dark:text-[#D4B27E]"
+                  >
+                    <TriangleAlert className="h-3.5 w-3.5" /> {problemas.length}
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-80">
+                  <p className="mb-2 text-sm font-semibold">De la última actualización</p>
+                  <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
+                    {problemas.map((p, i) => (
+                      <li key={i}>{p}</li>
+                    ))}
+                  </ul>
+                </PopoverContent>
+              </Popover>
+            )}
+            <BotonIcono label="Actualizar ahora" onClick={() => actualizar()} disabled={armando}>
+              <RefreshCw className="h-4 w-4" />
+            </BotonIcono>
+          </>
+        ) : (
+          <button type="button" onClick={() => (plantilla ? setCrearAbierto(true) : setPlantillaAbierta(true))} className={CLASE_FALTA}>
+            {plantilla ? "Crear" : "Elegir"}
+          </button>
         )}
-      </div>
+        <MenuConexion label="Más opciones de Google Slides">
+          {traer}
+          <DropdownMenuItem onSelect={() => setPlantillaAbierta(true)}>
+            <LayoutTemplate /> Plantilla de {tipo.nombre}
+          </DropdownMenuItem>
+          {slidesId && (
+            <>
+              <DropdownMenuItem
+                disabled={armando}
+                onSelect={async () => {
+                  const ok = await confirm({
+                    title: "¿Rehacer todos los slides de las piezas?",
+                    description: "Se borran los slides de las piezas y se arman de nuevo desde los modelos (sirve si cambiaron los modelos). Lo que se haya retocado a mano en esos slides se pierde.",
+                    confirmLabel: "Rehacer",
+                  });
+                  if (ok) actualizar(true);
+                }}
+              >
+                <RotateCcw /> Rehacer todos los slides
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={desvincular} className="text-destructive">
+                <Unlink /> Desvincular
+              </DropdownMenuItem>
+            </>
+          )}
+        </MenuConexion>
+      </Conexion>
 
       <CrearSlides
         open={crearAbierto}

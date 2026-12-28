@@ -7,12 +7,9 @@ import {
   ArrowLeft,
   ArrowUp,
   CalendarPlus,
-  Check,
   Copy,
   Download,
   FileDown,
-  FileInput,
-  FolderOpen,
   Link2,
   Loader2,
   MessageSquare,
@@ -61,7 +58,6 @@ import type { Formato, Medio, Pieza, PiezaPatch, PlaniEstado, Rol } from "@/lib/
 import { hasSupabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { BasecampMark, BasecampTarea, TareaPicker } from "../BasecampTarea";
-import { BotonMagnific } from "../BotonMagnific";
 import { FormatDot, medioUrl } from "../bits";
 import { HerramientasProvider } from "../herramientas";
 import { TipoChip } from "../TipoChip";
@@ -73,9 +69,11 @@ import { PlaniEmojiProvider } from "../emojis";
 import { Lightbox } from "../Lightbox";
 import { Calendario, FeedGrid } from "../Overview";
 import { RevealTitle } from "../Reveal";
-import { EstadoStepper, NuevaPiezaMenu } from "./bits";
+import { NuevaPiezaMenu } from "./bits";
+import { Etapas } from "./Etapas";
 import { ExportarMagnific } from "./ExportarMagnific";
 import { ImportarSlides } from "./ImportarSlides";
+import { MagnificSpace } from "./MagnificSpace";
 import { PiezaCard } from "./PiezaCard";
 
 /** Lleva hasta un día o una pieza y la marca un momento. */
@@ -163,9 +161,7 @@ function Editor({ id }: { id: string }) {
   const store = usePlani(id);
   const { plani, piezas, dias, loading, error, guardado } = store;
   const { clients, loading: clientsLoading } = useClients();
-  const { hayBasecamp, magnificOk, data: integraciones } = useIntegraciones();
-  const faltaMagnific = Boolean(integraciones) && !magnificOk;
-  const textoMagnific = faltaMagnific ? "Conectar a Magnific" : "Pasar a Magnific";
+  const { hayBasecamp, data: integraciones } = useIntegraciones();
   // La vista: la que eligió cada uno o, si nunca eligió, la de su sector (un redactor arranca en
   // Redacción, un diseñador en Diseño) o la que corresponde a la etapa en la que está.
   const [rolElegido, setRol] = useStoredState<Rol | "">("presentacion:rol", "");
@@ -413,16 +409,13 @@ function Editor({ id }: { id: string }) {
 
   // Una pieza nueva queda al final de la presentación (el día hábil que sigue al último), sin saltar arriba.
   const sugerida = plani ? fechaAlFinal(plani.anio, plani.mes, piezas.map((p) => p.fecha)) : hoyISO();
-  const conMaterial = piezas.filter((p) => p.medios.some((m) => m.rol === "final")).length;
-  const programadas = piezas.filter((p) => p.programada).length;
-  const aprobadas = piezas.filter((p) => p.estado_cliente === "aprobada").length;
 
   const bar = (
     <ContextBar>
       <BarMigas
         migas={[{ href: "/presentaciones", titulo: "Presentaciones" }]}
         titulo={plani && brand ? `${brand.name} · ${MESES[plani.mes - 1]}` : undefined}
-        desde="2xl"
+        desde="xl"
       >
         {plani && brand ? (
           <span className="flex max-w-[12rem] items-center gap-2 px-1.5">
@@ -438,7 +431,7 @@ function Editor({ id }: { id: string }) {
       {plani && brand && (
         <>
           <BarDivider />
-          <BarSegmented<Rol> label="Ver como" value={rol} onChange={(v) => setRol(v)} options={ROLES.map((r) => ({ value: r.value, label: r.label }))} />
+          <BarSegmented<Rol> compacto label="Ver como" value={rol} onChange={(v) => setRol(v)} options={ROLES.map((r) => ({ value: r.value, label: r.label }))} />
           <BarDivider />
           <BarButton label="Presentación" icon={Presentation} onClick={() => router.push(`/presentaciones/${plani.id}/presentar`)} />
           {rol === "diseno" ? (
@@ -552,19 +545,6 @@ function Editor({ id }: { id: string }) {
               )}
             </div>
             <div className="space-y-1">
-              <button type="button" onClick={() => setImportando(true)} className="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-sm hover:bg-secondary">
-                <FileInput className="h-4 w-4" /> Traer piezas de Google Slides
-              </button>
-              {plani.drive_carpeta_id && (
-                <a
-                  href={`https://drive.google.com/drive/folders/${plani.drive_carpeta_id}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex h-9 items-center gap-2 rounded-lg px-2 text-sm hover:bg-secondary"
-                >
-                  <FolderOpen className="h-4 w-4" /> Abrir la carpeta en Drive
-                </a>
-              )}
               {hayBasecamp && (
                 <button type="button" onClick={() => setPickTarea(true)} className="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-sm hover:bg-secondary">
                   <Link2 className="h-4 w-4" /> {plani.bc_tarea_id ? "Cambiar la tarea de Basecamp" : "Vincular tarea de Basecamp"}
@@ -575,17 +555,6 @@ function Editor({ id }: { id: string }) {
               </button>
             </div>
           </BarPopover>
-          {/* En las tres vistas. En notebooks se acorta para que la barra entre entera. */}
-          <Hint label={textoMagnific}>
-            <BotonMagnific
-              label={textoMagnific}
-              className="w-9 justify-center gap-0 px-0 min-[1152px]:mx-1 xl:w-max xl:gap-2 xl:px-4"
-              onClick={() => (piezas.length || faltaMagnific ? setMagnificAbierto(true) : toast("La presentación todavía no tiene piezas", "error"))}
-            >
-              <span className="hidden min-[1360px]:inline">{faltaMagnific ? "Conectar a " : "Pasar a "}</span>
-              <span className="hidden xl:inline">Magnific</span>
-            </BotonMagnific>
-          </Hint>
           <EstadoGuardado estado={guardado} />
         </>
       )}
@@ -641,12 +610,12 @@ function Editor({ id }: { id: string }) {
               {MESES[plani.mes - 1]} <em className="text-foreground/25">{plani.anio}</em>
             </RevealTitle>
           </div>
-          <dl className="grid grid-cols-4 gap-x-5 gap-y-1 md:text-right">
+          <dl className="grid grid-cols-[repeat(4,auto)] justify-between gap-x-3 gap-y-1 md:gap-x-7 md:text-right">
             {FORMATO_ORDEN.map((f) => {
               const n = piezas.filter((p) => p.formato === f).length;
               return (
                 <div key={f} className={cn(!n && "opacity-35")}>
-                  <dt className="flex items-center gap-1.5 text-[10.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground md:justify-end">
+                  <dt className="flex items-center gap-1.5 text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted-foreground sm:tracking-[0.14em] md:justify-end">
                     <FormatDot formato={f} className="h-2 w-2" /> {FORMATOS[f].plural}
                   </dt>
                   <dd className="font-display text-4xl leading-tight tabular-nums">{n}</dd>
@@ -656,41 +625,10 @@ function Editor({ id }: { id: string }) {
           </dl>
         </header>
 
-        <div className="mt-8 rounded-[1.75rem] border border-foreground/[0.06] bg-card/80 p-4 sm:p-5">
-          <EstadoStepper value={plani.estado} onChange={pasarA} />
-          {CIERRE[plani.estado] && (
-            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-secondary/60 px-3.5 py-3">
-              <p className="min-w-0 flex-1 text-sm">
-                <b className="font-semibold">{estadoInfo(plani.estado).label}:</b>{" "}
-                <span className="text-muted-foreground">
-                  {estadoInfo(plani.estado).hint}. Cuando esté, pasala a {estadoInfo(CIERRE[plani.estado]!.siguiente).label}
-                  {plani.bc_tarea_id ? " (la tarea también pasa en Status)" : ""}. Si después hay ajustes, se puede volver.
-                </span>
-              </p>
-              <button
-                type="button"
-                onClick={() => pasarA(CIERRE[plani.estado]!.siguiente)}
-                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-foreground px-4 text-sm font-semibold text-background transition-opacity hover:opacity-90"
-              >
-                <Check className="h-4 w-4" /> {CIERRE[plani.estado]!.label} → {estadoInfo(CIERRE[plani.estado]!.siguiente).label}
-              </button>
-            </div>
-          )}
-          <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1 border-t border-foreground/[0.06] pt-3 text-xs text-muted-foreground">
-            <span>
-              <b className="font-semibold text-foreground tabular-nums">{conMaterial}</b> de {piezas.length} con material final
-            </span>
-            <span>
-              <b className="font-semibold text-foreground tabular-nums">{aprobadas}</b> aprobadas por el cliente
-            </span>
-            <span>
-              <b className="font-semibold text-foreground tabular-nums">{programadas}</b> programadas
-            </span>
-            <span className="ml-auto">{ESTADOS.find((e) => e.value === plani.estado)?.hint}</span>
-          </div>
-        </div>
+        <Etapas estado={plani.estado} piezas={piezas} conTarea={!!plani.bc_tarea_id} onPasar={pasarA} />
 
-        <div className="mt-4">
+        {/* ───── Las apps: el Drive, Google Slides y Magnific ───── */}
+        <div className="mt-3 grid divide-y divide-foreground/[0.06] overflow-hidden rounded-3xl border border-foreground/[0.06] bg-card/80 lg:grid-cols-3 lg:divide-x lg:divide-y-0">
           <CarpetaDrive
             presentacionId={plani.id}
             carpetaId={plani.drive_carpeta_id}
@@ -698,13 +636,11 @@ function Editor({ id }: { id: string }) {
             abrir={carpetaAbierta}
             onAbrir={setCarpetaAbierta}
           />
+          <GoogleSlides plani={plani} tipo={tipo} marca={cliente.name} piezas={piezas} onCambio={store.recargar} onTraer={() => setImportando(true)} />
+          <MagnificSpace planiId={plani.id} piezas={piezas} abierto={magnificAbierto} onAbrir={() => setMagnificAbierto(true)} />
         </div>
 
-        <div className="mt-4">
-          <GoogleSlides plani={plani} tipo={tipo} marca={cliente.name} piezas={piezas} onCambio={store.recargar} />
-        </div>
-
-        <div className="mt-4">
+        <div className="mt-3">
           {plani.bc_tarea_id ? (
             <BasecampTarea tareaId={plani.bc_tarea_id} onDesvincular={() => store.updatePlani({ bc_tarea_id: null })} />
           ) : hayBasecamp ? (
@@ -803,6 +739,7 @@ function Editor({ id }: { id: string }) {
                       comentarios={comentarios}
                       otrosCopys={otrosCopys}
                       abrirComentarios={conComentarios}
+                      conCarpeta={!!plani.drive_carpeta_id}
                     />
                   ))}
                 </div>
