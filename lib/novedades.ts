@@ -37,6 +37,20 @@ export const TIPO_NOVEDAD: Record<TipoNovedad, { label: string; plural: string }
 
 export const NOVEDADES: Novedad[] = [
   {
+    id: "2026-12-stickers-de-historia",
+    fecha: "2026-12-28",
+    tipo: "mejora",
+    herramienta: "presentaciones",
+    titulo: "Los stickers de historia, como en Instagram",
+    bajada: "Link, encuesta, pregunta, cuenta regresiva y los demás, con la letra, los colores y el tamaño de los originales.",
+    puntos: [
+      "La pregunta lleva el logo de la marca arriba, como la foto de la cuenta.",
+      "La cuenta regresiva puede ir en degradé, blanco o negro; el link, la mención, la ubicación y el hashtag, en blanco o transparentes.",
+      "Los que ya estaban puestos quedan en su lugar, con el dibujo nuevo.",
+    ],
+    href: "/presentaciones",
+  },
+  {
     id: "2026-12-presentacion-a-google-slides",
     fecha: "2026-12-23",
     tipo: "nuevo",

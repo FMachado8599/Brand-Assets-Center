@@ -50,6 +50,9 @@ export type Medio = {
 
 export type StickerTipo = "link" | "encuesta" | "pregunta" | "cuenta" | "mencion" | "ubicacion" | "hashtag" | "slider" | "reaccion";
 
+/** El color del sticker, como los que cambia Instagram al tocarlo (cuáles ofrece cada tipo: STICKER_ESTILOS). */
+export type StickerEstilo = "transparente" | "degrade" | "blanco" | "negro";
+
 /**
  * Un sticker de historia. x e y son el centro, en % del ancho y el alto de la pieza; escala 1 es
  * el tamaño normal. texto/opciones según el tipo (la pregunta, las opciones de una encuesta…).
@@ -68,6 +71,8 @@ export type Sticker = {
   /** El emoji (carácter) y su id en el catálogo de Emojis, para dibujarlo con la imagen de Apple. */
   emoji?: string;
   emojiId?: string;
+  /** Sin esto, blanco. */
+  estilo?: StickerEstilo;
 };
 
 export type Slide = { instruccion: string };

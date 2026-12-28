@@ -582,6 +582,7 @@ function StoryMockup({ pieza, brand, className, fuente, onStickers, stickerSel, 
         stickers={pieza.stickers}
         fechaPieza={pieza.fecha}
         usuario={usuario}
+        brand={brand}
         onChange={onStickers}
         selected={stickerSel}
         onSelect={onStickerSel}

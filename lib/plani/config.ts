@@ -1,4 +1,4 @@
-import type { Aprobacion, Formato, Pieza, PlaniEstado, Plataforma, Proporcion, Rol, StickerTipo } from "./types";
+import type { Aprobacion, Formato, Pieza, PlaniEstado, Plataforma, Proporcion, Rol, StickerEstilo, StickerTipo } from "./types";
 
 export const MESES = [
   "Enero",
@@ -144,3 +144,21 @@ export const STICKERS: { value: StickerTipo; label: string }[] = [
   { value: "slider", label: "Slider de emoji" },
   { value: "reaccion", label: "Reacción" },
 ];
+
+const PASTILLA: { value: StickerEstilo; label: string }[] = [
+  { value: "blanco", label: "Blanco" },
+  { value: "transparente", label: "Transparente" },
+];
+
+/** Los colores que se pueden elegir en cada sticker. Los demás tipos tienen uno solo. */
+export const STICKER_ESTILOS: Partial<Record<StickerTipo, { value: StickerEstilo; label: string }[]>> = {
+  link: PASTILLA,
+  mencion: PASTILLA,
+  ubicacion: PASTILLA,
+  hashtag: PASTILLA,
+  cuenta: [
+    { value: "degrade", label: "Degradé" },
+    { value: "blanco", label: "Blanco" },
+    { value: "negro", label: "Negro" },
+  ],
+};
