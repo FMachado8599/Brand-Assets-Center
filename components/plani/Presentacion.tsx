@@ -93,7 +93,8 @@ function Vista({ plani, tipoNombre, piezas, brand, modo, comentarios, onComentar
       (entries) => {
         for (const e of entries) if (e.isIntersecting) setActual(Number((e.target as HTMLElement).dataset.slide));
       },
-      { root, threshold: 0.55 }
+      // La que cruza el medio de la pantalla: en el celular una pieza puede ser más alta que la pantalla.
+      { root, rootMargin: "-50% 0px -50% 0px" }
     );
     root.querySelectorAll("[data-slide]").forEach((s) => obs.observe(s));
     return () => obs.disconnect();
@@ -183,11 +184,11 @@ function Vista({ plani, tipoNombre, piezas, brand, modo, comentarios, onComentar
         <div className="floating-ink fixed bottom-4 left-1/2 z-40 flex h-[50px] -translate-x-1/2 items-center gap-1 rounded-full p-1.5">{controles}</div>
       )}
 
-      <div ref={deck} className="no-scrollbar h-[100svh] snap-y snap-mandatory overflow-y-auto overscroll-contain">
+      <div ref={deck} className="no-scrollbar h-[100svh] snap-y snap-proximity overflow-y-auto md:snap-mandatory overscroll-contain">
         <Portada n={0} cliente={brand} titulo={tipoNombre} mes={MESES[plani.mes - 1]} anio={plani.anio} />
 
         <Slide n={1} pie={pie}>
-          <div className="mx-auto flex h-full w-full max-w-6xl flex-col justify-center gap-6 px-5 pb-16 pt-24 sm:px-10">
+          <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center gap-6 px-5 pb-20 pt-24 sm:px-10 md:h-full md:flex-none md:pb-16">
             <div className="flex items-end justify-between gap-4">
               <h2 className="font-display text-[clamp(3rem,7vw,5.5rem)] leading-none">Calendario</h2>
               <span className="rounded-[50%] border border-ink px-6 py-2 font-display text-3xl uppercase leading-none">{MESES[plani.mes - 1].slice(0, 3)}</span>
@@ -197,7 +198,7 @@ function Vista({ plani, tipoNombre, piezas, brand, modo, comentarios, onComentar
         </Slide>
 
         <Slide n={2} pie={pie}>
-          <div className="mx-auto grid h-full w-full max-w-6xl items-center gap-10 px-5 pb-16 pt-24 sm:px-10 md:grid-cols-[1fr_auto]">
+          <div className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-10 px-5 pb-20 pt-24 sm:px-10 md:h-full md:flex-none md:grid-cols-[1fr_auto] md:pb-16">
             <div>
               <h2 className="font-display text-[clamp(3rem,7vw,5.5rem)] leading-none">Feed</h2>
               <p className="mt-4 max-w-sm text-sm text-muted-foreground">Así queda el perfil con las publicaciones del mes, lo más nuevo arriba.</p>
@@ -328,9 +329,10 @@ export function Presentacion({ id }: { id: string }) {
   );
 }
 
+/** En la compu ocupa justo la pantalla. En el celular crece con lo que tenga: lo de abajo (aprobar, pedir cambios) no se corta. */
 function Slide({ n, pie, children }: { n: number; pie: string; children: React.ReactNode }) {
   return (
-    <section data-slide={n} className="relative flex h-[100svh] snap-start flex-col overflow-hidden">
+    <section data-slide={n} className="relative flex min-h-[100svh] snap-start flex-col overflow-hidden md:h-[100svh]">
       {children}
       <footer className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between gap-4 px-5 pb-4 text-[10px] font-medium uppercase tracking-[0.16em] text-ink/45 sm:px-10">
         <span>
@@ -372,7 +374,7 @@ function Portada({ n, cliente, titulo, mes, anio }: { n: number; cliente: Mockup
   );
 
   return (
-    <section ref={root} data-slide={n} className="grain relative flex h-[100svh] snap-start flex-col justify-end overflow-hidden bg-ink px-5 pb-10 pt-28 text-cream sm:px-10 sm:pb-14">
+    <section ref={root} data-slide={n} className="grain relative flex h-[100svh] snap-start flex-col justify-end overflow-hidden bg-ink px-5 pb-24 pt-28 text-cream sm:px-10 md:pb-14">
       <span aria-hidden className="site-light pointer-events-none absolute -right-[20%] -top-[30%] h-[90vh] w-[90vh] rounded-full" />
       <div className="relative z-[2] mx-auto w-full max-w-6xl">
         <div data-p="fade" className="mb-8 flex items-center gap-4">
@@ -422,14 +424,20 @@ function PiezaSlide({
   const conPortada = pieza.formato === "reel" && !!portadaDe(pieza);
 
   return (
-    <div className="mx-auto grid h-full w-full max-w-7xl grid-rows-[auto_1fr] gap-6 px-5 pb-14 pt-24 sm:px-10 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,16rem)] md:grid-rows-1 md:items-center md:gap-10">
-      <div className="flex min-h-0 flex-col gap-5 md:h-full md:justify-between md:py-6">
+    <div
+      className={cn(
+        "mx-auto grid w-full max-w-7xl flex-1 content-start gap-6 px-5 pb-24 sm:px-10 md:h-full md:flex-none md:grid-cols-[minmax(0,1fr)_auto_minmax(0,16rem)] md:grid-rows-1 md:content-normal md:items-center md:gap-10 md:pb-14 md:pt-24",
+        // En el link del cliente no hay una barra arriba.
+        modo === "cliente" ? "pt-12" : "pt-24"
+      )}
+    >
+      <div className="flex flex-col gap-5 md:h-full md:min-h-0 md:justify-between md:py-6">
         <div>
           <h2 className="font-display text-[clamp(2.4rem,5vw,4rem)] leading-none">{etiquetaDia(pieza.fecha)}</h2>
           {titulo && <p className="mt-3 text-sm text-muted-foreground">{titulo}</p>}
         </div>
         {copy && pieza.formato !== "historia" && (
-          <div className="min-h-0 overflow-y-auto">
+          <div className="md:min-h-0 md:overflow-y-auto">
             <p className="eyebrow mb-2">Copy</p>
             <p className="whitespace-pre-line text-[15px] leading-relaxed">{copy}</p>
           </div>
@@ -489,7 +497,8 @@ function PiezaSlide({
         </dl>
 
         {modo === "cliente" && onAprobar && (
-          <div className="grid grid-cols-2 gap-2">
+          // En el celular va pegado a la pieza, antes que los datos.
+          <div className="order-first grid grid-cols-2 gap-2 md:order-none">
             <button
               type="button"
               onClick={() => onAprobar(pieza.id, pieza.estado_cliente === "aprobada" ? "pendiente" : "aprobada")}

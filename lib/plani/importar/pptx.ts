@@ -75,7 +75,7 @@ function conLinks(el: Element, rels: Map<string, Rel>): Texto {
 /** La imagen con los íconos de las redes de la plantilla: seis en fila, y cada slide la recorta para mostrar uno. */
 const ICONOS: Plataforma[] = ["facebook", "instagram", "x", "linkedin", "youtube", "tiktok"];
 
-type Imagen = { destino: string; nombre: string; izquierda: number; derecha: number };
+type Imagen = { destino: string; nombre: string; izquierda: number; derecha: number; arriba: number; abajo: number };
 
 function imagenesDe(slide: Document, rels: Map<string, Rel>): Imagen[] {
   return Array.from(slide.getElementsByTagName("*"))
@@ -90,6 +90,8 @@ function imagenesDe(slide: Document, rels: Map<string, Rel>): Imagen[] {
         nombre: `${datos?.getAttribute("title") ?? ""} ${datos?.getAttribute("descr") ?? ""}`,
         izquierda: lado("l"),
         derecha: 1 - lado("r"),
+        arriba: lado("t"),
+        abajo: 1 - lado("b"),
       };
     });
 }
@@ -98,8 +100,9 @@ function redesDe(imagenes: Imagen[], iconos: Set<string>) {
   const redes = imagenes.flatMap((i) => {
     const ancho = i.derecha - i.izquierda;
     const centro = (i.derecha + i.izquierda) / 2;
-    // Un recorte afuera de la imagen es un ícono que escondieron: no se ve.
-    if (!iconos.has(i.destino) || ancho < 0.05 || ancho > 0.25 || centro <= 0 || centro >= 1) return [];
+    const medio = (i.abajo + i.arriba) / 2;
+    // Un recorte afuera de la imagen (a los costados, arriba o abajo) es un ícono que escondieron: no se ve.
+    if (!iconos.has(i.destino) || ancho < 0.05 || ancho > 0.25 || centro <= 0 || centro >= 1 || medio <= 0 || medio >= 1) return [];
     return ICONOS[Math.floor(centro * ICONOS.length)];
   });
   return [...new Set(redes)];

@@ -13,9 +13,10 @@ import type { SlideLeida, Texto } from "./pptx";
  *  - El día está escrito en el slide ("Jueves 8"); el mes, en la portada.
  *  - El formato también ("Feed 4:5", "Carrusel", "Feed reel + portada", "Historia"…).
  *  - El copy es el texto que empieza con "Copy:" o, si ninguno, el más largo.
- *  - La hora y el enlace, en la tabla.
+ *  - La hora y el enlace, en la tabla. En los estados se anota lo que ya está cargado en la red ("programado 23:59").
  *  - Los comentarios: los links van a referencias (o a assets, si son de Drive y parecidos) y el resto a indicaciones.
  *    "Adaptar a historia" une la historia con la pieza de ese día.
+ *  - Una historia sin tabla usa la de la pieza de ese día: también es su adaptación.
  *
  * Lo que no se entiende no se inventa: queda en los avisos, para que lo vea quien importa.
  */
@@ -37,6 +38,8 @@ export type PiezaLeida = {
   hora: string | null;
   /** Lo que dice de la hora, si no es solo la hora ("Subir después de las 18"). */
   notaHora: string;
+  /** Ya está cargada en la red. */
+  programada: boolean;
   indicaciones: string;
   /** Las indicaciones de cada slide de un carrusel, si los comentarios las numeran. */
   porSlide: string[];
@@ -119,6 +122,19 @@ function leerHora(texto: string): string | null {
   if (!m) return null;
   const h = (Number(m[1]) % (m[3] === "am" || m[3] === "pm" ? 12 : 24)) + (m[3] === "pm" ? 12 : 0);
   return `${String(h).padStart(2, "0")}:${m[2] || "00"}`;
+}
+
+/* ───────── Los estados ───────── */
+
+const PROGRAMADA = /^(?:ya )?(?:esta )?(?:programad|publicad)[oa]s?\b/;
+
+/** "Programado", "PROGRAMADO 18/12", "programado 23:59"… Si nombra otro día que el del slide, se avisa. */
+function leerEstado(texto: string, fecha: string | null) {
+  const t = plano(texto);
+  if (!PROGRAMADA.test(t)) return null;
+  const dia = t.match(/\b(\d{1,2})\/(\d{1,2})\b/);
+  const otroDia = !!dia && !!fecha && (Number(dia[1]) !== Number(fecha.slice(8)) || Number(dia[2]) !== Number(fecha.slice(5, 7)));
+  return { hora: leerHora(t), otroDia };
 }
 
 /* ───────── Los comentarios ───────── */
@@ -218,6 +234,8 @@ export function leerPlani(slides: SlideLeida[], pedido?: Periodo): Lectura {
   const mes = pedido ?? periodo ?? { anio: new Date().getFullYear(), mes: new Date().getMonth() + 1 };
   const piezas: PiezaLeida[] = [];
   const otros: Lectura["otros"] = [];
+  /** Las piezas con su tabla de enlace, hora y estados. */
+  const conTabla = new Set<PiezaLeida>();
 
   for (const s of slides) {
     const dias = s.textos.map((t) => ({ t, dia: leerDia(t.texto) })).filter((x): x is { t: Texto; dia: Dia } => !!x.dia);
@@ -279,6 +297,16 @@ export function leerPlani(slides: SlideLeida[], pedido?: Periodo): Lectura {
       avisos.push(fecha ? `El slide no dice el día: lo puse el ${etiquetaDia(fecha).toLowerCase()}, como el anterior.` : "El slide no dice el día: elegí la fecha.");
     }
 
+    const estados = celdas.filter((x) => x.que?.startsWith("estado") && x.valor && !MARCA.test(x.valor));
+    const programado = estados.map((x) => leerEstado(x.valor, fecha)).find((x) => !!x) ?? null;
+    for (const x of estados) {
+      const e = leerEstado(x.valor, fecha);
+      const dice = `“${x.valor.replace(/\s+/g, " ")}”`;
+      if (e?.otroDia) avisos.push(`Dice ${dice}, pero el slide es del ${etiquetaDia(fecha!).toLowerCase()}.`);
+      // En los que armó la app, el estado salió de la pieza.
+      else if (!e && !s.pieza && plano(x.valor) !== "pendiente") avisos.push(`En ${x.que} dice ${dice}: marcalo en la pieza.`);
+    }
+
     let final = formato ?? { formato: "post" as Formato, proporcion: FORMATOS.post.proporciones[0] };
     if (!formato) avisos.push("El slide no dice el formato: lo puse como post.");
     else if (formato.formato === "post" && /^reel\b/.test(plano(c.indicaciones))) {
@@ -287,12 +315,14 @@ export function leerPlani(slides: SlideLeida[], pedido?: Periodo): Lectura {
     }
 
     // Una historia que adapta: la última pieza de ese día que no sea historia.
-    const base = final.formato === "historia" && c.adapta ? [...piezas].reverse().find((p) => p.fecha === fecha && p.formato !== "historia") : undefined;
+    const tieneTabla = celdas.some((x) => x.que);
+    const delDia = final.formato === "historia" ? [...piezas].reverse().find((p) => p.fecha === fecha && p.formato !== "historia") : undefined;
+    const base = delDia && (c.adapta || (!tieneTabla && !copy && !s.pieza && conTabla.has(delDia))) ? delDia : undefined;
     if (c.adapta && !base) {
       avisos.push(final.formato === "historia" ? "Dice que adapta otra pieza, pero ese día no hay ninguna: quedó como historia aparte." : "Pide adaptarla a historia: se hace con “Adaptar a historia”, en la pieza.");
     }
 
-    piezas.push({
+    const pieza: PiezaLeida = {
       clave: `slide-${s.n}`,
       slides: [s.n],
       origen: s.pieza,
@@ -300,15 +330,18 @@ export function leerPlani(slides: SlideLeida[], pedido?: Periodo): Lectura {
       ...final,
       plataformas: final.formato === "banner" ? [] : s.redes.length ? s.redes : ["instagram"],
       copy,
-      hora,
+      hora: hora ?? programado?.hora ?? null,
       notaHora,
+      programada: !!programado,
       indicaciones,
       porSlide: partido.slides,
       referencias: c.referencias,
       assets: unicos([...enlaces, ...c.assets]),
       adaptaDe: base?.clave ?? null,
       avisos,
-    });
+    };
+    piezas.push(pieza);
+    if (tieneTabla) conTabla.add(pieza);
   }
   return { periodo, piezas, otros };
 }
@@ -350,8 +383,8 @@ export const textoDe = (l: PiezaLeida) =>
   [l.indicaciones, ...l.porSlide.map((t, i) => `Slide ${i + 1}: ${t}`), l.notaHora && `Hora: ${l.notaHora}`].filter(Boolean).join("\n");
 
 /**
- * Lo que un slide le suma a una pieza que ya está: links e indicaciones que no tenía, y el copy y la hora si estaban
- * vacíos. Nunca pisa lo que hay en la app.
+ * Lo que un slide le suma a una pieza que ya está: links e indicaciones que no tenía, si ya está programada, y el copy
+ * y la hora si estaban vacíos. Nunca pisa lo que hay en la app.
  */
 export function loQueSuma(l: PiezaLeida, p: Pieza): { patch: PiezaPatch; que: string[]; copyDistinto: boolean } {
   const patch: PiezaPatch = {};
@@ -369,6 +402,10 @@ export function loQueSuma(l: PiezaLeida, p: Pieza): { patch: PiezaPatch; que: st
   if (l.hora && !p.hora) {
     patch.hora = l.hora;
     que.push("la hora");
+  }
+  if (l.programada && !p.programada) {
+    patch.programada = true;
+    que.push("que ya está programada");
   }
   if (referencias.length) {
     patch.referencias = [...p.referencias, ...aLinks(referencias)];
@@ -429,6 +466,7 @@ export function armarImportacion({
         plataformas: l.plataformas,
         copys: l.copy ? { todas: l.copy } : {},
         hora: l.hora,
+        programada: l.programada,
         instrucciones: [deBase, l.indicaciones, l.notaHora && `Hora: ${l.notaHora}`].filter(Boolean).join("\n\n"),
         referencias: aLinks(unicos([...(deBase ? base!.referencias : []), ...l.referencias])),
         assets: aLinks(unicos([...(deBase ? base!.assets : []), ...l.assets])),
