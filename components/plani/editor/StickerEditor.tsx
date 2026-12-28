@@ -2,7 +2,7 @@
 
 import { Minus, Plus, Trash2 } from "lucide-react";
 import { imageUrl } from "@/lib/emojis/types";
-import { STICKERS } from "@/lib/plani/config";
+import { STICKER_ESTILOS, STICKERS } from "@/lib/plani/config";
 import type { Sticker } from "@/lib/plani/types";
 import type { Brand } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -138,6 +138,26 @@ export function StickerEditor({
                   Cambiar emoji
                 </button>
               </EmojiPopover>
+            </Field>
+          )}
+          {STICKER_ESTILOS[s.tipo] && (
+            <Field label="Color">
+              <div className="flex flex-wrap gap-1.5">
+                {STICKER_ESTILOS[s.tipo]!.map((c) => {
+                  const elegido = (s.estilo ?? "blanco") === c.value;
+                  return (
+                    <button
+                      key={c.value}
+                      type="button"
+                      aria-pressed={elegido}
+                      onClick={() => patch({ estilo: c.value })}
+                      className={cn("h-7 rounded-full px-2.5 text-xs font-medium transition-colors", elegido ? "bg-foreground text-background" : "bg-card shadow-sm hover:bg-secondary")}
+                    >
+                      {c.label}
+                    </button>
+                  );
+                })}
+              </div>
             </Field>
           )}
           <Field label="Tamaño">
