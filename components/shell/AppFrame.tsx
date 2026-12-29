@@ -76,7 +76,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
           <BarTargetProvider value={target}>
             {/* right-scroll-bar-position: al abrir la sidebar se bloquea el scroll y desaparece la barra de
                 desplazamiento; con esta clase (de react-remove-scroll) la barra superior no salta de costado. */}
-            <div className="right-scroll-bar-position pointer-events-none fixed inset-x-0 top-0 z-40 flex items-start gap-1.5 p-2 sm:gap-2 sm:p-3">
+            <div className="barra-app right-scroll-bar-position pointer-events-none fixed inset-x-0 top-0 z-40 flex items-start gap-1.5 p-2 sm:gap-2 sm:p-3">
               {/* Columnas laterales del mismo ancho en pantallas anchas: la barra queda centrada de verdad. */}
               <div className="flex shrink-0 lg:w-48">
                 {!celu && <NavPill module={current} onClick={() => setNavOpen(true)} />}

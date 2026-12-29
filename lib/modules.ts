@@ -74,7 +74,7 @@ export const MODULES: AppModule[] = [
   { id: "redaccion", href: "/redaccion", label: "Redacción", description: "Textos con formato, emojis y hashtags", icon: PenLine, seccion: "crear" },
   { id: "clientes", href: "/clientes", label: "Clientes", description: "Logo, colores, tipografías y todo lo de cada uno", icon: Briefcase, seccion: "trabajo" },
   { id: "influencers", href: "/influencers", label: "Influencers", description: "Quién trabajó con cada cliente y cómo rindió", icon: HeartHandshake, seccion: "trabajo", soloAdmins: true },
-  { id: "correo", href: "/correo", label: "Correo", description: "Tu casilla @camaratbwa.com: leé, respondé y mandá", icon: Mail, seccion: "trabajo" },
+  { id: "correo", href: "/correo", label: "Correo", description: "Tu casilla del trabajo: leé, respondé y mandá", icon: Mail, seccion: "trabajo" },
   { id: "status", href: "/board", label: "Status", description: "Qué está haciendo cada uno: tus tareas y las del equipo", icon: SquareKanban, seccion: "trabajo" },
   { id: "calendario", href: "/calendario", label: "Calendario", description: "Entregas, reuniones, cumpleaños y feriados del estudio", icon: CalendarDays, seccion: "trabajo" },
   { id: "presentaciones", href: "/presentaciones", label: "Presentaciones", description: "El material de cada tarea, listo para el cliente: planis, ads, programática…", icon: Presentation, seccion: "trabajo" },

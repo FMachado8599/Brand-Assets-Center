@@ -77,6 +77,48 @@
     --tono-gris: rgba(235, 231, 221, 0.08);
     --tono-gris-pausa: rgba(235, 231, 221, 0.1);
   }
+
+  /* tema-flip: la identidad nueva de FlipHub (verdes del logo, sin crema ni amarillo). Por ahora la usan la portada
+     y Entrar (components/portada, components/auth); cuando la app se pase entera, estos valores van a :root y .dark.
+     El body también la toma, así los avisos y la selección quedan con los mismos colores. */
+  .tema-flip,
+  body:has(.tema-flip) {
+    --background: 146 50% 97%; /* #f4fbf7 */
+    --foreground: 160 45% 9%;
+    --card: 150 60% 99%;
+    --card-foreground: 160 45% 9%;
+    --popover: 150 60% 99%;
+    --popover-foreground: 160 45% 9%;
+    --primary: 154 69% 55%; /* #3ddc97 */
+    --primary-foreground: 162 80% 8%;
+    --secondary: 150 38% 92%;
+    --secondary-foreground: 160 45% 9%;
+    --muted: 150 38% 92%;
+    --muted-foreground: 158 16% 32%;
+    --accent: 150 40% 91%;
+    --accent-foreground: 160 45% 9%;
+    --border: 152 26% 85%;
+    --input: 152 22% 78%;
+    --ring: 157 84% 31%;
+  }
+  .dark .tema-flip:not(.tema-dia),
+  .dark body:has(.tema-flip:not(.tema-dia)) {
+    --background: 162 40% 6%;
+    --foreground: 148 45% 94%;
+    --card: 160 28% 10%;
+    --card-foreground: 148 45% 94%;
+    --popover: 160 28% 11%;
+    --popover-foreground: 148 45% 94%;
+    --secondary: 160 22% 15%;
+    --secondary-foreground: 148 45% 94%;
+    --muted: 160 22% 15%;
+    --muted-foreground: 152 14% 66%;
+    --accent: 160 22% 17%;
+    --accent-foreground: 148 45% 94%;
+    --border: 160 20% 19%;
+    --input: 160 18% 26%;
+    --ring: 154 69% 55%;
+  }
 }
 
 @layer base {
@@ -118,6 +160,31 @@
       0 16px 36px -16px hsl(240 12% 5% / 0.6);
   }
 }
+
+/* Entrar y Crear contraseña (components/auth/Marco.tsx): el fondo del ícono y la placa de vidrio. */
+.fondo-flip {
+  background:
+    radial-gradient(60vmax 60vmax at 15% 10%, rgb(255 255 255 / 0.9), transparent 70%),
+    radial-gradient(70vmax 60vmax at 100% 100%, rgb(150 226 218 / 0.55), transparent 72%),
+    linear-gradient(140deg, #ecfbf2, #e0f7eb 50%, #cbeeea);
+}
+.placa-flip {
+  border-radius: 1.9rem;
+  background: hsl(var(--card) / 0.8);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: inset 0 1px 1px #fff, inset 0 0 0 1px rgb(255 255 255 / 0.6), 0 34px 60px -38px rgb(6 70 48 / 0.55);
+}
+.dark .fondo-flip {
+  background:
+    radial-gradient(70vmax 50vmax at 0% 0%, rgb(28 80 64 / 0.6), transparent 70%),
+    radial-gradient(60vmax 50vmax at 100% 100%, rgb(14 67 69 / 0.6), transparent 72%),
+    #071310;
+}
+.dark .placa-flip { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), inset 0 0 0 1px rgb(255 255 255 / 0.06), 0 34px 60px -38px #000; }
+
+/* En la portada y en Entrar no va la barra de la app: todavía no hay nada para navegar. */
+body:has([data-portada]) .barra-app { display: none; }
 
 @layer utilities {
   .no-scrollbar { scrollbar-width: none; }
@@ -260,11 +327,8 @@
   will-change: transform;
   animation: site-drift 26s ease-in-out infinite;
 }
-.site-glow {
-  background: radial-gradient(closest-side, hsl(50 100% 50% / 0.07), hsl(50 100% 50% / 0.025) 45%, transparent 75%);
-}
 
-/* El corte amarillo de la portada de Inicio (components/site/InicioMotion.tsx). Tapa la portada
+/* El corte amarillo del modo Presentar (components/plani/Presentacion.tsx). Tapa la portada
    desde el primer pintado y GSAP lo barre. Si el JS nunca llega, se va solo a los 4 s. */
 @keyframes site-cut-failsafe {
   to { opacity: 0; visibility: hidden; }

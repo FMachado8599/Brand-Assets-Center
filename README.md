@@ -21,7 +21,7 @@ Un solo lugar para las herramientas del día a día del estudio:
 | **Rest** | `/rest` | Un recreo: el dino, el buscaminas, la viborita, Fusión y Paleta, con ranking semanal del estudio |
 | **Spotify** | `/spotify` | El Jam del estudio: qué suena, la cola y sumar canciones, también desde la burbuja flotante en toda la app |
 
-La política de privacidad está en `/privacidad`. Inicio y Privacidad tienen su propia estética, editorial (negro, crema y la serif Instrument Serif): `app/page.tsx`, `app/privacidad/page.tsx` y `components/site/`. El mail de contacto de la política se define en `lib/site.ts`.
+La política de privacidad está en `/privacidad`. Inicio sin sesión y Entrar tienen la identidad nueva de FlipHub (ver "La portada"); Privacidad sigue con la editorial de antes (negro, crema y la serif Instrument Serif): `app/privacidad/page.tsx`. El mail de contacto de la política se define en `lib/site.ts`.
 
 ---
 
@@ -264,9 +264,19 @@ select * from uso where creado > now() - interval '1 day';  -- todo junto (uso_e
 
 **Activarlo:** correr `supabase/migracion-uso.sql` (guardada en el SQL Editor como *Feature \| Uso*; en el historial: `feature_uso`), después de `migracion-usuarios.sql`, `migracion-acceso.sql`, `migracion-equipo.sql` y `migracion-descargas-registro.sql`. Se puede repetir: no mueve datos. Sin la migración no se anota nada (la app no se entera) y la página avisa que falta.
 
+## La portada
+
+Lo que se ve en `/` sin sesión (`components/portada/`), con la identidad nueva de FlipHub: los verdes del logo, vidrio sobre cards sólidas y la misma serif. No nombra a ninguna agencia. Entrar (`/ingresar`) y Crear contraseña (`/contrasena`) usan la misma, con `components/auth/Marco.tsx`.
+
+- **Los colores** están en `app/globals.css`, en `.tema-flip` (de día y de noche), y en Tailwind como `flip-*`. Por ahora los usa solo lo de antes de entrar; para pasar toda la app, esos valores van a `:root` y `.dark`.
+- **El logo** está en `public/marca/`: `fliphub.svg` (solo, sirve sobre claro y oscuro), `fliphub-claro.svg` y `fliphub-oscuro.svg` (con fondo). En la portada es el mismo dibujo hecho con vidrio de verdad (`Efe.tsx`).
+- **El mapa** (`Mapa.tsx`): el recorrido de una pieza como un hilo con seis nudos. Cada carta tiene una vuelta de siempre y, atrás, con qué herramientas se resuelve; al darla vuelta, su nudo se endereza. Los textos están en `datos.ts`: solo va lo que la app hace hoy.
+- **"Qué es" y "Cómo usa Google"** están siempre a la vista y sin animación: Google los lee al verificar la marca, y tienen que decir lo mismo que `/privacidad`.
+- `data-portada` esconde la barra de la app, que sin sesión no tiene nada para mostrar.
+
 ## Inicio
 
-Sin sesión, `/` es la presentación (editorial, negro y crema). Con sesión del estudio es **tu panel**, de arriba hacia abajo (`components/site/Dashboard.tsx` y `components/inicio/`):
+Sin sesión, `/` es la portada (ver "La portada"). Con sesión del estudio es **tu panel**, de arriba hacia abajo (`components/site/Dashboard.tsx` y `components/inicio/`):
 
 - **El saludo**: cambia con la hora y el día ("Lunes. Café primero.", "¿Todavía acá? Andá a casa"); en tu cumple, confeti. Al lado, la fecha y el **clima de Montevideo** (Open-Meteo, sin clave, desde `/api/inicio/clima`, con un aviso tipo "Llevá paraguas"). Debajo, **cuentas regresivas**: al viernes, al próximo feriado de Uruguay (calculados en `lib/inicio/fechas.ts`, Carnaval y Turismo incluidos) y a tus vacaciones, si cargaste la fecha.
 - **Modo viernes**: los viernes desde las 17 el encabezado se pone amarillo y cambia el texto. Para verlo cualquier día: `/?probar=viernes`.

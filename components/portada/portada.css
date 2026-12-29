@@ -1,0 +1,317 @@
+/* La portada (Inicio sin sesión). La paleta está en globals.css (.tema-flip). */
+
+.boton-flip,
+.boton-flip-suave {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  border-radius: 999px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: transform 0.25s cubic-bezier(0.32, 0.72, 0, 1), background-color 0.2s, box-shadow 0.25s;
+}
+.boton-flip {
+  height: 3.25rem;
+  padding: 0 1.6rem;
+  font-size: 1rem;
+  color: #04231a;
+  background: linear-gradient(135deg, #7ef0bd, #3ddc97 55%, #22bd84);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 14px 28px -14px rgb(12 148 96 / 0.7);
+}
+.boton-flip:hover { transform: translateY(-2px); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 20px 34px -14px rgb(12 148 96 / 0.75); }
+.boton-flip:active { transform: scale(0.98); }
+.boton-flip:disabled { opacity: 0.65; pointer-events: none; }
+.boton-flip-suave {
+  height: 2.75rem;
+  padding: 0 1.15rem;
+  font-size: 0.94rem;
+  color: #e8f7ef;
+  background: rgb(255 255 255 / 0.08);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
+}
+.boton-flip-suave:hover { background: rgb(255 255 255 / 0.14); }
+
+/* Cabecera: una placa de vidrio que queda arriba. */
+.cabecera {
+  position: fixed;
+  z-index: 40;
+  top: 0.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(77.5rem - 4rem, 100% - 1.5rem);
+  height: 3.75rem;
+  padding: 0 0.6rem 0 1.1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 1.35rem;
+  transition: background-color 0.35s, color 0.35s, box-shadow 0.35s;
+  background: rgb(250 255 252 / 0.62);
+  backdrop-filter: blur(18px) saturate(1.5);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), inset 0 0 0 1px rgb(255 255 255 / 0.45), 0 14px 34px -22px rgb(6 60 42 / 0.45);
+}
+.cabecera nav a { color: #29453a; transition: color 0.2s; }
+.cabecera nav a:hover { color: #0a7a50; }
+.cabecera-noche {
+  color: #e8f7ef;
+  background: rgb(22 48 39 / 0.6);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), inset 0 0 0 1px rgb(255 255 255 / 0.07), 0 14px 34px -18px rgb(0 0 0 / 0.8);
+}
+.cabecera-noche nav a { color: #b9d3c7; }
+.cabecera-noche nav a:hover { color: #6feeb6; }
+.cabecera-entrar {
+  display: inline-flex;
+  align-items: center;
+  height: 2.6rem;
+  padding: 0 1.15rem;
+  border-radius: 0.95rem;
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: #effbf5;
+  background: #0b2019;
+  transition: background-color 0.2s;
+}
+.cabecera-entrar:hover { background: #14392c; }
+.cabecera-noche .cabecera-entrar { color: #04231a; background: #6feeb6; }
+.cabecera-noche .cabecera-entrar:hover { background: #9af0c9; }
+
+/* Tapa: el mismo fondo del ícono claro. */
+.tapa {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 100svh;
+  padding: 7.5rem 0 6rem;
+  overflow: hidden;
+  background:
+    radial-gradient(60vmax 60vmax at 22% 18%, rgb(255 255 255 / 0.9), transparent 70%),
+    radial-gradient(70vmax 60vmax at 100% 100%, rgb(150 226 218 / 0.55), transparent 72%),
+    linear-gradient(140deg, #ecfbf2, #e0f7eb 50%, #cbeeea);
+}
+.tapa-linea { display: block; overflow: hidden; padding-bottom: 0.14em; margin-bottom: -0.14em; }
+.tapa-linea > span { display: inline-block; white-space: nowrap; }
+.tapa-verde { color: #0a8757; }
+
+/* El logo vivo. --u es una unidad del dibujo original (114 × 130). */
+.efe {
+  --u: calc(clamp(15rem, 31vw, 27.5rem) / 114);
+  position: relative;
+  width: calc(var(--u) * 114);
+  height: calc(var(--u) * 130);
+}
+.efe > span { position: absolute; display: block; }
+.efe-brazo {
+  left: calc(var(--u) * 20); top: 0; width: calc(var(--u) * 94); height: calc(var(--u) * 46);
+  border-radius: calc(var(--u) * 16);
+  background: linear-gradient(180deg, rgb(141 247 200 / 0.6), transparent 60%), linear-gradient(120deg, #35d592, #0c9460);
+  box-shadow: 0 calc(var(--u) * 7) calc(var(--u) * 14) calc(var(--u) * -6) rgb(12 148 96 / 0.5);
+}
+.efe-medio {
+  left: calc(var(--u) * 20); top: calc(var(--u) * 55); width: calc(var(--u) * 70); height: calc(var(--u) * 38);
+  border-radius: calc(var(--u) * 14);
+  background: linear-gradient(180deg, rgb(134 242 226 / 0.6), transparent 60%), linear-gradient(120deg, #3fcdbb, #0c7f76);
+  box-shadow: 0 calc(var(--u) * 7) calc(var(--u) * 14) calc(var(--u) * -6) rgb(12 127 118 / 0.5);
+}
+.efe-palo {
+  left: 0; top: calc(var(--u) * 14); width: calc(var(--u) * 50); height: calc(var(--u) * 116);
+  border-radius: calc(var(--u) * 17);
+  background: linear-gradient(165deg, rgb(255 255 255 / 0.5), rgb(200 247 224 / 0.32) 45%, rgb(107 216 170 / 0.5));
+  backdrop-filter: blur(calc(var(--u) * 4.6));
+  -webkit-backdrop-filter: blur(calc(var(--u) * 4.6));
+  box-shadow:
+    inset 0 calc(var(--u) * 1.2) calc(var(--u) * 3) rgb(255 255 255 / 0.75),
+    inset 0 calc(var(--u) * -1.5) calc(var(--u) * 5) rgb(69 199 149 / 0.45),
+    calc(var(--u) * 2) calc(var(--u) * 6) calc(var(--u) * 14) calc(var(--u) * -4) rgb(5 70 48 / 0.4);
+}
+
+/* Lo oscuro: el fondo del ícono oscuro. */
+.noche {
+  position: relative;
+  color: #e8f7ef;
+  background:
+    radial-gradient(70vmax 50vmax at 0% 0%, rgb(28 80 64 / 0.6), transparent 70%),
+    radial-gradient(60vmax 50vmax at 100% 100%, rgb(14 67 69 / 0.6), transparent 72%),
+    #071310;
+}
+
+/* El mapa ------------------------------------------------------------- */
+.mapa {
+  position: relative;
+  display: grid;
+  gap: 1.25rem;
+  padding: 0 0 5.5rem 3.6rem;
+}
+.mapa-hilo { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.mapa-hilo path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.mapa-camino { stroke: rgb(190 235 214 / 0.34); stroke-width: 2.5; }
+.mapa-hecho { stroke-width: 4; filter: drop-shadow(0 0 10px rgb(61 220 151 / 0.6)); }
+.mapa-union { stroke: rgb(190 235 214 / 0.25); stroke-width: 1.5; stroke-dasharray: 0.1 6; }
+.mapa-pieza {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.95rem;
+  background: rgb(18 44 35 / 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), inset 0 0 0 1px rgb(255 255 255 / 0.1), 0 10px 24px -8px rgb(0 0 0 / 0.7);
+}
+.mapa-pieza img { height: 1.5rem; width: auto; }
+.mapa-fin {
+  position: absolute;
+  left: 3.6rem;
+  bottom: 0.35rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 2.4rem;
+  padding: 0 0.95rem;
+  border-radius: 0.85rem;
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: rgb(232 247 239 / 0.4);
+  box-shadow: inset 0 0 0 1.5px rgb(190 235 214 / 0.2);
+  transition: color 0.5s 1s, background-color 0.5s 1s, transform 0.7s 1s cubic-bezier(0.34, 1.7, 0.5, 1);
+}
+.mapa-fin-listo { color: #04231a; background: #6feeb6; transform: scale(1.08) rotate(-3deg); }
+.mapa-premio { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.7s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.5s; }
+.mapa-premio > div { overflow: hidden; }
+.mapa-premio-listo { grid-template-rows: 1fr; opacity: 1; transition-delay: 0.9s; }
+
+.carta {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 12.5rem;
+  text-align: left;
+  perspective: 1200px;
+  border-radius: 1.6rem;
+}
+.carta:focus-visible { outline: 2px solid #6feeb6; outline-offset: 4px; box-shadow: none; }
+.carta-hoja {
+  display: grid;
+  height: 100%;
+  min-height: inherit;
+  transform-style: preserve-3d;
+  transition: transform 0.85s cubic-bezier(0.3, 1.25, 0.45, 1);
+}
+.carta-dada .carta-hoja { transform: rotateY(180deg); }
+.carta-cara {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.35rem 1.4rem;
+  border-radius: 1.6rem;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.carta-frente {
+  background: linear-gradient(160deg, rgb(255 255 255 / 0.115), rgb(255 255 255 / 0.045));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), inset 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+.carta-dorso {
+  transform: rotateY(180deg);
+  color: #04231a;
+  background: linear-gradient(180deg, rgb(160 255 214 / 0.55), transparent 55%), linear-gradient(130deg, #52e0a4, #1fb67f);
+  box-shadow: 0 24px 50px -26px rgb(61 220 151 / 0.65);
+}
+.carta-dorso-agua {
+  background: linear-gradient(180deg, rgb(160 248 236 / 0.55), transparent 55%), linear-gradient(130deg, #55d8c8, #22a596);
+  box-shadow: 0 24px 50px -26px rgb(43 179 163 / 0.7);
+}
+/* El vidrio del dorso: lleva los nombres de las herramientas. */
+.carta-vidrio {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.85rem;
+  margin: 0 -0.55rem -0.5rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 1.1rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  background: linear-gradient(160deg, rgb(255 255 255 / 0.52), rgb(255 255 255 / 0.26));
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.75), 0 8px 18px -12px rgb(3 50 35 / 0.5);
+}
+@media (hover: hover) {
+  .carta:hover .carta-hoja { transform: rotateY(12deg); }
+  .carta-dada:hover .carta-hoja { transform: rotateY(172deg); }
+}
+
+@media (min-width: 1024px) {
+  /* Seis paradas sobre el hilo: 1, 3 y 5 arriba; 2, 4 y 6 abajo. --util es el ancho sin el lugar de "Aprobada". */
+  .mapa {
+    --util: calc(100% - 132px);
+    display: block;
+    height: 39.5rem;
+    padding: 0;
+  }
+  .carta { position: absolute; top: 0; height: 14rem; left: calc(var(--util) * var(--i) / 6); width: calc(var(--util) * 0.305); }
+  .carta-abajo { top: auto; bottom: 0; left: calc(var(--util) * ((var(--i) + 1) / 6 - 0.305)); }
+  .mapa-fin { left: auto; right: 0; bottom: 50%; margin-bottom: -1.2rem; }
+}
+
+/* Herramientas: cada sección es una placa de vidrio con una card sólida que asoma por detrás. */
+.panel { position: relative; display: grid; }
+.panel::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  top: -1.1rem;
+  right: 1.5rem;
+  width: min(46%, 15rem);
+  height: 8rem;
+  border-radius: 1.6rem;
+  background: linear-gradient(180deg, rgb(141 247 200 / 0.6), transparent 60%), linear-gradient(120deg, #35d592, #0c9460);
+  transition: transform 0.7s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.panel-crear::before, .panel-librerias::before { background: linear-gradient(180deg, rgb(134 242 226 / 0.6), transparent 60%), linear-gradient(120deg, #3fcdbb, #0c7f76); }
+.panel-archivos::before, .panel-librerias::before { right: auto; left: 1.5rem; }
+.panel:hover::before { transform: translateY(-0.55rem); }
+.panel-vidrio {
+  position: relative;
+  z-index: 1;
+  padding: 1.6rem 1.5rem 1.1rem;
+  border-radius: 1.75rem;
+  background: linear-gradient(170deg, rgb(255 255 255 / 0.62), rgb(248 255 251 / 0.86) 9rem);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: inset 0 1px 1px #fff, inset 0 0 0 1px rgb(255 255 255 / 0.6), 0 26px 50px -34px rgb(6 70 48 / 0.5);
+}
+.herramienta {
+  display: flex;
+  gap: 0.9rem;
+  margin: 0 -0.65rem;
+  padding: 0.7rem 0.65rem;
+  border-radius: 1.1rem;
+  transition: background-color 0.2s;
+}
+.herramienta:hover { background: rgb(61 220 151 / 0.14); }
+.herramienta-icono {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 0.85rem;
+  color: #0a7a50;
+  background: rgb(61 220 151 / 0.16);
+  transition: color 0.2s, background-color 0.2s;
+}
+.herramienta:hover .herramienta-icono { color: #04231a; background: #55e3a8; }
+
+/* Texto corrido. */
+.texto { max-width: 38rem; font-size: 1rem; line-height: 1.65; color: hsl(var(--muted-foreground)); }
+.texto > * + * { margin-top: 1rem; }
+.texto a { color: hsl(var(--foreground)); text-decoration: underline; text-underline-offset: 4px; }
+.texto li { position: relative; padding-left: 1.5rem; }
+.texto li + li { margin-top: 0.6rem; }
+.texto li::before { content: ""; position: absolute; left: 0; top: 0.55em; width: 0.75rem; height: 0.5rem; border-radius: 0.2rem; background: linear-gradient(120deg, #35d592, #0c9460); }

@@ -77,6 +77,7 @@ export async function middleware(request: NextRequest) {
 export const config = {
   // Todo menos archivos estáticos, íconos, librerías de /vendor e imágenes de emojis (públicas y muchas por página).
   // El manifiesto, el service worker (sw.js) y los íconos de la app del celu (/pwa) también: Safari los pide sin las cookies de la sesión.
+  // El logo (/marca) también: se ve en la portada y en Ingresar, antes de tener sesión.
   // Y los íconos de las redes de la plantilla de Google Slides (/slides): los baja Google, sin sesión.
-  matcher: ["/((?!_next/static|_next/image|__nextjs|favicon.ico|icon.png|apple-icon.png|manifest.webmanifest|sw.js|pwa/|slides/|vendor/|api/emojis/img).*)"],
+  matcher: ["/((?!_next/static|_next/image|__nextjs|favicon.ico|icon.png|apple-icon.png|manifest.webmanifest|sw.js|pwa/|marca/|slides/|vendor/|api/emojis/img).*)"],
 };

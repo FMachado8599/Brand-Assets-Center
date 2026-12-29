@@ -108,7 +108,7 @@ export function FeedbackSection({ board = false }: { board?: boolean }) {
                           kind === k.value && "bg-foreground text-background hover:text-background"
                         )}
                       >
-                        <span aria-hidden className="h-2.5 w-2.5 rounded-sm" style={{ background: k.color }} />
+                        <span aria-hidden className="h-2.5 w-2.5 rounded-sm" style={{ background: !board && k.value === "sugerencia" ? "hsl(var(--primary))" : k.color }} />
                         {k.label}
                       </button>
                     ))}
