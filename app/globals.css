@@ -101,6 +101,12 @@
     --input: 152 22% 78%;
     --ring: 157 84% 31%;
   }
+  /* La letra de la identidad nueva es una sola: Mona Sans (components/site/fonts.ts). Los títulos (font-display) también. */
+  .tema-flip {
+    --font-display: var(--font-mona);
+    font-family: var(--font-mona), ui-sans-serif, -apple-system, "Segoe UI", sans-serif;
+  }
+  .tema-flip .font-display { font-weight: 680; font-stretch: 112%; letter-spacing: -0.035em; }
   .dark .tema-flip:not(.tema-dia),
   .dark body:has(.tema-flip:not(.tema-dia)) {
     --background: 162 40% 6%;

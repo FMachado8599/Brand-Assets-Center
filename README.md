@@ -266,13 +266,17 @@ select * from uso where creado > now() - interval '1 day';  -- todo junto (uso_e
 
 ## La portada
 
-Lo que se ve en `/` sin sesión (`components/portada/`), con la identidad nueva de FlipHub: los verdes del logo, vidrio sobre cards sólidas y la misma serif. No nombra a ninguna agencia. Entrar (`/ingresar`) y Crear contraseña (`/contrasena`) usan la misma, con `components/auth/Marco.tsx`.
+Lo que se ve en `/` sin sesión (`components/portada/`), con la identidad nueva de FlipHub: los verdes del logo, vidrio sobre cosas sólidas y una sola letra, Mona Sans. No lleva barra arriba (la de la app aparece recién al entrar) y no nombra a ninguna agencia. Entrar (`/ingresar`) y Crear contraseña (`/contrasena`) usan la misma identidad, con `components/auth/Marco.tsx`.
 
+- **La letra**: Mona Sans (de GitHub, licencia abierta OFL), en `components/site/fuentes/` y cargada en `components/site/fonts.ts`. Es variable en peso y en ancho: "Menos vueltas" va apretada y "Más diseño" va ancha con el mismo archivo.
 - **Los colores** están en `app/globals.css`, en `.tema-flip` (de día y de noche), y en Tailwind como `flip-*`. Por ahora los usa solo lo de antes de entrar; para pasar toda la app, esos valores van a `:root` y `.dark`.
-- **El logo** está en `public/marca/`: `fliphub.svg` (solo, sirve sobre claro y oscuro), `fliphub-claro.svg` y `fliphub-oscuro.svg` (con fondo). En la portada es el mismo dibujo hecho con vidrio de verdad (`Efe.tsx`).
-- **El mapa** (`Mapa.tsx`): el recorrido de una pieza como un hilo con seis nudos. Cada carta tiene una vuelta de siempre y, atrás, con qué herramientas se resuelve; al darla vuelta, su nudo se endereza. Los textos están en `datos.ts`: solo va lo que la app hace hoy.
+- **El logo** está en `public/marca/`: `fliphub.svg` (solo, sirve sobre claro y oscuro), `fliphub-claro.svg` y `fliphub-oscuro.svg` (con fondo).
+- **Las pantallas** (`ventanas.tsx`): cada herramienta en chico, dibujada en código (no son capturas), con su frase. Todas muestran el mismo ejemplo, Pomelo, una marca inventada (`Pieza.tsx`). Una herramienta nueva se suma acá y en los renglones de `Herramientas.tsx`.
+- **El giro** (`Giro.tsx`): la tapa, con las pantallas en órbita alrededor del título. Se arrastra, se frena, y tocar una la trae al frente.
+- **El hilo** (`Hilo.tsx` y `escenas.tsx`): el recorrido de un pedido. Con el scroll el hilo se desenreda y lo que andaba suelto (mensajes, archivos, frames) arma la pantalla de cada parada. Los textos están en `ESCENAS`: solo va lo que la app hace hoy.
+- **Con movimiento reducido** la tapa no gira sola y el hilo pasa a ser una lista, con todo ya en orden.
 - **"Qué es" y "Cómo usa Google"** están siempre a la vista y sin animación: Google los lee al verificar la marca, y tienen que decir lo mismo que `/privacidad`.
-- `data-portada` esconde la barra de la app, que sin sesión no tiene nada para mostrar.
+- `data-portada` esconde la barra de la app.
 
 ## Inicio
 

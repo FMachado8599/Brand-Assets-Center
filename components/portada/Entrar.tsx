@@ -2,51 +2,59 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, Loader2 } from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
+import { GoogleMark } from "@/components/shell/AccountPill";
 import { useAccount } from "@/components/shell/AccountProvider";
 
-/** El botón de entrar: con Google directo o, si este entorno no tiene login, a /ingresar. */
+/**
+ * Entrar: con Google o con la cuenta (mail y contraseña). Hoy el botón fuerte es el de Google; cuando cada persona
+ * tenga su cuenta asociada a su empresa, se da vuelta: `boton-flip` pasa al del mail.
+ * Si este entorno no tiene login (una vista previa), los dos llevan a /ingresar.
+ */
 export function Entrar() {
   const account = useAccount();
   const [ocupado, setOcupado] = useState(false);
 
   if (account?.available && account.ready && account.user) {
     return (
-      <p className="flex items-center gap-2 text-sm">
+      <p className="flex items-center gap-2 px-3 text-[15px] font-medium">
         <Check className="h-4 w-4" /> Entraste como {account.user.email}
       </p>
     );
   }
 
+  const google = (
+    <>
+      <span className="boton-google">{ocupado ? <Loader2 className="h-4 w-4 animate-spin" /> : <GoogleMark />}</span>
+      Entrar con Google
+    </>
+  );
   return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+    <div className="entrar">
       {account?.available ? (
-        <>
-          <button
-            type="button"
-            disabled={ocupado || !account.ready}
-            onClick={async () => {
-              setOcupado(true);
-              try {
-                await account.signIn();
-              } finally {
-                setOcupado(false);
-              }
-            }}
-            className="boton-flip"
-          >
-            Entrar con Google
-            {ocupado ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
-          </button>
-          <Link href="/ingresar" className="text-[15px] font-medium underline decoration-current/30 underline-offset-4 hover:decoration-current">
-            Entrar con tu mail
-          </Link>
-        </>
+        <button
+          type="button"
+          disabled={ocupado || !account.ready}
+          onClick={async () => {
+            setOcupado(true);
+            try {
+              await account.signIn();
+            } finally {
+              setOcupado(false);
+            }
+          }}
+          className="boton-flip"
+        >
+          {google}
+        </button>
       ) : (
         <Link href="/ingresar" className="boton-flip">
-          Entrar <ArrowRight className="h-4 w-4" />
+          {google}
         </Link>
       )}
+      <Link href="/ingresar" className="boton-vidrio">
+        Con mi mail
+      </Link>
     </div>
   );
 }
