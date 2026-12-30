@@ -33,7 +33,7 @@ const NUDOS = [
   { rulos: 6, semilla: 5.5, tam: 1.15 },
   { rulos: 8, semilla: 3.4, tam: 1 },
 ];
-const PUNTOS = 420;
+const PUNTOS = 260;
 
 export function Hilo() {
   const root = useRef<HTMLElement>(null);
@@ -72,13 +72,17 @@ export function Hilo() {
           if (c + largo < -60 || c - largo > w + 60) return;
           const flojo = 1 - suave(orden[n]);
           const amp = Math.min(h * 0.25, w * 0.3) * tam * flojo;
+          let px = 0;
+          let py = 0;
           for (let j = 0; j <= PUNTOS; j++) {
             const v = j / PUNTOS;
             const g = Math.PI * 2 * rulos * v;
             const a = amp * suave(v / 0.28) * suave((1 - v) / 0.28);
             const x = c - largo / 2 + largo * v + a * (Math.sin(g) * 0.95 + 0.7 * Math.sin(g * 0.618 + semilla));
             const y = eje - a * (Math.cos(g) * 0.75 + 0.55 * Math.cos(g * 0.41 + semilla * 2));
-            d += `L${x.toFixed(1)} ${y.toFixed(1)}`;
+            // Curvas por los puntos medios: en grande, con rectas se le notan las esquinas.
+            d += j ? `Q${px.toFixed(1)} ${py.toFixed(1)} ${((px + x) / 2).toFixed(1)} ${((py + y) / 2).toFixed(1)}` : `L${x.toFixed(1)} ${y.toFixed(1)}`;
+            [px, py] = [x, y];
           }
         });
         d += `L${Math.min(fin, w + 60).toFixed(1)} ${eje.toFixed(1)}`;
