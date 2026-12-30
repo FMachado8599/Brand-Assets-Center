@@ -23,6 +23,8 @@ const config: Config = {
         // Inicio y Privacidad: la paleta editorial (negro tinta y crema).
         ink: "#0b0b0e",
         cream: "#ebe7dd",
+        // FlipHub: los verdes del logo y los textos sobre lo oscuro (components/portada).
+        flip: { menta: "#9af0c9", verde: "#3ddc97", agua: "#2bb3a3", niebla: "#e8f7ef", bruma: "#a3bfb2" },
       },
       borderRadius: {
         lg: "var(--radius)",

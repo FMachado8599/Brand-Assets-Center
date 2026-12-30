@@ -3,8 +3,8 @@ import type { Metadata } from "next";
 import { Ingresar } from "@/components/auth/Ingresar";
 
 export const metadata: Metadata = {
-  title: "Entrar",
-  description: "Entrá a Herramientas con tu mail y contraseña, o con Google.",
+  title: { absolute: "Entrar · FlipHub" },
+  description: "Entrá a FlipHub con tu mail y contraseña, o con Google.",
 };
 
 export default function IngresarPage() {
